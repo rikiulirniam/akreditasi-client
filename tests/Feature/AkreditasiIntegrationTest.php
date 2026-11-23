@@ -254,7 +254,13 @@ class AkreditasiIntegrationTest extends TestCase
         $response->assertOk()
             ->assertSee('Dashboard Project Akreditasi')
             ->assertSee('Project Akreditasi RPL 2026')
-            ->assertSee('v2.1');
+            ->assertSee('v2.1')
+            ->assertSee('Kesiapan')
+            ->assertSee('openReadinessModal(1')
+            ->assertSee('modal-readiness-check')
+            ->assertSee('Simulasi SDM')
+            ->assertSee('openScoringSimulationModal(1')
+            ->assertSee('modal-scoring-simulation');
     }
 
     public function test_kaprodi_project_stats_calculates_draft_and_selesai_accurately(): void
