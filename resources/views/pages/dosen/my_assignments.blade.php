@@ -9,6 +9,15 @@
     <!-- Toast Notification -->
     <x-toast />
 
+    @if(!empty($apiError))
+        <div role="alert" class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs sm:text-sm text-amber-800 flex items-center gap-2.5">
+            <svg class="w-4 h-4 shrink-0 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+            </svg>
+            <span>{{ $apiError }}</span>
+        </div>
+    @endif
+
     <!-- 1. Header Halaman -->
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
@@ -200,19 +209,30 @@
 
                             <!-- Status Bukti -->
                             <td class="py-4 px-5 align-top text-center status-cell">
-                                @if($hasBukti)
-                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                                        <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                                        </svg>
-                                        Tautan Terisi
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200/80">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-                                        Belum Ada Bukti
-                                    </span>
-                                @endif
+                                <div class="flex flex-col items-center gap-1">
+                                    @if(!empty($item['is_simulation']))
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                            Simulasi
+                                        </span>
+                                    @endif
+                                    @if($hasBukti)
+                                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                                            <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                                            </svg>
+                                            Tautan Terisi
+                                        </span>
+                                    @elseif(array_key_exists('data_available', $item) && ! $item['data_available'])
+                                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200/80">
+                                            Data tidak tersedia
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200/80">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                                            Belum Ada Bukti
+                                        </span>
+                                    @endif
+                                </div>
                             </td>
 
                             <!-- Aksi Drive -->
@@ -234,6 +254,11 @@
                                     </div>
                                 @endif
 
+                                @if(!empty($item['is_readonly']))
+                                    <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-500 text-xs font-bold border border-slate-200">
+                                        Read-Only (UPPS)
+                                    </span>
+                                @else
                                 <div>
                                     <button 
                                         type="button" 
@@ -253,6 +278,7 @@
                                         <span>{{ $hasBukti ? 'Ubah Link' : 'Unggah Link Drive' }}</span>
                                     </button>
                                 </div>
+                                @endif
                             </td>
                         </tr>
                     @empty

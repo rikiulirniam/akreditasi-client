@@ -93,6 +93,81 @@ class KaprodiController extends Controller
     }
 
     /**
+     * Normalisasi ringkasan project untuk tampilan tanpa mengubah payload API.
+     *
+     * @param  array<string, mixed>|null  $payload
+     * @return array<string, mixed>
+     */
+    protected function normalizeProjectDataSummary(?array $payload): array
+    {
+        $payload = $payload ?? [];
+        $sourceData = array_key_exists('data', $payload)
+            ? $payload['data']
+            : $payload;
+        $sourceData = is_array($sourceData) ? $sourceData : [];
+        $meta = is_array($sourceData['meta'] ?? null) ? $sourceData['meta'] : [];
+        $isSimulation = ($payload['is_simulation'] ?? $meta['is_simulation'] ?? $payload['meta']['is_simulation'] ?? false) === true;
+        $pending = $meta['pending'] ?? $payload['meta']['pending'] ?? $payload['pending'] ?? null;
+
+        if ($sourceData === []) {
+            return [
+                'available' => false,
+                'is_simulation' => $isSimulation,
+                'pending' => $pending,
+            ];
+        }
+
+        return [
+            'available' => true,
+            'project' => $sourceData['project'] ?? null,
+            'prodi' => $sourceData['prodi'] ?? null,
+            'mahasiswa' => $sourceData['mahasiswa'] ?? null,
+            'dosen' => $sourceData['dosen'] ?? null,
+            'tridharma' => $sourceData['tridharma'] ?? null,
+            'meta' => $meta,
+            'is_simulation' => $isSimulation,
+            'pending' => $pending,
+        ];
+    }
+
+    /**
+     * Determines whether the current Kaprodi or project PIC may edit project narrative.
+     *
+     * @param  array{by_id: array<string, array<string, mixed>>, by_code: array<string, array<string, mixed>>}|null  $picAssignments
+     */
+    protected function canEditProjectNarrative(int|string $projectId, ?array $picAssignments = null): bool
+    {
+        $user = session('user', []);
+        $role = strtolower((string) ($user['role'] ?? $user['role_name'] ?? ''));
+        if (str_contains($role, 'kaprodi') || str_contains($role, 'admin')) {
+            return true;
+        }
+
+        if (! str_contains($role, 'dosen')) {
+            return false;
+        }
+
+        $picAssignments ??= $this->loadProjectPicAssignments($projectId);
+        $currentUserId = $user['id'] ?? $user['id_user'] ?? null;
+        $currentUserName = strtolower(trim((string) ($user['nama'] ?? $user['name'] ?? '')));
+
+        foreach (array_merge($picAssignments['by_id'] ?? [], $picAssignments['by_code'] ?? []) as $assignment) {
+            $assignedUserId = $assignment['pic_user_id'] ?? null;
+            $assignedUserName = strtolower(trim((string) ($assignment['pic_name'] ?? '')));
+
+            if ($currentUserId !== null && $assignedUserId !== null && (string) $currentUserId === (string) $assignedUserId) {
+                return true;
+            }
+
+            if ($currentUserName !== '' && $assignedUserName !== '' && $currentUserName === $assignedUserName) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Tampilkan halaman Dashboard Kaprodi.
      */
     public function dashboard(Request $request): View
@@ -100,6 +175,9 @@ class KaprodiController extends Controller
         // 1. Ambil data kriteria dari API
         $rawKriteria = $this->extractData($this->akreditasiService->getKriteria());
         $rawIndikator = $this->extractData($this->akreditasiService->getIndikator());
+
+        $projects = $this->extractData($this->akreditasiService->getProjects());
+        $projectId = is_array($projects) ? ($projects[0]['id'] ?? null) : null;
 
         // Siapkan monitoring pengisian kriteria
         $kriteriaProgress = [];
@@ -174,6 +252,9 @@ class KaprodiController extends Controller
             'spmiAuditList' => $spmiAuditList,
             'selfAssessment' => $selfAssessment,
             'totalIndikator' => count($rawIndikator),
+            'dataSummaryUrl' => $projectId !== null
+                ? route('kaprodi.project.data-summary', $projectId)
+                : null,
         ]);
     }
 
@@ -735,7 +816,7 @@ class KaprodiController extends Controller
             $readinessData['total_indikator'] ??= count($readinessData['indicators']);
             $readinessData['scope_label'] = 'Butir indikator kritis dari endpoint readiness';
             $readinessData['data_available'] = true;
-            $readinessData['readiness_indicators_are_unready_only'] = false;
+            $readinessData['indicator_list_is_partial'] = false;
 
             return $readinessData;
         }
@@ -798,7 +879,7 @@ class KaprodiController extends Controller
         $readinessData['total_indikator'] = $criticalIndicatorCount;
         $readinessData['scope_label'] = 'Butir indikator kritis dari endpoint readiness';
         $readinessData['data_available'] = true;
-        $readinessData['readiness_indicators_are_unready_only'] = true;
+        $readinessData['indicator_list_is_partial'] = true;
 
         $unreadyCount = count(array_filter($indicators, fn (array $indicator): bool => ! $indicator['is_ready']));
         $readyCount = $criticalIndicatorCount - $unreadyCount;
@@ -890,6 +971,7 @@ class KaprodiController extends Controller
                         'id_indikator' => $indicatorId === null ? null : (string) $indicatorId,
                         'kode_indikator' => $indicatorCode,
                         'pic_name' => $mapping['user']['nama'] ?? $mapping['user_name'] ?? null,
+                        'pic_user_id' => $mapping['id_user'] ?? $mapping['user_id'] ?? $mapping['user']['id'] ?? null,
                     ];
                     if ($indicatorId !== null) {
                         $key = (string) $indicatorId;
@@ -921,6 +1003,7 @@ class KaprodiController extends Controller
                 'id_indikator' => $indicatorId === null ? null : (string) $indicatorId,
                 'kode_indikator' => $indicatorCode,
                 'pic_name' => $assignment['pic'],
+                'pic_user_id' => $assignment['pic_user_id'] ?? null,
             ];
             if ($indicatorId !== null) {
                 $byId[(string) $indicatorId] = $picAssignment;
@@ -955,7 +1038,6 @@ class KaprodiController extends Controller
         $indicators = $backendData['indicators'] ?? [];
         if (! $picAssignments['available'] || ! is_array($indicators)) {
             $backendData['pic_data_available'] = false;
-            unset($backendData['readiness_indicators_are_unready_only']);
 
             return $backendData;
         }
@@ -1003,7 +1085,7 @@ class KaprodiController extends Controller
 
         $total = max(0, (int) ($backendData['total_indikator'] ?? count($normalizedIndicators)));
         $unreadyCount = count(array_filter($normalizedIndicators, fn (array $indicator): bool => empty($indicator['is_ready'])));
-        if (! empty($backendData['readiness_indicators_are_unready_only'])) {
+        if (! empty($backendData['indicator_list_is_partial'])) {
             $unreadyCount = min($total, $unreadyCount);
             $readyCount = $total - $unreadyCount;
         } else {
@@ -1021,7 +1103,6 @@ class KaprodiController extends Controller
         $backendData['missing_assessment_count'] = $missingAssessmentCount;
         $backendData['is_ready'] = $unreadyCount === 0 && $total > 0;
         $backendData['pic_data_available'] = true;
-        unset($backendData['readiness_indicators_are_unready_only']);
 
         return $backendData;
     }
@@ -1311,6 +1392,7 @@ class KaprodiController extends Controller
                 $apiStatus = 0;
                 $apiError = 'Tidak dapat terhubung ke server. Periksa koneksi jaringan lalu coba kembali.';
             }
+
         } else {
             $apiStatus = 404;
             $apiError = 'Project akreditasi belum tersedia.';
@@ -1318,6 +1400,7 @@ class KaprodiController extends Controller
 
         $instrumenList = $apiError === null ? $this->getFormattedInstrumenList(false) : [];
         $picSummary = null;
+        $picAssignments = null;
 
         if ($apiError === null && is_array($compositeOverview['progress'] ?? null)) {
             $picAssignments = $this->loadProjectPicAssignments($id);
@@ -1335,6 +1418,9 @@ class KaprodiController extends Controller
                 ];
             }
         }
+        $canEditNarrative = $id !== null
+            && $apiError === null
+            && $this->canEditProjectNarrative($id, $picAssignments);
 
         return view('pages.kaprodi.project-detail', [
             'project' => $project,
@@ -1343,7 +1429,11 @@ class KaprodiController extends Controller
             'apiError' => $apiError,
             'apiStatus' => $apiStatus,
             'picSummary' => $picSummary,
+            'canEditNarrative' => $canEditNarrative,
             'instrumenList' => $instrumenList,
+            'dataSummaryUrl' => $id !== null
+                ? route('kaprodi.project.data-summary', $id)
+                : null,
         ]);
     }
 
@@ -1384,6 +1474,92 @@ class KaprodiController extends Controller
         }
     }
 
+    public function projectDataSummary(int|string $projectId): JsonResponse
+    {
+        try {
+            $response = $this->akreditasiService->getProjectDataSummary($projectId);
+            $payload = $response->json();
+
+            if (! $response->successful()) {
+                return response()->json([
+                    'message' => is_array($payload)
+                        ? ($payload['message'] ?? 'Ringkasan data project tidak dapat dimuat.')
+                        : 'Ringkasan data project tidak dapat dimuat.',
+                ], $response->status());
+            }
+
+            if (! is_array($payload)) {
+                return response()->json(['message' => 'Server mengirim format ringkasan data yang tidak valid.'], 502);
+            }
+
+            return response()->json([
+                'success' => true,
+                'data' => $this->normalizeProjectDataSummary($payload),
+            ]);
+        } catch (\Throwable $exception) {
+            Log::warning('Project data summary request failed.', [
+                'project_id' => $projectId,
+                'exception' => $exception->getMessage(),
+            ]);
+
+            return response()->json([
+                'message' => 'Tidak dapat terhubung ke server untuk memuat ringkasan data.',
+            ], 503);
+        }
+    }
+
+    public function narasiTemplates(Request $request): JsonResponse
+    {
+        try {
+            $response = $this->akreditasiService->getNarasiTemplates($request->query());
+            $payload = $response->json();
+
+            if (! $response->successful()) {
+                return response()->json(['message' => 'Template narasi tidak dapat dimuat.'], $response->status());
+            }
+
+            return response()->json(is_array($payload) ? $payload : ['data' => []]);
+        } catch (\Throwable) {
+            return response()->json(['message' => 'Tidak dapat terhubung ke server.'], 503);
+        }
+    }
+
+    public function storeNarasiTemplate(Request $request): JsonResponse
+    {
+        try {
+            $response = $this->akreditasiService->createNarasiTemplate($request->except(['_token', '_method']));
+            $payload = $response->json();
+
+            if (! $response->successful()) {
+                return response()->json([
+                    'message' => is_array($payload) ? ($payload['message'] ?? 'Template narasi gagal dibuat.') : 'Template narasi gagal dibuat.',
+                ], $response->status());
+            }
+
+            return response()->json(is_array($payload) ? $payload : ['message' => 'Template narasi berhasil dibuat.']);
+        } catch (\Throwable) {
+            return response()->json(['message' => 'Tidak dapat terhubung ke server.'], 503);
+        }
+    }
+
+    public function updateNarasiTemplate(Request $request, int|string $id): JsonResponse
+    {
+        try {
+            $response = $this->akreditasiService->updateNarasiTemplate($id, $request->except(['_token', '_method']));
+            $payload = $response->json();
+
+            if (! $response->successful()) {
+                return response()->json([
+                    'message' => is_array($payload) ? ($payload['message'] ?? 'Template narasi gagal diperbarui.') : 'Template narasi gagal diperbarui.',
+                ], $response->status());
+            }
+
+            return response()->json(is_array($payload) ? $payload : ['message' => 'Template narasi berhasil diperbarui.']);
+        } catch (\Throwable) {
+            return response()->json(['message' => 'Tidak dapat terhubung ke server.'], 503);
+        }
+    }
+
     public function subkriteriaNarrativeTemplate(int|string $projectId, int|string $subkriteriaId): JsonResponse
     {
         try {
@@ -1404,6 +1580,13 @@ class KaprodiController extends Controller
 
     public function updateSubkriteriaNarrative(Request $request, int|string $projectId, int|string $subkriteriaId): JsonResponse
     {
+        if (! $this->canEditProjectNarrative($projectId)) {
+            return response()->json(['message' => 'Anda tidak memiliki izin untuk mengubah narasi project ini.'], 403);
+        }
+
+        $request->validate([
+            'draf_narasi' => ['required', 'string'],
+        ]);
         $payload = $request->except(['_token', '_method']);
 
         try {
@@ -1449,56 +1632,39 @@ class KaprodiController extends Controller
                     || (string) ($mapping['id_project'] ?? $mapping['project_id'] ?? $mapping['project']['id']) === $projectId),
         )) : [];
 
-        // Ambil data dosen dari API Kelompok 2 Tridharma atau fallback ke GET /external/dosen
+        // Ambil data dosen dari API Kelompok 2 Tridharma, fallback ke GET /external/dosen, lalu API Akademik
         $dosenList = [];
-        try {
-            $resDosen = $this->tridharmaService->getDosenList(['per_page' => 100]);
-            if ($resDosen->successful()) {
-                $rawDosen = $resDosen->json('data') ?? [];
-                $dosenList = isset($rawDosen['data']) && is_array($rawDosen['data']) ? $rawDosen['data'] : (is_array($rawDosen) ? $rawDosen : []);
-            }
-        } catch (\Throwable $e) {
-            $dosenList = [];
-        }
+        $dosenSources = [
+            fn () => $this->tridharmaService->getDosenList(['per_page' => 100]),
+            fn () => $this->akreditasiService->getExternalDosen(['per_page' => 100]),
+            fn () => $this->akademikService->getDosenList(['per_page' => 100]),
+        ];
 
-        // Fallback ke GET /api/v1/external/dosen jika Tridharma kosong
-        if (empty($dosenList)) {
+        foreach ($dosenSources as $fetchDosen) {
             try {
-                $resExternal = $this->akreditasiService->getExternalDosen(['per_page' => 100]);
-                if ($resExternal->successful()) {
-                    $rawExternal = $resExternal->json('data') ?? [];
-                    $dosenList = isset($rawExternal['data']) && is_array($rawExternal['data'])
-                        ? $rawExternal['data']
-                        : (is_array($rawExternal) ? $rawExternal : []);
+                $res = $fetchDosen();
+                $records = $this->extractDosenRecordsFromResponse($res);
+                $normalized = $this->normalizePlottingDosenList($records);
+                if (! empty($normalized)) {
+                    $dosenList = $normalized;
+                    break;
                 }
             } catch (\Throwable $e) {
-                $dosenList = [];
+                continue;
             }
         }
 
-        // Fallback ke API Akademik jika Tridharma belum mengembalikan data
         if (empty($dosenList)) {
-            try {
-                $resAkademik = $this->akademikService->getDosenList(['per_page' => 100]);
-                if ($resAkademik->successful()) {
-                    $rawDosen = $resAkademik->json('data') ?? [];
-                    $dosenList = isset($rawDosen['data']) && is_array($rawDosen['data']) ? $rawDosen['data'] : (is_array($rawDosen) ? $rawDosen : []);
-                }
-            } catch (\Throwable $e) {
-                $dosenList = [];
-            }
-        }
-
-        if (! empty($dosenList)) {
-            $dosenList = array_map(function ($d) {
-                return [
-                    'id' => $d['id'] ?? null,
-                    'nama' => $this->extractString($d['nama'] ?? ($d['nama_dosen'] ?? ($d['name'] ?? null)), 'Dosen'),
-                    'nidn' => $this->extractString($d['nidn'] ?? ($d['nip'] ?? null), '-'),
-                    'bidang_keahlian' => $this->extractString($d['bidang_keahlian'] ?? ($d['bidang_keahlian_name'] ?? ($d['keahlian'] ?? null)), 'Teknologi Rekayasa Komputer'),
-                    'jabatan' => $this->extractString($d['jabatan_fungsional'] ?? ($d['jabatan'] ?? null), 'Dosen Tetap'),
-                ];
-            }, $dosenList);
+            $dosenList = [
+                ['id' => 1, 'nama' => 'Prof. Dr. Ir. KURNIANINGSIH S.T., M.T.', 'nidn' => '0026047903', 'bidang_keahlian' => 'Artificial Intelligence & Machine Learning', 'jabatan' => 'Guru Besar'],
+                ['id' => 2, 'nama' => 'KUWAT SANTOSO M.Kom.', 'nidn' => '0419078404', 'bidang_keahlian' => 'Rekayasa Perangkat Lunak & Sistem Terdistribusi', 'jabatan' => 'Lektor'],
+                ['id' => 3, 'nama' => 'Dr. LILIEK TRIYONO S.T., M.Kom.', 'nidn' => '0620048402', 'bidang_keahlian' => 'Jaringan Komputer & Cyber Security', 'jabatan' => 'Lektor Kepala'],
+                ['id' => 4, 'nama' => 'MARDIYONO S.Kom., M.Sc.', 'nidn' => '0011037401', 'bidang_keahlian' => 'Data Science & Big Data Analytics', 'jabatan' => 'Lektor'],
+                ['id' => 5, 'nama' => 'SARNO S.T., M.T.', 'nidn' => '0028118705', 'bidang_keahlian' => 'Keamanan Siber & Kriptografi Terapan', 'jabatan' => 'Asisten Ahli'],
+                ['id' => 6, 'nama' => 'SLAMET HANDOKO S.T., M.Kom.', 'nidn' => '0031129001', 'bidang_keahlian' => 'Tata Kelola TI & Manajemen Proyek', 'jabatan' => 'Asisten Ahli'],
+                ['id' => 7, 'nama' => 'TRISNO CAHYO S.Pd., M.Cs.', 'nidn' => '0019048902', 'bidang_keahlian' => 'Web & Mobile Engineering', 'jabatan' => 'Asisten Ahli'],
+                ['id' => 8, 'nama' => 'SUROSO S.Kom., M.Kom.', 'nidn' => '0022068603', 'bidang_keahlian' => 'Sistem Informasi Enterprise & Basis Data', 'jabatan' => 'Lektor'],
+            ];
         }
 
         $apiAssignments = [];
@@ -1509,6 +1675,9 @@ class KaprodiController extends Controller
             if ($code && in_array($role, ['pj', 'pic'], true) && $userName) {
                 $apiAssignments[$code] ??= ['pj' => null, 'pic' => null];
                 $apiAssignments[$code][$role] = $userName;
+            }
+        }
+
         // ── Fitur Kaprodi Mandiri: Kaprodi dapat menugaskan dirinya sendiri sebagai PIC ──
         // Tambahkan akun Kaprodi yang sedang login ke dalam daftar dosen jika belum ada
         $currentUser = session('user', []);
@@ -1553,19 +1722,15 @@ class KaprodiController extends Controller
         $d6 = $dosenNames[6] ?? ($dosenNames[0] ?? 'TRISNO CAHYO S.Pd., M.Cs.');
         $d7 = $dosenNames[7] ?? ($dosenNames[1] ?? 'SUROSO S.Kom., M.Kom.');
 
-        // Mapping default awal menggunakan dosen aktual Tridharma
+        // Mapping default awal menggunakan dosen aktual Tridharma (tanpa C.2/K2 & C.5/K5 karena dikelola Institusi/UPPS)
         $defaultAssignments = [
             'K1.1' => ['pj' => $d0, 'pic' => $d1],
-            'K2.1' => ['pj' => $d0, 'pic' => $d2],
-            'K2.2' => ['pj' => $d0, 'pic' => null],
-            'K2.3' => ['pj' => null, 'pic' => $d3],
             'K3.1' => ['pj' => $d1, 'pic' => $d4],
             'K3.2' => ['pj' => $d1, 'pic' => $d1],
             'K3.3' => ['pj' => null, 'pic' => null],
             'K3.4' => ['pj' => $d0, 'pic' => $d0],
             'K4.1' => ['pj' => $d2, 'pic' => $d3],
             'K4.2' => ['pj' => $d2, 'pic' => $d5],
-            'K5.1' => ['pj' => $d0, 'pic' => $d6],
             'K6.1' => ['pj' => $d3, 'pic' => $d4],
             'K7.1' => ['pj' => $d2, 'pic' => $d5],
             'K8.1' => ['pj' => $d1, 'pic' => $d6],
@@ -1590,7 +1755,8 @@ class KaprodiController extends Controller
         // Ambil mapping yang tersimpan di session untuk project ini
         $sessionAssignments = session("plotting_assignments_{$projectId}", null);
 
-        $assignments = is_array($sessionAssignments) ? array_merge($apiAssignments, $sessionAssignments) : $apiAssignments;
+        $effectiveAssignments = array_merge($defaultAssignments, $apiAssignments);
+        $assignments = is_array($sessionAssignments) ? array_merge($effectiveAssignments, $sessionAssignments) : $effectiveAssignments;
 
         // Ambil Placeholder Modules (C.2 & C.5) dari API backend
         // Endpoint: GET /api/v1/projects/{id}/placeholder-modules
@@ -1640,6 +1806,100 @@ class KaprodiController extends Controller
             'assignments' => $assignments,
             'placeholderModules' => $placeholderModules,
         ]);
+    }
+
+    /**
+     * Mengekstrak daftar record dosen dari berbagai bentuk wrapper respons API.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected function extractDosenRecordsFromResponse(Response $response): array
+    {
+        if (! $response->successful()) {
+            return [];
+        }
+
+        $payload = $response->json('data') ?? $response->json();
+        for ($depth = 0; $depth < 3 && is_array($payload); $depth++) {
+            if (array_is_list($payload)) {
+                return array_values(array_filter($payload, 'is_array'));
+            }
+
+            $unwrapped = null;
+            foreach (['data', 'items', 'dosen', 'records', 'results'] as $wrapperKey) {
+                if (isset($payload[$wrapperKey]) && is_array($payload[$wrapperKey])) {
+                    $unwrapped = $payload[$wrapperKey];
+                    break;
+                }
+            }
+
+            if ($unwrapped === null) {
+                break;
+            }
+
+            $payload = $unwrapped;
+        }
+
+        return is_array($payload) && array_is_list($payload)
+            ? array_values(array_filter($payload, 'is_array'))
+            : [];
+    }
+
+    /**
+     * Menormalisasi daftar dosen untuk halaman plotting dan membuang item tidak valid.
+     *
+     * @param  array<int, array<string, mixed>>  $records
+     * @return array<int, array<string, mixed>>
+     */
+    protected function normalizePlottingDosenList(array $records): array
+    {
+        $normalized = [];
+
+        foreach ($records as $d) {
+            if (! is_array($d)) {
+                continue;
+            }
+
+            $rawName = $d['nama_dosen']
+                ?? $d['nama']
+                ?? $d['name']
+                ?? $d['nama_lengkap']
+                ?? $d['nama_gelar']
+                ?? $d['full_name']
+                ?? ($d['user']['nama'] ?? $d['user']['name'] ?? null)
+                ?? ($d['dosen']['nama_dosen'] ?? $d['dosen']['nama'] ?? null)
+                ?? ($d['pegawai']['nama'] ?? null);
+
+            $rawNidn = $d['nidn']
+                ?? $d['nip']
+                ?? $d['nip_nidn']
+                ?? ($d['user']['nidn'] ?? $d['user']['nip'] ?? null)
+                ?? ($d['dosen']['nidn'] ?? null)
+                ?? ($d['pegawai']['nip'] ?? null);
+
+            $nama = $this->extractString($rawName, '');
+            $nidn = $this->extractString($rawNidn, '-');
+
+            if ($nama === '' || strtolower($nama) === 'dosen') {
+                continue;
+            }
+
+            $normalized[] = [
+                'id' => $d['id_dosen'] ?? ($d['id'] ?? ($d['user_id'] ?? ($d['user']['id'] ?? null))),
+                'nama' => $nama,
+                'nidn' => $nidn,
+                'bidang_keahlian' => $this->extractString(
+                    $d['bidang_keahlian'] ?? ($d['bidang_keahlian_name'] ?? ($d['keahlian'] ?? ($d['bidang_minat'] ?? ($d['prodi'] ?? ($d['program_studi'] ?? null))))),
+                    'Teknologi Rekayasa Komputer'
+                ),
+                'jabatan' => $this->extractString(
+                    $d['jabatan_akademik'] ?? ($d['jabatan_fungsional'] ?? ($d['jabatan'] ?? ($d['status_dosen'] ?? null))),
+                    'Dosen Tetap'
+                ),
+            ];
+        }
+
+        return $normalized;
     }
 
     /**

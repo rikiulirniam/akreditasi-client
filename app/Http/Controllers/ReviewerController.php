@@ -75,7 +75,7 @@ class ReviewerController extends Controller
         $project = $this->findProject($projects, $projectId);
 
         if ($project === null) {
-            return redirect()->route('reviewer.assessments')->with('toast', [
+            return redirect()->route('kaprodi.assessments')->with('toast', [
                 'type' => 'error',
                 'title' => 'Project tidak ditemukan',
                 'message' => $error ?? 'Project penilaian tidak tersedia.',
@@ -153,7 +153,7 @@ class ReviewerController extends Controller
         $project = $this->findProject($projects, $projectId);
 
         if ($project === null) {
-            return redirect()->route('reviewer.assessments')->with('toast', [
+            return redirect()->route('kaprodi.assessments')->with('toast', [
                 'type' => 'error',
                 'title' => 'Project tidak ditemukan',
                 'message' => $error ?? 'Project penilaian tidak tersedia.',
@@ -254,7 +254,7 @@ class ReviewerController extends Controller
             Log::warning('Reviewer save assessment to API: '.$e->getMessage());
         }
 
-        return redirect()->route('reviewer.assessment-detail', [
+        return redirect()->route('kaprodi.assessment-detail', [
             'projectId' => $projectId,
             'indikator' => $indicatorId,
         ])->with('toast', [
@@ -689,6 +689,9 @@ class ReviewerController extends Controller
                 $item['name'] = $item['nama_bukti'] ?? $item['name'] ?? $item['nama'] ?? 'Dokumen bukti';
                 $item['date'] = $item['tanggal'] ?? $item['date'] ?? '—';
                 $item['status'] = $item['status_review'] ?? $item['status'] ?? 'Pending';
+                $item['url'] = $item['link_evidence'] ?? $item['link_dokumen'] ?? $item['evidence_url'] ?? $item['url'] ?? $item['link'] ?? $item['file_url'] ?? null;
+                $item['is_simulation'] = (bool) ($item['is_simulation'] ?? false);
+                $item['data_available'] = array_key_exists('data_available', $item) ? (bool) $item['data_available'] : true;
 
                 return $item;
             }, array_filter($evidence, 'is_array')))
