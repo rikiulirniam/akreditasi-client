@@ -108,6 +108,11 @@ class DashboardTest extends TestCase
 
     public function test_dashboard_renders_successfully_with_figma_layout_and_data(): void
     {
+        Http::fake([
+            'https://akademik.fayra.my.id/api/*' => Http::response([], 500),
+            'https://tridharma.fayra.my.id/api/*' => Http::response([], 500),
+        ]);
+
         $response = $this->withSession($this->authSession())->get(route('dashboard'));
 
         $response->assertOk();
@@ -117,24 +122,16 @@ class DashboardTest extends TestCase
         $response->assertSee('Semua layanan normal');
         $response->assertSee('Pantau indikator kerja utama dan kesiapan data akreditasi Program Studi dari satu tempat');
 
-        // 6 Top KPI
+        // 6 Top KPI Clean State
         $response->assertSee('Mahasiswa Aktif');
-        $response->assertSee('425');
         $response->assertSee('SEMESTER BERJALAN');
         $response->assertSee('Mahasiswa Baru');
-        $response->assertSee('112');
-        $response->assertSee('ANGKATAN 2026');
         $response->assertSee('Lulus Tepat Waktu');
-        $response->assertSee('87 %');
         $response->assertSee('TARGET MINIMUM : 85%');
         $response->assertSee('Rata-Rata IPK');
-        $response->assertSee('3.78');
         $response->assertSee('SKALA 4.00');
         $response->assertSee('Prestasi Nasional');
-        $response->assertSee('97');
         $response->assertSee('Prestasi Internasional');
-        $response->assertSee('34');
-        $response->assertSee('TAHUN 2026');
 
         // Ringkasan Tri Dharma
         $response->assertSee('RINGKASAN TRI DHARMA');
@@ -147,21 +144,13 @@ class DashboardTest extends TestCase
         $response->assertSee('PKM');
         $response->assertSee('Kerja Sama Aktif');
 
-        // Tren Chart & Prestasi Table
-        $response->assertSee('TREN RATA-RATA IPK', false);
+        // Tren Charts & Prestasi Table
+        $response->assertSee('TREN RATA-RATA IPK & KELULUSAN', false);
+        $response->assertSee('TREN PENERIMAAN MAHASISWA BARU & PRESTASI', false);
         $response->assertSee('PRESTASI MAHASISWA TERBARU');
-        $response->assertSee('Action');
-        $response->assertSee('3.30');
-        $response->assertSee('3.40');
-        $response->assertSee('3.52');
-        $response->assertSee('73%');
-        $response->assertSee('88%');
-        $response->assertSee('77%');
-        $response->assertSee('85%');
-        $response->assertSee('Gerald Manunggal Fauzi');
-        $response->assertSee('UI/UX Miaw Miaw');
-        $response->assertSee('2026');
-        $response->assertSee('aria-label="Lihat prestasi Gerald Manunggal Fauzi"', false);
+        $response->assertSee('Belum ada data prestasi mahasiswa.');
+        $response->assertDontSee('Gerald Manunggal Fauzi');
+        $response->assertDontSee('UI/UX Miaw Miaw');
     }
 
     public function test_dashboard_displays_live_tridharma_metrics_from_api(): void
@@ -215,5 +204,177 @@ class DashboardTest extends TestCase
         $response->assertSee('19'); // HKI
         $response->assertSee('31'); // PKM
         $response->assertSee('24'); // Kerja Sama Aktif
+    }
+
+    public function test_dashboard_displays_live_akademik_metrics_and_prestasi_from_api(): void
+    {
+        Http::fake([
+            'https://akademik.fayra.my.id/api/mahasiswa*' => Http::response([
+                'success' => true,
+                'data' => [
+                    ['id' => 1, 'nim' => 101, 'nama_mahasiswa' => 'Mhs 1', 'tahun_masuk' => 2026, 'tanggal_kelulusan' => null, 'masa_studi_bulan' => 0],
+                    ['id' => 2, 'nim' => 102, 'nama_mahasiswa' => 'Mhs 2', 'tahun_masuk' => 2026, 'tanggal_kelulusan' => null, 'masa_studi_bulan' => 0],
+                    ['id' => 3, 'nim' => 103, 'nama_mahasiswa' => 'Mhs 3', 'tahun_masuk' => 2025, 'tanggal_kelulusan' => null, 'masa_studi_bulan' => 0],
+                    ['id' => 4, 'nim' => 104, 'nama_mahasiswa' => 'Mhs 4', 'tahun_masuk' => 2020, 'tanggal_kelulusan' => '2024-08-01', 'masa_studi_bulan' => 48],
+                    ['id' => 5, 'nim' => 105, 'nama_mahasiswa' => 'Mhs 5', 'tahun_masuk' => 2020, 'tanggal_kelulusan' => '2024-08-01', 'masa_studi_bulan' => 60],
+                ],
+            ]),
+            'https://akademik.fayra.my.id/api/nilai-mahasiswa*' => Http::response([
+                'success' => true,
+                'data' => [
+                    ['id' => 1, 'bobot' => 3.80],
+                    ['id' => 2, 'bobot' => 3.90],
+                ],
+            ]),
+            'https://akademik.fayra.my.id/api/prestasi-mahasiswa*' => Http::response([
+                'success' => true,
+                'data' => [
+                    [
+                        'id' => 1,
+                        'nama_aktivitas' => 'Juara 1 Hackathon Nasional IoT',
+                        'tahun' => 2026,
+                        'mahasiswa' => ['id' => 1, 'nama_mahasiswa' => 'Dasi Hayu Permana'],
+                    ],
+                    [
+                        'id' => 2,
+                        'nama_aktivitas' => 'Finalis Huawei ICT Competition Regional Asia Pacific',
+                        'tahun' => 2026,
+                        'mahasiswa' => ['id' => 2, 'nama_mahasiswa' => 'Pranaja Luthfi Belian'],
+                    ],
+                ],
+            ]),
+            'https://tridharma.fayra.my.id/api/*' => Http::response([], 500),
+        ]);
+
+        $response = $this->withSession($this->authSession())->get(route('dashboard'));
+
+        $response->assertOk();
+        // Mahasiswa Aktif = 3 (Mhs 1, 2, 3)
+        $response->assertSee('3');
+        // Mahasiswa Baru (Angkatan 2026) = 2 (Mhs 1, 2)
+        $response->assertSee('2');
+        // Lulus Tepat Waktu = 50% (1 dari 2 lulus masa_studi_bulan <= 48)
+        $response->assertSee('50 %');
+        // Rata-Rata IPK = 3.85
+        $response->assertSee('3.85');
+        // Prestasi
+        $response->assertSee('Dasi Hayu Permana');
+        $response->assertSee('Juara 1 Hackathon Nasional IoT');
+        $response->assertSee('Pranaja Luthfi Belian');
+        $response->assertSee('Finalis Huawei ICT Competition Regional Asia Pacific');
+    }
+
+    public function test_dashboard_displays_dynamic_tren_ipk_and_kelulusan_from_api(): void
+    {
+        Http::fake([
+            'https://akademik.fayra.my.id/api/mahasiswa/tren*' => Http::response([
+                'success' => true,
+                'data' => [
+                    'years' => ['2022', '2023', '2024', '2025', '2026'],
+                    'ipk' => [3.25, 3.45, 3.60, 3.65, 3.70],
+                    'kelulusan' => [70, 85, 80, 90, 88],
+                ],
+            ]),
+            'https://akademik.fayra.my.id/api/*' => Http::response([], 500),
+            'https://tridharma.fayra.my.id/api/*' => Http::response([], 500),
+        ]);
+
+        $response = $this->withSession($this->authSession())->get(route('dashboard'));
+
+        $response->assertOk();
+        $response->assertSee('3.25');
+        $response->assertSee('3.45');
+        $response->assertSee('3.60');
+        $response->assertSee('3.65');
+        $response->assertSee('3.70');
+        $response->assertSee('70%');
+        $response->assertSee('85%');
+        $response->assertSee('80%');
+        $response->assertSee('90%');
+        $response->assertSee('88%');
+    }
+
+    public function test_dashboard_displays_real_kpi_from_dashboard_pendidikan_api(): void
+    {
+        Http::fake([
+            'https://akademik.fayra.my.id/api/dashboard/pendidikan*' => Http::response([
+                'success' => true,
+                'data' => [
+                    'mahasiswa_aktif_riil' => 520,
+                    'mahasiswa_baru' => 140,
+                    'total_lulusan' => 95,
+                    'jumlah_lulus_tepat_waktu' => 85,
+                    'persen_lulus_tepat_waktu' => 89.47,
+                    'ipk_rata_rata_tertimbang' => 3.65,
+                    'rekap_prestasi_per_tingkat' => [
+                        'Nasional' => 42,
+                        'Internasional' => 18,
+                        'Provinsi' => 15,
+                    ],
+                ],
+            ]),
+            'https://akademik.fayra.my.id/api/prestasi-mahasiswa*' => Http::response([
+                'success' => true,
+                'data' => [
+                    [
+                        'id' => 10,
+                        'nama_aktivitas' => 'Juara 1 Lomba Programming Nasional',
+                        'tahun' => 2026,
+                        'mahasiswa' => ['id' => 1, 'nama_mahasiswa' => 'Dasi Hayu Permana'],
+                    ],
+                ],
+            ]),
+            'https://akademik.fayra.my.id/api/*' => Http::response([], 500),
+            'https://tridharma.fayra.my.id/api/*' => Http::response([], 500),
+        ]);
+
+        $response = $this->withSession($this->authSession())->get(route('dashboard'));
+
+        $response->assertOk();
+        // Lian's A-2 endpoint KPI metrics
+        $response->assertSee('520'); // Mahasiswa Aktif
+        $response->assertSee('140'); // Mahasiswa Baru
+        $response->assertSee('89 %'); // Persen Lulus Tepat Waktu
+        $response->assertSee('3.65'); // Rata-Rata IPK
+        $response->assertSee('42');   // Prestasi Nasional
+        $response->assertSee('18');   // Prestasi Internasional
+        $response->assertSee('Dasi Hayu Permana');
+        $response->assertSee('Juara 1 Lomba Programming Nasional');
+    }
+
+    public function test_dashboard_displays_tren_penerimaan_mahasiswa_baru_dan_prestasi(): void
+    {
+        Http::fake([
+            'https://akademik.fayra.my.id/api/mahasiswa/tren*' => Http::response([
+                'success' => true,
+                'data' => [
+                    'years' => ['2023', '2024', '2025', '2026'],
+                    'jumlah_mahasiswa_baru' => [80, 95, 110, 130],
+                    'ipk' => [3.20, 3.35, 3.50, 3.65],
+                    'kelulusan' => [75, 80, 85, 90],
+                ],
+            ]),
+            'https://akademik.fayra.my.id/api/prestasi-mahasiswa*' => Http::response([
+                'success' => true,
+                'data' => [
+                    ['id' => 1, 'nama_aktivitas' => 'Prestasi 1', 'tahun' => 2023, 'mahasiswa' => ['nama_mahasiswa' => 'Mhs 1']],
+                    ['id' => 2, 'nama_aktivitas' => 'Prestasi 2', 'tahun' => 2024, 'mahasiswa' => ['nama_mahasiswa' => 'Mhs 2']],
+                    ['id' => 3, 'nama_aktivitas' => 'Prestasi 3', 'tahun' => 2024, 'mahasiswa' => ['nama_mahasiswa' => 'Mhs 3']],
+                    ['id' => 4, 'nama_aktivitas' => 'Prestasi 4', 'tahun' => 2026, 'mahasiswa' => ['nama_mahasiswa' => 'Mhs 4']],
+                ],
+            ]),
+            'https://akademik.fayra.my.id/api/*' => Http::response([], 500),
+            'https://tridharma.fayra.my.id/api/*' => Http::response([], 500),
+        ]);
+
+        $response = $this->withSession($this->authSession())->get(route('dashboard'));
+
+        $response->assertOk();
+        $response->assertSee('TREN PENERIMAAN MAHASISWA BARU & PRESTASI', false);
+        $response->assertSee('Mahasiswa Baru (Orang)');
+        $response->assertSee('Prestasi Mahasiswa');
+        // Years & data points
+        $response->assertSee('130');
+        $response->assertSee('110');
     }
 }
