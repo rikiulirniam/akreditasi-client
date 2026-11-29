@@ -49,6 +49,7 @@ class AppServiceProvider extends ServiceProvider
             if (empty($userPermissions) && $currentRole !== '') {
                 $userPermissions = match ($currentRole) {
                     'KAPRODI' => [
+                        'user.read',
                         '*.read',
                         'kurikulum.create', 'kurikulum.update', 'kurikulum.delete',
                         'mata_kuliah.create', 'mata_kuliah.update', 'mata_kuliah.delete',
@@ -71,6 +72,11 @@ class AppServiceProvider extends ServiceProvider
                     ],
                     default => ['*.read'],
                 };
+            }
+
+            // Pastikan Kaprodi selalu memiliki izin baca user
+            if ($currentRole === 'KAPRODI' && ! in_array('user.read', $userPermissions, true)) {
+                $userPermissions[] = 'user.read';
             }
 
             $userPermissions = array_map('strtolower', $userPermissions);

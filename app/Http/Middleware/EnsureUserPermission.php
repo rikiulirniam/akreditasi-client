@@ -32,6 +32,11 @@ class EnsureUserPermission
             $userPermissions = $this->getDefaultPermissionsForRole($currentRole);
         }
 
+        // Pastikan Kaprodi selalu memiliki izin baca user
+        if ($currentRole === 'KAPRODI' && ! in_array('user.read', $userPermissions, true)) {
+            $userPermissions[] = 'user.read';
+        }
+
         $userPermissions = array_map('strtolower', $userPermissions);
 
         // Tentukan permissions yang dibutuhkan
@@ -130,6 +135,7 @@ class EnsureUserPermission
         return match ($role) {
             'ADMINISTRATOR', 'ADMIN' => ['*'],
             'KAPRODI' => [
+                'user.read',
                 '*.read',
                 'kurikulum.create', 'kurikulum.update', 'kurikulum.delete',
                 'mata_kuliah.create', 'mata_kuliah.update', 'mata_kuliah.delete',

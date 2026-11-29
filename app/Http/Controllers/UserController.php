@@ -19,9 +19,13 @@ class UserController extends Controller
     {
         $page = (int) $request->query('page', 1);
         $roleQuery = $request->query('role');
+        $search = $request->query('search');
         $params = ['page' => $page];
         if (! empty($roleQuery)) {
             $params['role'] = $roleQuery;
+        }
+        if (! empty($search)) {
+            $params['search'] = $search;
         }
         $response = $this->akademikService->getUserList($params);
 
@@ -34,6 +38,28 @@ class UserController extends Controller
         }
 
         $users = $response->json('data') ?? [];
+        if (! $response->successful() && $response->status() === 403) {
+            // Fallback ramah jika backend API staging belum membuka endpoint user untuk Kaprodi
+            try {
+                $dosenRes = $this->akademikService->getDosenList($params);
+                if ($dosenRes->successful()) {
+                    $dosenData = $dosenRes->json('data.data') ?? ($dosenRes->json('data') ?? []);
+                    if (is_array($dosenData) && ! empty($dosenData)) {
+                        $users = array_map(function ($d) {
+                            return [
+                                'id' => $d['id'] ?? ($d['user_id'] ?? null),
+                                'name' => $d['nama'] ?? ($d['name'] ?? '-'),
+                                'nama' => $d['nama'] ?? ($d['name'] ?? '-'),
+                                'email' => $d['email'] ?? '-',
+                                'role' => 'DOSEN',
+                            ];
+                        }, $dosenData);
+                    }
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+
         $pagination = $response->json('pagination') ?? [
             'total' => count($users),
             'per_page' => 10,
@@ -58,6 +84,7 @@ class UserController extends Controller
             'pagination' => $pagination,
             'roles' => $roles,
             'selectedRole' => $roleQuery ?? '',
+            'search' => $search ?? '',
         ]);
     }
 

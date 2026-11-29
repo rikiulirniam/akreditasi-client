@@ -168,6 +168,11 @@ class AkademikService
         return $this->get('users', $query, $token);
     }
 
+    public function getUsersList(array $query = [], ?string $token = null): Response
+    {
+        return $this->getUserList($query, $token);
+    }
+
     public function getUserById(int|string $userId, ?string $token = null): Response
     {
         return $this->get("users/{$userId}", [], $token);
