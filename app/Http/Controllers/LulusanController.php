@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\AkademikService;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -114,37 +115,65 @@ class LulusanController extends Controller
 
     public function show(Request $request, string $nim): View|RedirectResponse
     {
-        // Try to get the lulusan data from the index API, filtered by search
-        $apiParams = ['search' => $nim, 'per_page' => 10];
-        $lulusanResponse = $this->akademikService->getLulusanList($apiParams);
+        $id = $request->query('id');
+        $tahunLulus = $request->query('tahun_lulus');
+        $angkatan = $request->query('angkatan');
+        $cleanNim = str_replace(['.', '-', ' '], '', $nim);
 
         $lulusan = null;
 
-        if ($lulusanResponse->successful()) {
-            $rawData = $lulusanResponse->json('data') ?? [];
-            $items = [];
-
-            if (is_array($rawData)) {
-                if (isset($rawData['data']) && is_array($rawData['data'])) {
-                    $items = $rawData['data'];
-                } else {
-                    $items = $rawData;
-                }
+        // 1. If tahun_lulus or angkatan is provided, query with filter to narrow search
+        if (! empty($tahunLulus) || ! empty($angkatan)) {
+            $apiParams = ['per_page' => 200];
+            if (! empty($tahunLulus)) {
+                $apiParams['tahun_lulus'] = (int) $tahunLulus;
+            }
+            if (! empty($angkatan)) {
+                $apiParams['angkatan'] = (int) $angkatan;
             }
 
-            // Find matching item by NIM (nim or nim_display)
-            foreach ($items as $item) {
-                $nimRaw = (string) ($item['nim'] ?? '');
-                $nimDisplay = (string) ($item['nim_display'] ?? '');
-                if ($nimRaw === $nim || $nimDisplay === $nim || str_replace('.', '', $nimDisplay) === $nim || str_replace('.', '', $nimRaw) === $nim) {
-                    $lulusan = $item;
-                    break;
+            $lulusanResponse = $this->akademikService->getLulusanList($apiParams);
+            if ($lulusanResponse->successful()) {
+                $rawData = $lulusanResponse->json('data') ?? [];
+                $items = isset($rawData['data']) && is_array($rawData['data']) ? $rawData['data'] : (is_array($rawData) ? $rawData : []);
+
+                foreach ($items as $item) {
+                    if ($this->isMatchingLulusan($item, $nim, $cleanNim, $id)) {
+                        $lulusan = $item;
+                        break;
+                    }
                 }
             }
+        }
 
-            // If not found by exact match, take first result
-            if (! $lulusan && ! empty($items)) {
-                $lulusan = $items[0];
+        // 2. Query across all graduates (large per_page)
+        if (! $lulusan) {
+            $allResponse = $this->akademikService->getLulusanList(['per_page' => 500]);
+            if ($allResponse->successful()) {
+                $rawData = $allResponse->json('data') ?? [];
+                $items = isset($rawData['data']) && is_array($rawData['data']) ? $rawData['data'] : (is_array($rawData) ? $rawData : []);
+
+                foreach ($items as $item) {
+                    if ($this->isMatchingLulusan($item, $nim, $cleanNim, $id)) {
+                        $lulusan = $item;
+                        break;
+                    }
+                }
+            }
+        }
+
+        // 3. Fallback: get directly via getMahasiswaById
+        if (! $lulusan && ! empty($id)) {
+            $mhsRes = $this->akademikService->getMahasiswaById($id);
+            if ($mhsRes->successful() && ! empty($mhsRes->json('data'))) {
+                $lulusan = $this->formatMahasiswaAsLulusan($mhsRes->json('data'));
+            }
+        }
+
+        if (! $lulusan && is_numeric($cleanNim)) {
+            $mhsRes = $this->akademikService->getMahasiswaById($cleanNim);
+            if ($mhsRes->successful() && ! empty($mhsRes->json('data'))) {
+                $lulusan = $this->formatMahasiswaAsLulusan($mhsRes->json('data'));
             }
         }
 
@@ -159,6 +188,68 @@ class LulusanController extends Controller
         return view('lulusan.show', [
             'lulusan' => $lulusan,
         ]);
+    }
+
+    protected function isMatchingLulusan(array $item, string $nim, string $cleanNim, ?string $id): bool
+    {
+        $itemId = (string) ($item['id'] ?? '');
+        $itemNim = (string) ($item['nim'] ?? '');
+        $itemDisplay = (string) ($item['nim_display'] ?? '');
+        $cleanItemNim = str_replace(['.', '-', ' '], '', $itemNim);
+        $cleanItemDisplay = str_replace(['.', '-', ' '], '', $itemDisplay);
+
+        if (! empty($id) && $itemId === (string) $id) {
+            return true;
+        }
+
+        if ($itemNim === $nim || $itemDisplay === $nim) {
+            return true;
+        }
+
+        if ($cleanNim !== '' && ($cleanItemNim === $cleanNim || $cleanItemDisplay === $cleanNim)) {
+            return true;
+        }
+
+        if ($itemId === $nim) {
+            return true;
+        }
+
+        return false;
+    }
+
+    protected function formatMahasiswaAsLulusan(array $mhs): array
+    {
+        $tahunMasuk = $mhs['tahun_masuk'] ?? null;
+        $tglLulus = $mhs['tanggal_kelulusan'] ?? null;
+        $masaStudi = $mhs['masa_studi_bulan'] ?? null;
+
+        if ($tahunMasuk && $tglLulus) {
+            $mulai = Carbon::create((int) $tahunMasuk, 8, 1);
+            $lulus = Carbon::parse($tglLulus);
+            $masaStudi = (int) $mulai->diffInMonths($lulus);
+        }
+
+        $jenjang = $mhs['jenjang_prodi'] ?? 'D4';
+        $batasTepat = str_contains(strtoupper((string) $jenjang), 'D3') ? 36 : 48;
+
+        return [
+            'id' => $mhs['id'] ?? null,
+            'nim' => $mhs['nim'] ?? null,
+            'nim_display' => $mhs['nim_display'] ?? (string) ($mhs['nim'] ?? '-'),
+            'nama_mahasiswa' => $mhs['nama_mahasiswa'] ?? $mhs['nama'] ?? '-',
+            'tahun_masuk' => $tahunMasuk,
+            'jenis_pendaftaran' => $mhs['jenis_pendaftaran'] ?? 'baru',
+            'tanggal_kelulusan' => $tglLulus,
+            'jenjang_prodi' => $jenjang,
+            'batas_masa_studi_bulan' => $batasTepat,
+            'masa_studi_bulan' => $masaStudi ?? 48,
+            'masa_tunggu_bulan' => $mhs['masa_tunggu_bulan'] ?? null,
+            'tempat_kerja' => $mhs['tempat_kerja'] ?? null,
+            'ipk_riil' => $mhs['ipk_riil'] ?? ($mhs['ipk'] ?? null),
+            'total_sks' => $mhs['total_sks'] ?? null,
+            'lulus_tepat_waktu' => $masaStudi !== null ? ($masaStudi <= $batasTepat) : null,
+            'nama_prodi' => $mhs['nama_prodi'] ?? ($mhs['prodi'] ?? null),
+        ];
     }
 
     public function dashboard(): RedirectResponse
@@ -406,6 +497,8 @@ class LulusanController extends Controller
         }
 
         // Populate tren['rata_masa_tunggu_bulan'] if empty or all null from API
+        // IMPORTANT: This fallback must NOT use $lulusanList (which is already filtered by user filters).
+        // We fetch all graduates without filters to keep the chart unaffected by the table's filter.
         $hasTrenMasaTunggu = false;
         foreach ($tren['rata_masa_tunggu_bulan'] as $val) {
             if ($val !== null && $val !== '') {
@@ -414,40 +507,56 @@ class LulusanController extends Controller
             }
         }
 
-        if (! $hasTrenMasaTunggu && ! empty($tren['years']) && ! empty($lulusanList)) {
-            $yearGroups = [];
-            foreach ($lulusanList as $item) {
-                if (! isset($item['masa_tunggu_bulan']) || ! is_numeric($item['masa_tunggu_bulan'])) {
-                    continue;
+        if (! $hasTrenMasaTunggu && ! empty($tren['years'])) {
+            // Fetch all graduates (no filter) for chart computation
+            $allLulusanForChart = [];
+            try {
+                $allChartRes = $this->akademikService->getLulusanList(['per_page' => 500]);
+                if ($allChartRes->successful()) {
+                    $rawChart = $allChartRes->json('data') ?? [];
+                    $allLulusanForChart = isset($rawChart['data']) && is_array($rawChart['data'])
+                        ? $rawChart['data']
+                        : (is_array($rawChart) ? $rawChart : []);
                 }
-                $val = (float) $item['masa_tunggu_bulan'];
-                $yLulus = ! empty($item['tanggal_kelulusan']) ? (int) date('Y', strtotime((string) $item['tanggal_kelulusan'])) : null;
-                $yMasuk = ! empty($item['tahun_masuk']) ? (int) $item['tahun_masuk'] : null;
-
-                if ($yLulus) {
-                    $yearGroups['lulus'][$yLulus][] = $val;
-                }
-                if ($yMasuk) {
-                    $yearGroups['masuk'][$yMasuk][] = $val;
-                }
+            } catch (\Throwable) {
+                // Silently ignore; chart will show empty
             }
 
-            $computedTrenTunggu = [];
-            $foundMatch = false;
-            foreach ($tren['years'] as $yr) {
-                if (! empty($yearGroups['lulus'][$yr])) {
-                    $computedTrenTunggu[] = round(array_sum($yearGroups['lulus'][$yr]) / count($yearGroups['lulus'][$yr]), 1);
-                    $foundMatch = true;
-                } elseif (! empty($yearGroups['masuk'][$yr])) {
-                    $computedTrenTunggu[] = round(array_sum($yearGroups['masuk'][$yr]) / count($yearGroups['masuk'][$yr]), 1);
-                    $foundMatch = true;
-                } else {
-                    $computedTrenTunggu[] = null;
-                }
-            }
+            if (! empty($allLulusanForChart)) {
+                $yearGroups = [];
+                foreach ($allLulusanForChart as $item) {
+                    if (! isset($item['masa_tunggu_bulan']) || ! is_numeric($item['masa_tunggu_bulan'])) {
+                        continue;
+                    }
+                    $val = (float) $item['masa_tunggu_bulan'];
+                    $yLulus = ! empty($item['tanggal_kelulusan']) ? (int) date('Y', strtotime((string) $item['tanggal_kelulusan'])) : null;
+                    $yMasuk = ! empty($item['tahun_masuk']) ? (int) $item['tahun_masuk'] : null;
 
-            if ($foundMatch) {
-                $tren['rata_masa_tunggu_bulan'] = $computedTrenTunggu;
+                    if ($yLulus) {
+                        $yearGroups['lulus'][$yLulus][] = $val;
+                    }
+                    if ($yMasuk) {
+                        $yearGroups['masuk'][$yMasuk][] = $val;
+                    }
+                }
+
+                $computedTrenTunggu = [];
+                $foundMatch = false;
+                foreach ($tren['years'] as $yr) {
+                    if (! empty($yearGroups['lulus'][$yr])) {
+                        $computedTrenTunggu[] = round(array_sum($yearGroups['lulus'][$yr]) / count($yearGroups['lulus'][$yr]), 1);
+                        $foundMatch = true;
+                    } elseif (! empty($yearGroups['masuk'][$yr])) {
+                        $computedTrenTunggu[] = round(array_sum($yearGroups['masuk'][$yr]) / count($yearGroups['masuk'][$yr]), 1);
+                        $foundMatch = true;
+                    } else {
+                        $computedTrenTunggu[] = null;
+                    }
+                }
+
+                if ($foundMatch) {
+                    $tren['rata_masa_tunggu_bulan'] = $computedTrenTunggu;
+                }
             }
         }
 

@@ -205,6 +205,77 @@ class LulusanTest extends TestCase
         $response->assertSee('Edit Data');
     }
 
+    public function test_detail_matches_correct_student_by_query_params_and_not_first_item(): void
+    {
+        Http::fake([
+            '*/api/lulusan*' => Http::response([
+                'success' => true,
+                'data' => [
+                    [
+                        'id' => 1,
+                        'nim' => '4.33.22.0.01',
+                        'nim_display' => '4.33.22.0.01',
+                        'nama_mahasiswa' => 'Ahmad Pratama Mahendra',
+                        'tahun_masuk' => 2022,
+                        'tanggal_kelulusan' => '2026-08-25',
+                        'jenjang_prodi' => 'D4',
+                        'masa_studi_bulan' => 48,
+                    ],
+                    [
+                        'id' => 99,
+                        'nim' => '3.34.19.0.20',
+                        'nim_display' => '3.34.19.0.20',
+                        'nama_mahasiswa' => 'Lulusan 2023 Spesifik',
+                        'tahun_masuk' => 2019,
+                        'tanggal_kelulusan' => '2023-08-20',
+                        'jenjang_prodi' => 'D4',
+                        'masa_studi_bulan' => 48,
+                    ],
+                ],
+                'pagination' => [
+                    'total' => 2,
+                    'per_page' => 200,
+                    'current_page' => 1,
+                    'last_page' => 1,
+                ],
+            ], 200),
+        ]);
+
+        $response = $this->withSession($this->authSession())
+            ->get(route('lulusan.show', [
+                'nim' => '3.34.19.0.20',
+                'id' => 99,
+                'tahun_lulus' => 2023,
+                'angkatan' => 2019,
+            ]));
+
+        $response->assertStatus(200);
+        $response->assertSee('Lulusan 2023 Spesifik');
+        $response->assertDontSee('Ahmad Pratama Mahendra');
+    }
+
+    public function test_lulusan_show_redirects_with_error_when_student_not_found(): void
+    {
+        Http::fake([
+            '*/api/lulusan*' => Http::response([
+                'success' => true,
+                'data' => [],
+                'pagination' => ['total' => 0],
+            ], 200),
+            '*/api/mahasiswa/*' => Http::response([
+                'success' => false,
+                'message' => 'Not found',
+            ], 404),
+        ]);
+
+        $response = $this->withSession($this->authSession())
+            ->get(route('lulusan.show', '999999999'));
+
+        $response->assertRedirect(route('lulusan.index'));
+        $response->assertSessionHas('toast.type', 'error');
+        $response->assertSessionHas('toast.message', 'Data lulusan dengan NIM 999999999 tidak ditemukan.');
+    }
+
     public function test_authenticated_user_can_view_lulusan_edit_page(): void
     {
         Http::fake([

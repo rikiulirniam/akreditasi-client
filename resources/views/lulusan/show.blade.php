@@ -156,9 +156,6 @@
                         <span class="font-bold text-gray-900">Masa Studi:</span>
                         @if($masaStudi !== null)
                             <span class="ml-1">{{ $masaStudi }} bln</span>
-                            @if($batasMasaStudi !== null)
-                                <span class="text-gray-400">/ {{ $batasMasaStudi }} bln</span>
-                            @endif
                         @else
                             <span class="text-gray-400">-</span>
                         @endif

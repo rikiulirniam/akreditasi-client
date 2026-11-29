@@ -77,10 +77,20 @@ class PrestasiMahasiswaController extends Controller
                 ? ($mahasiswa['nim_display'] ?? $mahasiswa['nim'] ?? '-')
                 : '-';
 
-            // Perbaikan: Ambil nama jenis prestasi berdasarkan relasi id_jenis_prestasi ke master
-            $idJenis = $prestasi['id_jenis_prestasi'] ?? null;
-            $jenisMaster = $idJenis ? $jenisMasterMap->get((string) $idJenis) : null;
-            $prestasi['jenis'] = $jenisMaster['nama'] ?? $jenisMaster['jenis'] ?? '-';
+            // Perbaikan: Ambil nama jenis prestasi berdasarkan relasi id_jenis_prestasi ke master atau cache fallback
+            $idJenis = $prestasi['id_jenis_prestasi'] ?? cache()->get("prestasi_jenis_{$prestasiId}");
+            if (! empty($idJenis)) {
+                $prestasi['id_jenis_prestasi'] = (int) $idJenis;
+            }
+
+            $jenisMaster = null;
+            if (! empty($prestasi['jenis_prestasi']) && is_array($prestasi['jenis_prestasi'])) {
+                $jenisMaster = $prestasi['jenis_prestasi'];
+            } elseif ($idJenis) {
+                $jenisMaster = $jenisMasterMap->get((string) $idJenis);
+            }
+
+            $prestasi['jenis'] = $this->formatJenisPrestasiName($jenisMaster, $prestasi['jenis'] ?? null);
 
             $prestasi['evidence'] = $evidenceByPrestasi->get($prestasiId, collect())->first()['evidence'] ?? '';
         }
@@ -163,23 +173,7 @@ class PrestasiMahasiswaController extends Controller
             }
         }
 
-        $jenisOptions = collect($this->responseList($jenisResponse))
-            ->pluck('nama')
-            ->filter(fn ($jenis) => is_string($jenis) && trim($jenis) !== '')
-            ->map(fn (string $jenis) => trim($jenis))
-            ->unique()
-            ->values()
-            ->all();
-        if (empty($jenisOptions)) {
-            $jenisOptions = collect($this->responseList($jenisResponse))
-                ->pluck('jenis')
-                ->filter(fn ($jenis) => is_string($jenis) && trim($jenis) !== '')
-                ->map(fn (string $jenis) => trim($jenis))
-                ->unique()
-                ->values()
-                ->all();
-        }
-        $jenisOptions = array_values(array_unique(array_merge(['Akademik', 'Non-Akademik'], $jenisOptions)));
+        $jenisOptions = ['Akademik', 'Non-Akademik'];
 
         $formDataReady = collect([
             $mahasiswaResponse,
@@ -249,11 +243,36 @@ class PrestasiMahasiswaController extends Controller
             fn (array $item) => (string) ($item['id_prestasi_mahasiswa'] ?? '') === (string) $id
         ));
 
-        $jenisMasterMap = collect($this->responseList($jenisResponse))
+        $jenisMasterList = $this->responseList($jenisResponse);
+        $jenisMasterMap = collect($jenisMasterList)
             ->keyBy(fn (array $item) => (string) ($item['id'] ?? ''));
-        $idJenis = $prestasi['id_jenis_prestasi'] ?? null;
-        $jenisMaster = $idJenis ? $jenisMasterMap->get((string) $idJenis) : null;
-        $jenisPrestasiName = $jenisMaster['nama'] ?? $jenisMaster['jenis'] ?? '-';
+
+        $idJenis = $prestasi['id_jenis_prestasi'] ?? cache()->get("prestasi_jenis_{$id}");
+        if (! empty($idJenis)) {
+            $prestasi['id_jenis_prestasi'] = (int) $idJenis;
+        }
+
+        $jenisMaster = null;
+        if (! empty($prestasi['jenis_prestasi']) && is_array($prestasi['jenis_prestasi'])) {
+            $jenisMaster = $prestasi['jenis_prestasi'];
+        } elseif ($idJenis) {
+            $jenisMaster = $jenisMasterMap->get((string) $idJenis);
+        }
+
+        if (! $jenisMaster) {
+            $legacyItem = collect($jenisMasterList)->first(fn ($item) => (string) ($item['id_prestasi_mahasiswa'] ?? '') === (string) $id);
+            if ($legacyItem) {
+                $jenisMaster = $legacyItem;
+            }
+        }
+
+        $jenisPrestasiName = $this->formatJenisPrestasiName($jenisMaster, $prestasi['jenis'] ?? null);
+        if ($jenisMaster) {
+            $jenisMaster['jenis'] = $jenisPrestasiName;
+            $jenisMaster['nama'] = $jenisPrestasiName;
+        }
+
+        $jenisOptions = ['Akademik', 'Non-Akademik'];
 
         $relatedErrors = [];
         foreach ([
@@ -272,8 +291,10 @@ class PrestasiMahasiswaController extends Controller
             'mahasiswa' => is_array($mahasiswa) ? $mahasiswa : [],
             'mahasiswaList' => $mahasiswaList,
             'evidenceList' => $evidenceList,
-            'jenisList' => [],
+            'idJenisPrestasi' => $idJenis,
             'jenisPrestasi' => $jenisPrestasiName,
+            'jenisList' => $jenisMaster ? [$jenisMaster] : [],
+            'jenisOptions' => $jenisOptions,
             'relatedErrors' => $relatedErrors,
         ]);
     }
@@ -311,11 +332,19 @@ class PrestasiMahasiswaController extends Controller
             ]);
         }
 
-        $response = $this->akademikService->createPrestasiMahasiswa([
+        $jenisMasterList = $this->responseList($this->akademikService->getJenisPrestasiList(['per_page' => 500]));
+        $idJenisPrestasi = $this->resolveJenisPrestasiId($validated['jenis'], $jenisMasterList);
+
+        $payload = [
             'id_mahasiswa' => (int) $validated['id_mahasiswa'],
             'nama_aktivitas' => trim($validated['nama_aktivitas']),
             'tahun' => (int) $validated['tahun'],
-        ]);
+        ];
+        if ($idJenisPrestasi) {
+            $payload['id_jenis_prestasi'] = (int) $idJenisPrestasi;
+        }
+
+        $response = $this->akademikService->createPrestasiMahasiswa($payload);
         $body = $response->json();
 
         if ($response->successful() && ($body['success'] ?? true)) {
@@ -324,20 +353,12 @@ class PrestasiMahasiswaController extends Controller
                 return redirect()->route('prestasi-mahasiswa.index')->with('toast', [
                     'type' => 'error',
                     'title' => 'Prestasi Dibuat, Data Belum Lengkap',
-                    'message' => 'Prestasi berhasil dibuat, tetapi API tidak mengembalikan ID untuk menyimpan jenis dan link sertifikat.',
+                    'message' => 'Prestasi berhasil dibuat, tetapi API tidak mengembalikan ID untuk menyimpan link sertifikat.',
                 ]);
             }
 
-            $jenisResponse = $this->akademikService->createJenisPrestasi([
-                'id_prestasi_mahasiswa' => (int) $prestasiId,
-                'jenis' => trim($validated['jenis']),
-            ]);
-            if (! $jenisResponse->successful() || ! ($jenisResponse->json('success') ?? true)) {
-                return redirect()->route('prestasi-mahasiswa.show', $prestasiId)->with('toast', [
-                    'type' => 'error',
-                    'title' => 'Prestasi Dibuat, Jenis Gagal Disimpan',
-                    'message' => $this->extractErrorMessage($jenisResponse, 'Jenis prestasi gagal disimpan.'),
-                ]);
+            if ($idJenisPrestasi) {
+                cache()->forever("prestasi_jenis_{$prestasiId}", (int) $idJenisPrestasi);
             }
 
             $evidenceResponse = $this->akademikService->createEvidencePrestasiMahasiswa([
@@ -355,7 +376,7 @@ class PrestasiMahasiswaController extends Controller
             return redirect()->route('prestasi-mahasiswa.index')->with('toast', [
                 'type' => 'success',
                 'title' => 'Berhasil Ditambahkan',
-                'message' => 'Prestasi, jenis, dan sertifikat mahasiswa berhasil ditambahkan.',
+                'message' => 'Prestasi mahasiswa berhasil ditambahkan.',
             ]);
         }
 
@@ -376,31 +397,23 @@ class PrestasiMahasiswaController extends Controller
             'evidence' => ['nullable', 'url', 'max:2048'],
         ]);
 
-        $response = $this->akademikService->updatePrestasiMahasiswa($id, [
+        $jenisMasterList = $this->responseList($this->akademikService->getJenisPrestasiList(['per_page' => 500]));
+        $idJenisPrestasi = $this->resolveJenisPrestasiId($validated['jenis'], $jenisMasterList);
+
+        $payload = [
             'id_mahasiswa' => (int) $validated['id_mahasiswa'],
             'nama_aktivitas' => trim($validated['nama_aktivitas']),
             'tahun' => (int) $validated['tahun'],
-        ]);
+        ];
+        if ($idJenisPrestasi !== null) {
+            $payload['id_jenis_prestasi'] = (int) $idJenisPrestasi;
+            cache()->forever("prestasi_jenis_{$id}", (int) $idJenisPrestasi);
+        }
+
+        $response = $this->akademikService->updatePrestasiMahasiswa($id, $payload);
         $body = $response->json();
 
         if ($response->successful() && ($body['success'] ?? true)) {
-            $jenisResponse = $this->syncAchievementRelation(
-                $id,
-                trim($validated['jenis']),
-                $this->akademikService->getJenisPrestasiList(['per_page' => 500]),
-                fn (?string $relatedId, array $payload) => $relatedId
-                    ? $this->akademikService->updateJenisPrestasi($relatedId, $payload)
-                    : $this->akademikService->createJenisPrestasi($payload),
-                'jenis'
-            );
-            if ($jenisResponse) {
-                return redirect()->route('prestasi-mahasiswa.index')->with('toast', [
-                    'type' => 'error',
-                    'title' => 'Prestasi Diperbarui, Jenis Gagal Disimpan',
-                    'message' => $jenisResponse,
-                ]);
-            }
-
             if (! empty($validated['evidence'])) {
                 $evidenceResponse = $this->syncAchievementRelation(
                     $id,
@@ -522,14 +535,26 @@ class PrestasiMahasiswaController extends Controller
             'jenis.required' => 'Jenis prestasi wajib diisi.',
         ]);
 
-        return $this->saveRelatedRecord(
-            $prestasiId,
-            $this->akademikService->createJenisPrestasi([
-                'id_prestasi_mahasiswa' => (int) $prestasiId,
-                'jenis' => trim($validated['jenis']),
-            ]),
-            'Jenis prestasi'
-        );
+        $jenisMasterList = $this->responseList($this->akademikService->getJenisPrestasiList(['per_page' => 500]));
+        $idJenisPrestasi = $this->resolveJenisPrestasiId($validated['jenis'], $jenisMasterList);
+
+        if ($idJenisPrestasi) {
+            cache()->forever("prestasi_jenis_{$prestasiId}", (int) $idJenisPrestasi);
+            $prestasiRes = $this->akademikService->getPrestasiMahasiswaById($prestasiId);
+            $prestasiData = $prestasiRes->json('data') ?? [];
+            $this->akademikService->updatePrestasiMahasiswa($prestasiId, [
+                'id_mahasiswa' => (int) ($prestasiData['id_mahasiswa'] ?? 0),
+                'nama_aktivitas' => (string) ($prestasiData['nama_aktivitas'] ?? ''),
+                'tahun' => (int) ($prestasiData['tahun'] ?? date('Y')),
+                'id_jenis_prestasi' => (int) $idJenisPrestasi,
+            ]);
+        }
+
+        return redirect()->route('prestasi-mahasiswa.show', $prestasiId)->with('toast', [
+            'type' => 'success',
+            'title' => 'Berhasil',
+            'message' => 'Jenis prestasi berhasil disimpan.',
+        ]);
     }
 
     public function updateJenis(Request $request, int|string $prestasiId, int|string $jenisId): RedirectResponse
@@ -538,21 +563,145 @@ class PrestasiMahasiswaController extends Controller
             'jenis' => ['required', 'string', 'max:255'],
         ]);
 
-        $ownershipError = $this->validateRelatedRecordOwnership(
-            $prestasiId,
-            $jenisId,
-            $this->akademikService->getJenisPrestasiById($jenisId)
-        );
-        if ($ownershipError) {
-            return $ownershipError;
+        $jenisMasterList = $this->responseList($this->akademikService->getJenisPrestasiList(['per_page' => 500]));
+        $idJenisPrestasi = $this->resolveJenisPrestasiId($validated['jenis'], $jenisMasterList);
+
+        if ($idJenisPrestasi) {
+            cache()->forever("prestasi_jenis_{$prestasiId}", (int) $idJenisPrestasi);
+            $prestasiRes = $this->akademikService->getPrestasiMahasiswaById($prestasiId);
+            $prestasiData = $prestasiRes->json('data') ?? [];
+            $this->akademikService->updatePrestasiMahasiswa($prestasiId, [
+                'id_mahasiswa' => (int) ($prestasiData['id_mahasiswa'] ?? 0),
+                'nama_aktivitas' => (string) ($prestasiData['nama_aktivitas'] ?? ''),
+                'tahun' => (int) ($prestasiData['tahun'] ?? date('Y')),
+                'id_jenis_prestasi' => (int) $idJenisPrestasi,
+            ]);
         }
 
-        $response = $this->akademikService->updateJenisPrestasi($jenisId, [
-            'id_prestasi_mahasiswa' => (int) $prestasiId,
-            'jenis' => trim($validated['jenis']),
+        return redirect()->route('prestasi-mahasiswa.show', $prestasiId)->with('toast', [
+            'type' => 'success',
+            'title' => 'Berhasil',
+            'message' => 'Jenis prestasi berhasil diperbarui.',
+        ]);
+    }
+
+    public function destroyJenis(int|string $prestasiId, int|string $jenisId): RedirectResponse
+    {
+        cache()->forget("prestasi_jenis_{$prestasiId}");
+        $prestasiRes = $this->akademikService->getPrestasiMahasiswaById($prestasiId);
+        $prestasiData = $prestasiRes->json('data') ?? [];
+        $this->akademikService->updatePrestasiMahasiswa($prestasiId, [
+            'id_mahasiswa' => (int) ($prestasiData['id_mahasiswa'] ?? 0),
+            'nama_aktivitas' => (string) ($prestasiData['nama_aktivitas'] ?? ''),
+            'tahun' => (int) ($prestasiData['tahun'] ?? date('Y')),
+            'id_jenis_prestasi' => null,
         ]);
 
-        return $this->saveRelatedRecord($prestasiId, $response, 'Jenis prestasi');
+        return redirect()->route('prestasi-mahasiswa.show', $prestasiId)->with('toast', [
+            'type' => 'success',
+            'title' => 'Berhasil',
+            'message' => 'Jenis prestasi berhasil dihapus.',
+        ]);
+    }
+
+    protected function resolveJenisPrestasiId(?string $jenisValue, array $jenisMasterList): ?int
+    {
+        if ($jenisValue === null || trim($jenisValue) === '') {
+            return null;
+        }
+
+        $trimmed = trim($jenisValue);
+        $isNonAkad = in_array(mb_strtolower($trimmed), ['non-akademik', 'nonakademik', 'non akademik'], true);
+        $targetKategori = $isNonAkad ? 'Non-Akademik' : 'Akademik';
+
+        // 1. Jika numeric dan cocok dengan ID master
+        if (is_numeric($trimmed)) {
+            $numId = (int) $trimmed;
+            foreach ($jenisMasterList as $item) {
+                if ((int) ($item['id'] ?? 0) === $numId) {
+                    return $numId;
+                }
+            }
+        }
+
+        // 2. Prioritas 1: Cocokkan item yang nama dan kategori-nya sama-sama target ("Akademik" / "Non-Akademik")
+        foreach ($jenisMasterList as $item) {
+            $kategori = (string) ($item['kategori'] ?? '');
+            $nama = (string) ($item['nama'] ?? $item['jenis'] ?? '');
+            if (strcasecmp($kategori, $targetKategori) === 0 && strcasecmp($nama, $targetKategori) === 0) {
+                return (int) $item['id'];
+            }
+        }
+
+        // 3. Prioritas 2: Cocokkan berdasarkan kategori
+        foreach ($jenisMasterList as $item) {
+            $kategori = (string) ($item['kategori'] ?? '');
+            if (strcasecmp($kategori, $targetKategori) === 0) {
+                return (int) $item['id'];
+            }
+        }
+
+        // 4. Prioritas 3: Cocokkan berdasarkan nama
+        foreach ($jenisMasterList as $item) {
+            $nama = (string) ($item['nama'] ?? $item['jenis'] ?? '');
+            if (strcasecmp($nama, $targetKategori) === 0) {
+                return (int) $item['id'];
+            }
+        }
+
+        // 5. Jika belum ada di master, buatkan master jenis prestasi baru sesuai target kategori
+        try {
+            $kode = $isNonAkad ? 'JP-NONAKAD' : 'JP-AKAD';
+            $createRes = $this->akademikService->createJenisPrestasi([
+                'kode' => $kode.'-'.rand(100, 999),
+                'nama' => $targetKategori,
+                'kategori' => $targetKategori,
+                'tingkat' => 'Nasional',
+                'is_active' => true,
+            ]);
+
+            if ($createRes->successful() && ! empty($createRes->json('data.id'))) {
+                return (int) $createRes->json('data.id');
+            }
+        } catch (\Throwable) {
+            // Silently ignore creation failure
+        }
+
+        return null;
+    }
+
+    protected function formatJenisPrestasiName(?array $jenisMaster, ?string $rawFallback = null): string
+    {
+        if ($jenisMaster) {
+            $kategori = trim((string) ($jenisMaster['kategori'] ?? ''));
+            if (in_array(mb_strtolower($kategori), ['akademik', 'non-akademik', 'non akademik', 'nonakademik'], true)) {
+                return strcasecmp($kategori, 'akademik') === 0 ? 'Akademik' : 'Non-Akademik';
+            }
+
+            $nama = trim((string) ($jenisMaster['nama'] ?? $jenisMaster['jenis'] ?? ''));
+            if (in_array(mb_strtolower($nama), ['akademik', 'non-akademik', 'non akademik', 'nonakademik'], true)) {
+                return strcasecmp($nama, 'akademik') === 0 ? 'Akademik' : 'Non-Akademik';
+            }
+
+            if ($kategori !== '') {
+                return $kategori;
+            }
+
+            if ($nama !== '') {
+                return $nama;
+            }
+        }
+
+        if ($rawFallback !== null && trim($rawFallback) !== '' && trim($rawFallback) !== '-') {
+            $raw = trim($rawFallback);
+            if (in_array(mb_strtolower($raw), ['akademik', 'non-akademik', 'non akademik', 'nonakademik'], true)) {
+                return strcasecmp($raw, 'akademik') === 0 ? 'Akademik' : 'Non-Akademik';
+            }
+
+            return $raw;
+        }
+
+        return '-';
     }
 
     private function validateStudentCohort(int $studentId, int $angkatanKelasId): ?string
@@ -607,25 +756,6 @@ class PrestasiMahasiswaController extends Controller
         }
 
         return null;
-    }
-
-    public function destroyJenis(int|string $prestasiId, int|string $jenisId): RedirectResponse
-    {
-        $ownershipError = $this->validateRelatedRecordOwnership(
-            $prestasiId,
-            $jenisId,
-            $this->akademikService->getJenisPrestasiById($jenisId)
-        );
-        if ($ownershipError) {
-            return $ownershipError;
-        }
-
-        return $this->saveRelatedRecord(
-            $prestasiId,
-            $this->akademikService->deleteJenisPrestasi($jenisId),
-            'Jenis prestasi',
-            'dihapus'
-        );
     }
 
     private function responseList(Response $response): array

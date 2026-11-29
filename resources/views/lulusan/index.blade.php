@@ -925,7 +925,12 @@
 
                             {{-- Detail (mata) --}}
                             <a
-                                href="{{ route('lulusan.show', $item['nim'] ?? $item['nim_display'] ?? '') }}"
+                                href="{{ route('lulusan.show', [
+                                    'nim' => $item['nim'] ?? $item['nim_display'] ?? $item['id'],
+                                    'id' => $item['id'] ?? null,
+                                    'tahun_lulus' => !empty($item['tanggal_kelulusan']) ? \Carbon\Carbon::parse($item['tanggal_kelulusan'])->year : null,
+                                    'angkatan' => $item['tahun_masuk'] ?? null,
+                                ]) }}"
                                 class="text-[#3B82F6] hover:text-[#1D4ED8] transition p-1 cursor-pointer"
                                 title="Lihat Detail"
                             >
