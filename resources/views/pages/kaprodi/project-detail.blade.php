@@ -211,6 +211,16 @@
                     <div><dt class="text-xs text-slate-400">Ambang Kriteria D</dt><dd class="mt-1 font-bold text-slate-700">{{ $displayScalar($scoring['threshold_kriteria_d'] ?? null) }}</dd></div>
                     <div class="col-span-2"><dt class="text-xs text-slate-400">Kelengkapan penilaian</dt><dd class="mt-1 font-bold text-slate-700">{{ is_numeric($scoring['persentase_kelengkapan'] ?? null) ? $scoring['persentase_kelengkapan'].'%' : 'Belum tersedia' }}</dd></div>
                 </dl>
+                @if ($id && Route::has('reviewer.review-summary'))
+                    <div class="mt-4 pt-3 border-t border-slate-100">
+                        <a
+                            href="{{ route('reviewer.review-summary', ['projectId' => $id]) }}"
+                            class="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#183A5F] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-additional"
+                        >
+                            Lihat Review Summary &rarr;
+                        </a>
+                    </div>
+                @endif
             </article>
         </section>
     @endif
@@ -221,7 +231,15 @@
             <h1 class="text-2xl font-extrabold text-primary tracking-tight leading-tight">Project Akreditasi</h1>
             <p class="text-xs sm:text-sm text-[#5A6E85] mt-1">Detail parameter instrumen, capaian kriteria, dan monitoring kelengkapan borang akreditasi.</p>
         </div>
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+            @if ($id && Route::has('reviewer.review-summary'))
+            <a
+                href="{{ route('reviewer.review-summary', ['projectId' => $id]) }}"
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#183A5F] hover:bg-additional text-white text-xs font-bold transition-colors cursor-pointer shadow-xs"
+            >
+                Lihat Review Summary
+            </a>
+            @endif
             @if(Route::has('kaprodi.plotting'))
             <a
                 href="{{ route('kaprodi.plotting', ['project_id' => $id]) }}"

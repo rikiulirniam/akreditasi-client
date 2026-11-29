@@ -14,7 +14,7 @@ class DashboardController extends Controller
 {
     public function __construct(
         protected TridharmaService $tridharmaService,
-        protected AkreditasiService $akreditasiService
+        protected AkreditasiService $akreditasiService,
         protected AkademikService $akademikService,
     ) {}
 

@@ -565,6 +565,7 @@
                     </div>
 
                     {{-- Validasi & Monitoring --}}
+                    @if (Route::has('validasi-monitoring.index'))
                     <div>
                         <a href="{{ route('validasi-monitoring.index') }}"
                             class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs('validasi-monitoring.*') ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
@@ -575,8 +576,10 @@
                             <span class="sidebar-text truncate">Validasi & Monitoring</span>
                         </a>
                     </div>
+                    @endif
 
                     {{-- Tindak Lanjut SPMI --}}
+                    @if (Route::has('spmi.tindak-lanjut'))
                     <div>
                         <a href="{{ route('spmi.tindak-lanjut') }}"
                             class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs('spmi.*') ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
@@ -587,8 +590,10 @@
                             <span class="sidebar-text truncate">Tindak Lanjut SPMI</span>
                         </a>
                     </div>
+                    @endif
 
                     {{-- Laporan Akhir --}}
+                    @if (Route::has('laporan-akhir.index'))
                     <div>
                         <a href="{{ route('laporan-akhir.index') }}"
                             class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs('laporan-akhir.*') ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
@@ -599,6 +604,7 @@
                             <span class="sidebar-text truncate">Laporan Akhir</span>
                         </a>
                     </div>
+                    @endif
                     @if (Route::has('gap-analysis.index'))
                     <div>
                         <a href="{{ route('gap-analysis.index') }}"
@@ -679,7 +685,6 @@
                     </div>
                     @endif
 
-                @endif
 
             </nav>
         </div>

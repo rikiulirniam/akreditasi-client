@@ -79,6 +79,8 @@ Route::middleware('auth.akademik')->group(function () {
     Route::get('/reviewer/penilaian', fn () => redirect()->route('kaprodi.assessments'))->name('reviewer.assessments');
     Route::get('/reviewer/penilaian/{projectId}', fn (string $projectId) => redirect()->route('kaprodi.assessment-detail', ['projectId' => $projectId]))->name('reviewer.assessment-detail');
     Route::post('/reviewer/penilaian/{projectId}/indikator/{indicatorId}', [ReviewerController::class, 'saveAssessment'])->name('reviewer.assessment-save');
+    Route::get('/reviewer/project/{projectId}/review-summary', [ReviewerController::class, 'showReviewSummary'])->name('reviewer.review-summary');
+    Route::post('/reviewer/self-assessment/{assessmentId}/penjelasan-prodi', [ReviewerController::class, 'storePenjelasanProdi'])->name('reviewer.penjelasan-prodi');
 
     Route::prefix('kaprodi')->name('kaprodi.')->group(function () {
         Route::get('/dashboard', [KaprodiController::class, 'dashboard'])->name('dashboard');
