@@ -217,6 +217,9 @@ class ReviewerDashboardTest extends TestCase
             ->assertSee('value="2025" selected', false)
             ->assertSee('1 dari 2 project perlu direview')
             ->assertSee('Project review 2025')
+            ->assertSee('Penilaian Reviewer')
+            ->assertSee(route('reviewer.dashboard'), false)
+            ->assertDontSee(route('kaprodi.project'), false)
             ->assertDontSee('Project review 2024')
             ->assertDontSee('Project draft');
 

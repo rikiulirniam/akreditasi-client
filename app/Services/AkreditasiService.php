@@ -1107,4 +1107,112 @@ class AkreditasiService
     {
         return $this->delete("/sarana-prodi/{$id}");
     }
+
+    /**
+     * Menjalankan request API dan menormalkan respons menjadi array berpola success + data.
+     *
+     * @param  callable(): Response  $request
+     * @return array<string, mixed>
+     */
+    protected function requestNormalizedArray(callable $request, string $fallbackMessage): array
+    {
+        try {
+            $response = $request();
+            $body = $response->json();
+
+            if ($response->successful()) {
+                if (is_array($body)) {
+                    return [
+                        'success' => (bool) ($body['success'] ?? true),
+                        'data' => $body['data'] ?? $body,
+                        'message' => $body['message'] ?? null,
+                    ];
+                }
+
+                return [
+                    'success' => true,
+                    'data' => [],
+                    'message' => null,
+                ];
+            }
+
+            $message = is_array($body) && ! empty($body['message'])
+                ? (string) $body['message']
+                : $fallbackMessage;
+
+            Log::warning('Akreditasi API request returned an unsuccessful response.', [
+                'status' => $response->status(),
+                'message' => $message,
+            ]);
+
+            return [
+                'success' => false,
+                'status' => $response->status(),
+                'message' => $message,
+                'data' => null,
+            ];
+        } catch (\Throwable $e) {
+            Log::warning('Akreditasi API request failed: '.$e->getMessage());
+
+            return [
+                'success' => false,
+                'status' => 500,
+                'message' => $fallbackMessage,
+                'data' => null,
+            ];
+        }
+    }
+
+    /**
+     * Mengambil hasil perhitungan skor akhir project akreditasi.
+     *
+     * @return array<string, mixed>
+     */
+    public function getScoringResult(string|int $projectId): array
+    {
+        return $this->requestNormalizedArray(
+            fn (): Response => $this->get("/projects/{$projectId}/scoring-result"),
+            'Data hasil skor gagal dimuat dari server akreditasi.',
+        );
+    }
+
+    /**
+     * Mengambil ringkasan review project akreditasi.
+     *
+     * @return array<string, mixed>
+     */
+    public function getReviewSummary(string|int $projectId): array
+    {
+        return $this->requestNormalizedArray(
+            fn (): Response => $this->get("/projects/{$projectId}/review-summary"),
+            'Data ringkasan review gagal dimuat dari server akreditasi.',
+        );
+    }
+
+    /**
+     * Mengambil ringkasan komposit project akreditasi sebagai array terstruktur.
+     *
+     * @return array<string, mixed>
+     */
+    public function getCompositeOverview(string|int $projectId): array
+    {
+        return $this->requestNormalizedArray(
+            fn (): Response => $this->get("/projects/{$projectId}/composite-overview"),
+            'Data composite overview gagal dimuat dari server akreditasi.',
+        );
+    }
+
+    /**
+     * Memperbarui penjelasan program studi pada self-assessment.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    public function updatePenjelasanProdi(string|int $assessmentId, array $payload): array
+    {
+        return $this->requestNormalizedArray(
+            fn (): Response => $this->put("/self-assessment/{$assessmentId}/penjelasan-prodi", $payload),
+            'Penjelasan program studi gagal disimpan ke server akreditasi.',
+        );
+    }
 }

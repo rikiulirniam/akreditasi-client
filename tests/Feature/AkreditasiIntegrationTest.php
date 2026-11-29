@@ -70,6 +70,8 @@ class AkreditasiIntegrationTest extends TestCase
             ->assertSee('Lembaga Akreditasi')
             ->assertSee('Total Kriteria')
             ->assertSee('Project Akreditasi')
+            ->assertSee(route('akreditasi.superadmin.instrumen_aktif'), false)
+            ->assertSee(route('akreditasi.superadmin.bukti_dokumen'), false)
             ->assertSee('IND-1.1.1');
     }
 

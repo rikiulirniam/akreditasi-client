@@ -22,7 +22,6 @@
     $sidebarUser = session('user', []);
     $userRole = strtolower((string) (($sidebarUser['role'] ?? null) ?: ($sidebarUser['role_name'] ?? '')));
     $isKaprodi = str_contains($userRole, 'kaprodi');
-    $isAdmin = ! $isKaprodi && ! str_contains($userRole, 'reviewer');
 
     $compositeOverview = is_array($compositeOverview ?? null) ? $compositeOverview : [];
     $overviewData = $compositeOverview;
@@ -89,7 +88,6 @@
 
     $currentStatusCfg = $statusConfig[$statusKey] ?? $statusConfig[$statusRaw] ?? $statusConfig['draft'];
     $statusLabel = $currentStatusCfg['label'];
-    $isInProgress = str_contains($statusRaw, 'progress');
     $isSelesai = $statusRaw === 'selesai' || str_contains($statusRaw, 'selesai');
     $nomorSk = $profile['nomor_sk_akreditasi'] ?? ($project['nomor_sk_akreditasi'] ?? ($profile['nomor_sk'] ?? ($project['nomor_sk'] ?? null)));
     $tanggalSk = $profile['tanggal_verifikasi_akreditasi'] ?? ($project['tanggal_verifikasi_akreditasi'] ?? ($profile['tanggal_sk'] ?? ($project['tanggal_sk'] ?? null)));
@@ -153,39 +151,102 @@
         }
     @endphp
 
-    @if (! $apiError)
-        <section class="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,.65fr)]" aria-label="Ringkasan composite project">
-            <article class="rounded-2xl border border-slate-200 bg-white p-5">
+    <section class="grid gap-4 {{ $apiError ? '' : 'lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,.65fr)]' }}" aria-label="Ringkasan composite project">
+        <article class="rounded-2xl border border-slate-200 bg-white p-5">
+            @if (! $apiError)
+            <div class="flex flex-col gap-4">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="min-w-0">
                         <p class="text-xs font-bold uppercase tracking-wider text-additional">Profil project</p>
                         <h2 class="mt-1 text-xl font-extrabold text-primary">{{ $namaProject }}</h2>
                         <p class="mt-1 text-sm text-slate-500">{{ $programStudi }}</p>
                     </div>
-                    <span class="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-bold text-slate-700">{{ $statusLabel }}</span>
+                    <span class="rounded-full border px-3 py-1 text-xs font-bold {{ $currentStatusCfg['badge'] }}">
+                        {{ $statusLabel }}
+                    </span>
                 </div>
-                <dl class="mt-4 grid gap-3 sm:grid-cols-2">
-                    <div><dt class="text-xs text-slate-400">Jenjang pendidikan</dt><dd class="mt-0.5 text-sm font-bold text-slate-700">{{ $jenjangNama }}</dd></div>
-                    <div><dt class="text-xs text-slate-400">Jenis instrumen</dt><dd class="mt-0.5 text-sm font-bold text-slate-700">{{ $jenisNama }}</dd></div>
-                    <div><dt class="text-xs text-slate-400">Versi instrumen</dt><dd class="mt-0.5 text-sm font-bold text-slate-700">{{ $versiNomor }}</dd></div>
-                    <div><dt class="text-xs text-slate-400">Tahun / periode</dt><dd class="mt-0.5 text-sm font-bold text-slate-700">{{ $tahunTarget }}</dd></div>
-                    <div class="sm:col-span-2"><dt class="text-xs text-slate-400">Identitas project</dt><dd class="mt-0.5 break-all text-sm font-bold text-slate-700">{{ $id !== null ? $id : '-' }}</dd></div>
-                </dl>
-            </article>
-            <article class="rounded-2xl border border-slate-200 bg-white p-5">
-                <p class="text-xs font-bold uppercase tracking-wider text-additional">Progress keseluruhan</p>
-                <p class="mt-3 text-3xl font-extrabold text-primary">{{ $overallProgress !== null ? $overallProgress.'%' : 'Belum tersedia' }}</p>
-                <div class="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-100">
-                    @if ($overallProgress !== null)
-                        <div class="h-full rounded-full bg-primary" style="width: {{ max(0, min(100, $overallProgress)) }}%"></div>
-                    @endif
-                </div>
-                <p class="mt-3 text-xs text-slate-500">
-                    {{ $displayScalar($progressSummary['kriteria'] ?? null) }} kriteria · {{ $filledIndicators !== null ? $filledIndicators : '-' }} dari {{ $totalIndicators !== null ? $totalIndicators : '-' }} indikator terisi bukti
-                </p>
-            </article>
-        </section>
 
+            </div>
+
+            <dl class="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2">
+                <div><dt class="text-xs text-slate-400">Lembaga akreditasi</dt><dd class="mt-0.5 text-sm font-bold text-slate-700">{{ $lembagaNama }}</dd></div>
+                <div><dt class="text-xs text-slate-400">Jenjang pendidikan</dt><dd class="mt-0.5 text-sm font-bold text-slate-700">{{ $jenjangNama }}</dd></div>
+                <div><dt class="text-xs text-slate-400">Jenis instrumen</dt><dd class="mt-0.5 text-sm font-bold text-slate-700">{{ $jenisNama }}</dd></div>
+                <div><dt class="text-xs text-slate-400">Versi instrumen</dt><dd class="mt-0.5 text-sm font-bold text-slate-700">{{ $versiNomor }}</dd></div>
+                <div><dt class="text-xs text-slate-400">Tahun / periode</dt><dd class="mt-0.5 text-sm font-bold text-slate-700">{{ $tahunTarget }}</dd></div>
+                <div><dt class="text-xs text-slate-400">Identitas project</dt><dd class="mt-0.5 break-all text-sm font-bold text-slate-700">{{ $id !== null ? $id : '-' }}</dd></div>
+                @if ($isSelesai && $nomorSk)
+                    <div><dt class="text-xs text-slate-400">Nomor SK Akreditasi</dt><dd class="mt-0.5 text-sm font-bold text-slate-700">{{ $nomorSk }}</dd></div>
+                    @if ($tanggalSk)
+                        <div><dt class="text-xs text-slate-400">Tanggal verifikasi</dt><dd class="mt-0.5 text-sm font-bold text-slate-700">{{ $tanggalSk }}</dd></div>
+                    @endif
+                @endif
+            </dl>
+            @else
+                <p class="text-xs font-bold uppercase tracking-wider text-additional">Profil project</p>
+                <h2 class="mt-1 text-xl font-extrabold text-primary">Project Akreditasi</h2>
+            @endif
+
+            <div class="mt-4 flex flex-wrap justify-end items-center gap-2 border-t border-slate-100 pt-4">
+                <a
+                    href="{{ route('kaprodi.project') }}"
+                    class="inline-flex items-center gap-1.5 rounded-xl bg-gray-100 px-3.5 py-2 text-xs font-bold text-gray-700 transition-colors hover:bg-gray-200"
+                >
+                    &larr; Kembali ke Daftar Project
+                </a>
+                @if ($id && Route::has('reviewer.review-summary'))
+                    <a
+                        href="{{ route('reviewer.review-summary', ['projectId' => $id]) }}"
+                        class="inline-flex items-center gap-1.5 rounded-xl bg-[#183A5F] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-additional"
+                    >
+                        Lihat Review Summary
+                    </a>
+                @endif
+                @if (Route::has('kaprodi.plotting'))
+                    <a
+                        href="{{ route('kaprodi.plotting', ['project_id' => $id]) }}"
+                        class="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-primary/90"
+                    >
+                        Plotting Tim
+                    </a>
+                @endif
+                @if ($isKaprodi && $id)
+                    <button
+                        type="button"
+                        onclick="openStatusModal({{ json_encode($profile ?: $project) }})"
+                        class="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-additional"
+                        title="Ubah Lifecycle Status Project"
+                    >
+                        Ubah Status
+                    </button>
+                @endif
+                <button
+                    type="button"
+                    onclick="openEditModal({{ json_encode($project) }})"
+                    class="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-bold text-blue-700 transition-colors hover:bg-blue-100"
+                >
+                    Edit Project
+                </button>
+            </div>
+        </article>
+
+        @if (! $apiError)
+            <article class="rounded-2xl border border-slate-200 bg-white p-5">
+            <p class="text-xs font-bold uppercase tracking-wider text-additional">Progress keseluruhan</p>
+            <p class="mt-3 text-3xl font-extrabold text-primary">{{ $overallProgress !== null ? $overallProgress.'%' : 'Belum tersedia' }}</p>
+            <div class="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-100">
+                @if ($overallProgress !== null)
+                    <div class="h-full rounded-full bg-primary" style="width: {{ max(0, min(100, $overallProgress)) }}%"></div>
+                @endif
+            </div>
+            <p class="mt-3 text-xs text-slate-500">
+                {{ $displayScalar($progressSummary['kriteria'] ?? null) }} kriteria · {{ $filledIndicators !== null ? $filledIndicators : '-' }} dari {{ $totalIndicators !== null ? $totalIndicators : '-' }} indikator terisi bukti
+            </p>
+            </article>
+        @endif
+    </section>
+
+    @if (! $apiError)
         <section class="rounded-2xl border border-slate-200 bg-white p-5" aria-label="Progress kriteria">
             <h2 class="text-base font-extrabold text-primary">Progress {{ count($criteriaCards) }} Kriteria LAM-INFOKOM</h2>
             <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -240,6 +301,17 @@
                 @else
                     <p class="mt-3 text-xs text-slate-500">Data PIC belum tersedia.</p>
                 @endif
+                @if ($id !== null && $id !== '-')
+                    <button
+                        type="button"
+                        data-project-id="{{ $id }}"
+                        data-project-name="{{ $namaProject }}"
+                        onclick="openReadinessModal(this.dataset.projectId, this.dataset.projectName)"
+                        class="mt-4 inline-flex items-center justify-center rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-white transition hover:bg-additional"
+                    >
+                        Cek Kesiapan Submit
+                    </button>
+                @endif
             </article>
             <article class="rounded-2xl border border-slate-200 bg-white p-5">
                 <h2 class="text-sm font-extrabold text-primary">Simulasi skor</h2>
@@ -256,152 +328,9 @@
         </section>
     @endif
 
-    <!-- Header Halaman -->
-    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-            <h1 class="text-2xl font-extrabold text-primary tracking-tight leading-tight">Project Akreditasi</h1>
-            <p class="text-xs sm:text-sm text-[#5A6E85] mt-1">Detail parameter instrumen, capaian kriteria, dan monitoring kelengkapan borang akreditasi.</p>
-        </div>
-        <div class="flex items-center gap-3">
-            @if(Route::has('kaprodi.plotting'))
-            <a
-                href="{{ route('kaprodi.plotting', ['project_id' => $id]) }}"
-                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold transition-colors cursor-pointer shadow-xs"
-            >
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z" />
-                </svg>
-                Plotting Tim
-            </a>
-            @endif
 
-            <!-- Tombol Edit Project -->
-            <button
-                type="button"
-                onclick="openEditModal({{ json_encode($project) }})"
-                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition-colors cursor-pointer border border-blue-200"
-            >
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
-                </svg>
-                Edit Project
-            </button>
 
-            <a
-                href="{{ route('kaprodi.project') }}"
-                class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition-colors cursor-pointer"
-            >
-                &larr; Kembali ke Daftar Project
-            </a>
-        </div>
-    </div>
-
-    <!-- Breadcrumb -->
-    <div class="flex items-center text-xs gap-1.5 font-medium">
-        <a href="{{ route('kaprodi.project') }}" class="text-gray-400 hover:text-additional transition-colors">Project Akreditasi</a>
-        <span class="text-gray-300">›</span>
-        <span class="text-primary font-bold">{{ $namaProject }}</span>
-    </div>
-
-    <!-- 2 Kotak Utama (Informasi & Status Monitoring) -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <!-- Informasi Project -->
-        <div class="md:col-span-2 bg-white rounded-2xl border border-[#EAEAEA] p-6 flex flex-col justify-center shadow-xs">
-            <div class="text-additional text-[10px] font-bold tracking-widest uppercase mb-2">
-                {{ $lembagaNama }} · V{{ $versiNomor }} · {{ strtoupper($jenjangNama) }}
-            </div>
-            <h2 class="text-2xl sm:text-3xl font-extrabold text-primary mb-1 tracking-tight">{{ $namaProject }}</h2>
-            <p class="text-gray-500 text-xs sm:text-sm font-medium">{{ $programStudi }} · {{ $jenisNama }} · Tahun Target Submit: {{ $tahunTarget }}</p>
-        </div>
-
-        <!-- Status & Monitoring Pengerjaan -->
-        <div class="md:col-span-1 bg-white rounded-2xl border border-[#EAEAEA] p-6 flex flex-col justify-between shadow-xs">
-            <div>
-                <div class="text-gray-400 text-xs font-bold mb-2 uppercase tracking-wider">Status Project</div>
-                <div class="flex flex-wrap items-center gap-2 mb-2">
-                    <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm font-extrabold border {{ $currentStatusCfg['badge'] }}">
-                        <span class="w-2.5 h-2.5 rounded-full {{ $currentStatusCfg['dot'] }}"></span>
-                        {{ $statusLabel }}
-                    </span>
-                    @if ($isSelesai && $nomorSk)
-                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200" title="Nomor SK: {{ $nomorSk }}">
-                            SK: {{ \Illuminate\Support\Str::limit($nomorSk, 16) }}
-                        </span>
-                    @endif
-                </div>
-            </div>
-
-            <div class="mt-3">
-                @if ($isKaprodi && $id)
-                    <div class="flex flex-col gap-2">
-                        <button
-                            type="button"
-                            onclick="openStatusModal({{ json_encode($profile ?? $project) }})"
-                            class="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer bg-primary hover:bg-additional text-white"
-                            title="Ubah Lifecycle Status Project"
-                        >
-                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
-                            </svg>
-                            Ubah Status Project
-                        </button>
-                    </div>
-                @endif
-
-                <p class="text-[11px] text-gray-400 mt-2">
-                    Penilaian indikator dilaksanakan oleh Kaprodi dan Administrator.
-                </p>
-            </div>
-        </div>
-    </div>
-
-    <!-- Ringkasan berdasarkan response Composite Overview -->
-    @php
-        $evidenceCount = null;
-        if ($evidenceItems !== []) {
-            $evidenceCount = 0;
-            foreach ($evidenceItems as $evidenceItem) {
-                if (is_array($evidenceItem) && is_numeric($evidenceItem['jumlah_evidence'] ?? null)) {
-                    $evidenceCount += (int) $evidenceItem['jumlah_evidence'];
-                }
-            }
-        }
-    @endphp
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div class="bg-white border border-[#EAEAEA] p-5 rounded-2xl shadow-xs">
-            <div class="text-gray-400 text-[10px] font-bold uppercase tracking-wider mb-2">Kriteria</div>
-            <div class="text-primary text-2xl font-extrabold leading-none">{{ $apiError ? '-' : count($criteriaCards) }}</div>
-        </div>
-        <div class="bg-white border border-[#EAEAEA] p-5 rounded-2xl shadow-xs">
-            <div class="text-gray-400 text-[10px] font-bold uppercase tracking-wider mb-2">Indikator</div>
-            <div class="text-primary text-2xl font-extrabold leading-none">{{ $totalIndicators ?? '-' }}</div>
-        </div>
-        <div class="bg-white border border-[#EAEAEA] p-5 rounded-2xl shadow-xs">
-            <div class="text-gray-400 text-[10px] font-bold uppercase tracking-wider mb-2">Evidence</div>
-            <div class="text-primary text-2xl font-extrabold leading-none">{{ $evidenceCount ?? '-' }}</div>
-        </div>
-        <div class="bg-white border border-[#EAEAEA] p-5 rounded-2xl shadow-xs">
-            <div class="text-gray-400 text-[10px] font-bold uppercase tracking-wider mb-2">Status</div>
-            <div class="mt-1">
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border {{ $currentStatusCfg['badge'] }}">
-                    <span class="w-2 h-2 rounded-full {{ $currentStatusCfg['dot'] }}"></span>
-                    {{ $statusLabel }}
-                </span>
-            </div>
-        </div>
-            </div>
-        </div>
-    </div>
-
-    @php
-        $narrativeSubkriteria = [];
-        foreach (($overviewData['subkriteria'] ?? $overviewData['subkriterias'] ?? []) as $subkriteria) {
-            if (is_array($subkriteria)) {
-                $narrativeSubkriteria[] = $subkriteria;
-            }
-        }
-    @endphp
-    @if ($id && $narrativeSubkriteria !== [])
+    @if ($id !== null && $id !== '-')
         <section class="rounded-2xl border border-slate-200 bg-white p-5" aria-labelledby="narrative-template-title">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -409,28 +338,34 @@
                     <p class="mt-0.5 text-xs text-slate-500">Draft dari data live backend; angka kuantitatif tidak dapat diubah melalui narasi.</p>
                 </div>
             </div>
-            <div class="mt-4 grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-                <div>
-                    <label for="narrative-subkriteria" class="mb-1.5 block text-xs font-bold text-slate-700">Subkriteria</label>
-                    <select id="narrative-subkriteria" class="block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary">
-                        @foreach ($narrativeSubkriteria as $subkriteria)
-                            <option value="{{ $subkriteria['id'] ?? '' }}">{{ $subkriteria['kode_subkriteria'] ?? $subkriteria['kode'] ?? '-' }} — {{ $subkriteria['nama_subkriteria'] ?? $subkriteria['nama'] ?? 'Subkriteria' }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <div id="narrative-facts" class="mb-3 rounded-xl border border-sky-100 bg-sky-50 p-3 text-xs text-sky-900">Pilih subkriteria untuk memuat template.</div>
-                    <label for="narrative-text" class="mb-1.5 block text-xs font-bold text-slate-700">Narasi deskriptif</label>
-                    <textarea id="narrative-text" rows="8" class="block w-full resize-y rounded-xl border border-slate-200 px-3 py-3 text-sm leading-relaxed text-slate-700 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" placeholder="Memuat draft narasi..."></textarea>
-                    <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
-                        <p id="narrative-status" class="text-xs text-slate-500" aria-live="polite"></p>
-                        <div class="flex items-center gap-2">
-                            <button type="button" id="narrative-cancel" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-                            <button type="button" id="narrative-save" class="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60">Simpan</button>
+            @if ($narrativeSubkriteria === [])
+                <p class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
+                    {{ $narrativeSubkriteriaError }}
+                </p>
+            @else
+                <div class="mt-4 grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
+                    <div>
+                        <label for="narrative-subkriteria" class="mb-1.5 block text-xs font-bold text-slate-700">Subkriteria</label>
+                        <select id="narrative-subkriteria" class="block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary">
+                            @foreach ($narrativeSubkriteria as $subkriteria)
+                                <option value="{{ $subkriteria['id'] }}">{{ $subkriteria['kode_subkriteria'] ?? $subkriteria['kode'] ?? '-' }} — {{ $subkriteria['nama_subkriteria'] ?? $subkriteria['nama'] ?? 'Subkriteria' }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <div id="narrative-facts" class="mb-3 rounded-xl border border-sky-100 bg-sky-50 p-3 text-xs text-sky-900">Pilih subkriteria untuk memuat template.</div>
+                        <label for="narrative-text" class="mb-1.5 block text-xs font-bold text-slate-700">Narasi deskriptif</label>
+                        <textarea id="narrative-text" rows="8" class="block w-full resize-y rounded-xl border border-slate-200 px-3 py-3 text-sm leading-relaxed text-slate-700 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" placeholder="Memuat draft narasi..."></textarea>
+                        <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
+                            <p id="narrative-status" class="text-xs text-slate-500" aria-live="polite"></p>
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="narrative-cancel" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
+                                <button type="button" id="narrative-save" class="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60">Simpan</button>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
+            @endif
         </section>
     @endif
 
@@ -642,70 +577,6 @@
     @endphp
     --}}
 
-    @php
-        $compositeKriteria = $criterionItems;
-        $kriteriaList = [];
-        foreach ($compositeKriteria as $criterion) {
-            if (! is_array($criterion)) {
-                continue;
-            }
-
-            $kriteriaList[] = [
-                'code' => $displayScalar($criterion['kode_kriteria'] ?? null, 'Kriteria'),
-                'name' => $displayScalar($criterion['nama_kriteria'] ?? null, 'Data belum tersedia'),
-                'progress' => is_numeric($criterion['progres_persen'] ?? null) ? max(0, min(100, (float) $criterion['progres_persen'])) : null,
-                'filled' => is_numeric($criterion['indikator_terisi_bukti'] ?? null) ? (int) $criterion['indikator_terisi_bukti'] : null,
-                'total' => is_numeric($criterion['total_indikator'] ?? null) ? (int) $criterion['total_indikator'] : null,
-            ];
-        }
-    @endphp
-
-    <!-- Bagian Matriks Kriteria & Monitoring Borang -->
-    <div class="mt-8 bg-white rounded-2xl border border-[#EAEAEA] shadow-xs overflow-hidden">
-        <div class="p-6 border-b border-[#EAEAEA] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-                <h3 class="text-lg font-extrabold text-primary">Matriks Kriteria & Monitoring Borang</h3>
-                <p class="text-gray-500 text-xs sm:text-sm mt-1">Pantau kriteria borang, subkriteria, dan kelengkapan bukti dokumen per indikator.</p>
-            </div>
-            <div class="flex items-center gap-2">
-                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary">
-                    {{ count($criteriaCards) }} Kriteria · {{ $totalIndicators ?? '-' }} Indikator
-                </span>
-            </div>
-        </div>
-
-        <div class="flex flex-col">
-            @forelse($kriteriaList as $item)
-                @php
-                    $isLast = $loop->last;
-                @endphp
-
-                <div class="grid gap-3 border-b border-[#EAEAEA] p-4 sm:grid-cols-[minmax(0,1fr)_minmax(180px,.45fr)] sm:items-center {{ $isLast ? 'border-0' : '' }}">
-                    <div class="min-w-0">
-                        <p class="text-sm font-bold text-slate-800">
-                            <span class="mr-2 text-additional">{{ $item['code'] }}</span>{{ $item['name'] }}
-                        </p>
-                        <p class="mt-1 text-xs text-slate-500">
-                            {{ $item['filled'] !== null && $item['total'] !== null ? $item['filled'].' dari '.$item['total'].' indikator terisi bukti' : 'Data jumlah indikator belum tersedia' }}
-                        </p>
-                    </div>
-                    <div>
-                        <div class="flex items-center justify-between gap-2 text-xs">
-                            <span class="text-slate-500">Progress</span>
-                            <span class="font-bold text-slate-700">{{ $item['progress'] !== null ? $item['progress'].'%' : 'Belum tersedia' }}</span>
-                        </div>
-                        <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
-                            @if ($item['progress'] !== null)
-                                <div class="h-full rounded-full bg-emerald-500" style="width: {{ $item['progress'] }}%"></div>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-            @empty
-                <p class="p-5 text-sm text-slate-500">Matriks kriteria belum tersedia dari Composite Overview.</p>
-            @endforelse
-        </div>
-    </div>
 </div>
 
 <!-- MODAL EDIT PROJECT -->
@@ -780,17 +651,7 @@
                         <label class="block text-xs font-bold text-gray-800 mb-1.5">Status Project</label>
                         @if ($isKaprodi)
                             <div class="flex flex-wrap gap-2 pt-1">
-<<<<<<< HEAD
-                                <label class="cursor-pointer">
-                                    <input type="radio" name="status_project" value="Draft" id="editStatusDraft" class="peer sr-only">
-                                    <div class="bg-slate-100 text-gray-600 text-xs font-semibold px-4 py-2 rounded-xl peer-checked:bg-primary peer-checked:text-white hover:bg-slate-200 transition-colors">Draft</div>
-                                </label>
-                                <label class="cursor-pointer">
-                                    <input type="radio" name="status_project" value="On Progress" id="editStatusInProgress" class="peer sr-only">
-                                    <div class="bg-slate-100 text-gray-600 text-xs font-semibold px-4 py-2 rounded-xl peer-checked:bg-primary peer-checked:text-white hover:bg-slate-200 transition-colors">On Progress</div>
-                                </label>
-=======
-                                @foreach(['Draft', 'On Progress', 'Pending', 'Cancel', 'Selesai'] as $stOpt)
+                                @foreach (['Draft', 'On Progress', 'Pending', 'Cancel', 'Selesai'] as $stOpt)
                                     <label class="cursor-pointer">
                                         <input type="radio" name="status_project" value="{{ $stOpt }}" class="peer sr-only edit-status-radio" data-status="{{ strtolower(str_replace(' ', '_', $stOpt)) }}">
                                         <div class="bg-slate-100 text-gray-600 text-xs font-semibold px-3 py-2 rounded-xl peer-checked:bg-primary peer-checked:text-white hover:bg-slate-200 transition-colors">
@@ -798,7 +659,6 @@
                                         </div>
                                     </label>
                                 @endforeach
->>>>>>> ce384b828bd53ce1ee8605bf937e01f5ec3cb9ce
                             </div>
                         @else
                             <div class="p-3 bg-gray-50 rounded-xl text-xs text-gray-500 font-medium border border-gray-200">
@@ -873,7 +733,7 @@
         form.action = "{{ url('kaprodi/project') }}/" + item.id;
         document.getElementById('editNamaProject').value = item.nama_project || '';
         document.getElementById('editTahun').value = item.tahun_target_submit || '2026';
-        
+
         if (document.getElementById('editInstrumen')) {
             const select = document.getElementById('editInstrumen');
             let matched = false;
@@ -898,29 +758,20 @@
             syncInstrumenData(select, 'edit');
         }
 
-<<<<<<< HEAD
-        const status = (item.status_project || 'draft').toLowerCase();
-        const isProg = status === 'in_progress' || status === 'on_progress' || status === 'pengisian' || status.includes('progress');
-        const draftRadio = document.getElementById('editStatusDraft');
-        const inProgRadio = document.getElementById('editStatusInProgress');
-        if (draftRadio && inProgRadio) {
-            if (isProg) {
-                inProgRadio.checked = true;
-=======
         const statusRaw = (item.status_project || 'draft').toLowerCase();
-        const statusNormalized = statusRaw.replace(/\s+/g, '_');
-        const radioEls = document.querySelectorAll('.edit-status-radio');
+        const statusNormalized = statusRaw.replace(/[\s-]+/g, '_');
+        const radioEls = form.querySelectorAll('.edit-status-radio');
         let matchedRadio = false;
-        radioEls.forEach(r => {
-            const val = (r.value || '').toLowerCase();
-            const dataSt = (r.dataset.status || '').toLowerCase();
-            if (val === statusRaw || dataSt === statusNormalized || (statusNormalized.includes('progress') && dataSt.includes('progress'))) {
-                r.checked = true;
-                matchedRadio = true;
->>>>>>> ce384b828bd53ce1ee8605bf937e01f5ec3cb9ce
-            } else {
-                r.checked = false;
-            }
+        radioEls.forEach((radio) => {
+            const value = (radio.value || '').toLowerCase();
+            const dataStatus = (radio.dataset.status || '').toLowerCase();
+            const isProgressStatus = ['in_progress', 'on_progress', 'pengisian'].includes(statusNormalized);
+            const isMatch = value === statusRaw
+                || dataStatus === statusNormalized
+                || (isProgressStatus && dataStatus === 'on_progress');
+
+            radio.checked = isMatch;
+            matchedRadio = matchedRadio || isMatch;
         });
         if (!matchedRadio && radioEls.length > 0) {
             radioEls[0].checked = true;
@@ -928,11 +779,16 @@
 
         const statusReadonly = document.getElementById('editStatusReadonly');
         if (statusReadonly) {
-<<<<<<< HEAD
-            statusReadonly.innerText = isProg ? 'On Progress' : 'Draft';
-=======
-            statusReadonly.innerText = item.status_project || 'Draft';
->>>>>>> ce384b828bd53ce1ee8605bf937e01f5ec3cb9ce
+            const statusLabels = {
+                draft: 'Draft',
+                in_progress: 'On Progress',
+                on_progress: 'On Progress',
+                pengisian: 'On Progress',
+                pending: 'Pending',
+                cancel: 'Cancel',
+                selesai: 'Selesai',
+            };
+            statusReadonly.innerText = statusLabels[statusNormalized] || item.status_project || 'Draft';
         }
 
         modal.classList.remove('hidden');
@@ -1051,13 +907,9 @@
     }
 </script>
 
-<<<<<<< HEAD
 <!-- MODAL LIFECYCLE STATUS & VERIFIKASI SK AKREDITASI -->
 <x-modal-status-project />
 
 <!-- MODAL PENGECEKAN KESIAPAN SUBMIT (READINESS CHECK) -->
 <x-modal-readiness-check />
-=======
-<x-modal-status-project />
->>>>>>> ce384b828bd53ce1ee8605bf937e01f5ec3cb9ce
 @endsection

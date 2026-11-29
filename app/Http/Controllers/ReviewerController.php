@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AkreditasiService;
 use App\Services\ReviewerService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
@@ -21,7 +22,10 @@ class ReviewerController extends Controller
 
     public function __construct(
         protected ReviewerService $reviewerService,
-    ) {}
+        protected ?AkreditasiService $akreditasiService = null,
+    ) {
+        $this->akreditasiService = $akreditasiService ?? app(AkreditasiService::class);
+    }
 
     public function dashboard(Request $request): View
     {
@@ -279,6 +283,52 @@ class ReviewerController extends Controller
     }
 
     /**
+     * Menampilkan ringkasan skor akhir dan riwayat review project akreditasi.
+     */
+    public function showReviewSummary(Request $request, string $projectId): View
+    {
+        $scoring = $this->akreditasiService->getScoringResult($projectId);
+        $review = $this->akreditasiService->getReviewSummary($projectId);
+        $composite = $this->akreditasiService->getCompositeOverview($projectId);
+
+        return view('pages.reviewer.review_summary', [
+            'user' => session('user', []),
+            'scoring' => $scoring,
+            'review' => $review,
+            'composite' => $composite,
+            'projectId' => $projectId,
+        ]);
+    }
+
+    /**
+     * Menyimpan tanggapan/penjelasan program studi untuk self-assessment tertentu.
+     */
+    public function storePenjelasanProdi(Request $request, string $assessmentId): RedirectResponse
+    {
+        $validated = $request->validate([
+            'penjelasan_prodi' => ['required', 'string', 'max:5000'],
+        ]);
+
+        $result = $this->akreditasiService->updatePenjelasanProdi($assessmentId, [
+            'penjelasan_prodi' => $validated['penjelasan_prodi'],
+        ]);
+
+        if ($result['success'] ?? false) {
+            return redirect()->back()->with('toast', [
+                'type' => 'success',
+                'title' => 'Penjelasan Prodi tersimpan',
+                'message' => (string) ($result['message'] ?? 'Penjelasan program studi berhasil disimpan.'),
+            ]);
+        }
+
+        return redirect()->back()->withInput()->with('toast', [
+            'type' => 'error',
+            'title' => 'Gagal menyimpan penjelasan',
+            'message' => (string) ($result['message'] ?? 'Terjadi kesalahan saat menyimpan penjelasan program studi.'),
+        ]);
+    }
+
+    /**
      * Memuat daftar indikator dari API master data.
      *
      * @return array<int, array<string, mixed>>
@@ -404,8 +454,12 @@ class ReviewerController extends Controller
                     $indId = (string) ($s['id_indikator'] ?? '');
                     if ($indId !== '') {
                         $savedAssessments[$indId] = [
+                            'id' => $s['id'] ?? $s['id_self_assessment'] ?? null,
                             'score' => (int) ($s['rubrik']['skor'] ?? 4),
+                            'bobot' => $s['bobot'] ?? $s['indikator']['bobot'] ?? null,
+                            'skor_terbobot' => $s['skor_terbobot'] ?? $s['nilai_terbobot'] ?? null,
                             'notes' => $s['catatan_reviewer'] ?? '',
+                            'penjelasan_prodi' => $s['penjelasan_prodi'] ?? '',
                             'rubrik_id' => $s['id_rubrik'] ?? null,
                             'evidence_status' => session("reviewer_assessments.{$projectId}.{$indId}.evidence_status", []),
                         ];

@@ -5,7 +5,8 @@
     $userRole = strtolower((string) (($sidebarUser['role'] ?? null) ?: ($sidebarUser['role_name'] ?? '')));
     $isKaprodiRole  = str_contains($userRole, 'kaprodi');
     $isDosenRole    = str_contains($userRole, 'dosen');
-    $isAdminRole = ! $isKaprodiRole && ! $isDosenRole;
+    $isReviewerRole = str_contains($userRole, 'reviewer');
+    $isAdminRole = ! $isKaprodiRole && ! $isDosenRole && ! $isReviewerRole;
 @endphp
 
 {{-- Backdrop untuk sidebar mobile --}}
@@ -72,12 +73,16 @@
                     {{-- Dashboard --}}
                     @php
                         $isKaprodiContext = request()->routeIs('kaprodi.*');
-                        $dashboardRoute = ($isKaprodiRole || ($isKaprodiContext && !in_array($userRole, ['admin', 'superadmin', 'administrator']))) && Route::has('kaprodi.dashboard')
-                            ? route('kaprodi.dashboard')
-                            : route('dashboard');
-                        $isDashboardActive = $isKaprodiRole
+                        $dashboardRoute = $isReviewerRole && Route::has('reviewer.dashboard')
+                            ? route('reviewer.dashboard')
+                            : ((($isKaprodiRole || ($isKaprodiContext && ! in_array($userRole, ['admin', 'superadmin', 'administrator']))) && Route::has('kaprodi.dashboard'))
+                                ? route('kaprodi.dashboard')
+                                : route('dashboard'));
+                        $isDashboardActive = $isReviewerRole
+                            ? request()->routeIs('reviewer.dashboard')
+                            : ($isKaprodiRole
                             ? request()->routeIs('kaprodi.dashboard')
-                            : (request()->routeIs('dashboard') || ($isKaprodiContext && request()->routeIs('kaprodi.dashboard')));
+                            : (request()->routeIs('dashboard') || ($isKaprodiContext && request()->routeIs('kaprodi.dashboard'))));
                     @endphp
                     <div>
                         <a href="{{ $dashboardRoute }}"
@@ -98,7 +103,7 @@
                     </div>
 
                     {{-- 1. Project Akreditasi (Admin & Kaprodi) --}}
-                    @if (Route::has('kaprodi.project'))
+                    @if (($isAdminRole || $isKaprodiRole) && Route::has('kaprodi.project'))
                     <div>
                         <a href="{{ route('kaprodi.project') }}"
                             class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs('kaprodi.project*') ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
@@ -125,15 +130,12 @@
                     @endif
 
                     @if ($isAdminRole)
-                        {{-- Urutan Role Admin / Superadmin:
-                             1. Project Akreditasi
-                             2. Instrumen Akreditasi (Single link tanpa dropdown)
-                             3. Evidence SPMI
-                        --}}
+                        {{-- Menu Admin / Superadmin --}}
                         {{-- 2. Instrumen Akreditasi (Single link tanpa dropdown) --}}
                         @if (Route::has('akreditasi.superadmin.lembaga_akreditasi'))
                         @php
-                            $isInstrumenActive = request()->routeIs('akreditasi.superadmin.*');
+                            $isInstrumenActive = request()->routeIs('akreditasi.superadmin.*')
+                                && ! request()->routeIs('akreditasi.superadmin.instrumen_aktif', 'akreditasi.superadmin.bukti_dokumen');
                         @endphp
                         <div>
                             <a href="{{ route('akreditasi.superadmin.lembaga_akreditasi') }}"
@@ -143,6 +145,20 @@
                                     <path d="M19.4 13a7.7 7.7 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.8 7.8 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.8 7.8 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.7 7.7 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.8 7.8 0 0 0 1.7 1L11 21h4l.4-2.9a7.8 7.8 0 0 0 1.7-1l2.4 1 2-3.4-2.1-1.7ZM13 15a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z"/>
                                 </svg>
                                 <span class="sidebar-text truncate">Instrumen Akreditasi</span>
+                            </a>
+                        </div>
+                        @endif
+
+                        {{-- Hierarki Instrumen Aktif --}}
+                        @if (Route::has('akreditasi.superadmin.instrumen_aktif'))
+                        <div>
+                            <a href="{{ route('akreditasi.superadmin.instrumen_aktif') }}"
+                                class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs('akreditasi.superadmin.instrumen_aktif') ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                                title="Instrumen Aktif">
+                                <svg class="w-6 h-6 shrink-0 text-white/90 group-hover:text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12m-12 5.25h12m-12 5.25h12M3.75 6.75h.008v.008H3.75V6.75zm0 5.25h.008v.008H3.75V12zm0 5.25h.008v.008H3.75v-.008z" />
+                                </svg>
+                                <span class="sidebar-text truncate">Instrumen Aktif</span>
                             </a>
                         </div>
                         @endif
@@ -161,6 +177,20 @@
                         </div>
                         @endif
 
+                        {{-- Manajemen Bukti Dokumen --}}
+                        @if (Route::has('akreditasi.superadmin.bukti_dokumen'))
+                        <div>
+                            <a href="{{ route('akreditasi.superadmin.bukti_dokumen') }}"
+                                class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs('akreditasi.superadmin.bukti_dokumen') ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                                title="Manajemen Bukti Dokumen">
+                                <svg class="w-6 h-6 shrink-0 text-white/90 group-hover:text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+                                </svg>
+                                <span class="sidebar-text truncate">Manajemen Bukti Dokumen</span>
+                            </a>
+                        </div>
+                        @endif
+
                         {{-- 4. Overview Dokumen Asesor --}}
                         @if (Route::has('spmi.overview'))
                         <div>
@@ -173,6 +203,23 @@
                                 <span class="sidebar-text truncate">Overview Dokumen</span>
                             </a>
                         </div>
+                        @endif
+
+                    @elseif ($isReviewerRole)
+                        @if (Route::has('reviewer.assessments'))
+                            @php
+                                $isReviewerAssessmentActive = request()->routeIs('reviewer.assessments*', 'reviewer.assessment-detail', 'reviewer.review-summary');
+                            @endphp
+                            <div>
+                                <a href="{{ route('reviewer.assessments') }}"
+                                    class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ $isReviewerAssessmentActive ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                                    title="Penilaian Reviewer">
+                                    <svg class="w-6 h-6 shrink-0 text-white/90 group-hover:text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12m-12 5.25h12m-12 5.25h12M3.75 6.75h.008v.008H3.75V6.75zm0 5.25h.008v.008H3.75V12zm0 5.25h.008v.008H3.75v-.008z" />
+                                    </svg>
+                                    <span class="sidebar-text truncate">Penilaian Reviewer</span>
+                                </a>
+                            </div>
                         @endif
 
                     @elseif ($isDosenRole)
@@ -213,6 +260,20 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z" />
                                 </svg>
                                 <span class="sidebar-text truncate">Plotting Tim Akreditasi</span>
+                            </a>
+                        </div>
+                        @endif
+
+                        {{-- Validasi & Monitoring Formulir --}}
+                        @if (Route::has('validasi-monitoring.index'))
+                        <div>
+                            <a href="{{ route('validasi-monitoring.index') }}"
+                                class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs('validasi-monitoring.*') ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                                title="Validasi & Monitoring">
+                                <svg class="w-6 h-6 shrink-0 text-white/90 group-hover:text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 12l4 4L19 6" />
+                                </svg>
+                                <span class="sidebar-text truncate">Validasi &amp; Monitoring</span>
                             </a>
                         </div>
                         @endif

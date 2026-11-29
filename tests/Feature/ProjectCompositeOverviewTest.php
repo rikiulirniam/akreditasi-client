@@ -23,6 +23,7 @@ class ProjectCompositeOverviewTest extends TestCase
                 'data' => [
                     'profil_project' => [
                         'id' => 42,
+                        'id_instrumen' => 77,
                         'nama_project' => 'Akreditasi Informatika 2026',
                         'program_studi' => ['nama_prodi' => 'Teknik Informatika'],
                         'status_project' => 'in_progress',
@@ -83,6 +84,26 @@ class ProjectCompositeOverviewTest extends TestCase
                     ['id_project' => 99, 'id_indikator' => 12, 'role' => 'PIC', 'user' => ['nama' => 'PIC Project Lain']],
                 ],
             ]),
+            'https://akreditasi.fayra.my.id/api/v1/master/kriteria*' => Http::response([
+                'success' => true,
+                'data' => [
+                    [
+                        'id' => 21,
+                        'kode_kriteria' => 'K1',
+                    ],
+                ],
+            ]),
+            'https://akreditasi.fayra.my.id/api/v1/master/subkriteria*' => Http::response([
+                'success' => true,
+                'data' => [
+                    [
+                        'id' => 501,
+                        'id_kriteria' => 21,
+                        'kode_subkriteria' => 'SK-1.1',
+                        'nama_subkriteria' => 'Visi, Misi, Tujuan, dan Strategi',
+                    ],
+                ],
+            ]),
             'https://akreditasi.fayra.my.id/api/v1/master/indikator' => Http::response([
                 'success' => true,
                 'data' => [
@@ -119,20 +140,43 @@ class ProjectCompositeOverviewTest extends TestCase
             ->assertSee('Indikator seluruh project dengan PIC')
             ->assertSee('Indikator seluruh project tanpa PIC')
             ->assertSee('modal Readiness Check menghitung subset indikator kritis')
+            ->assertSee('Cek Kesiapan Submit')
+            ->assertSee('Template Narasi Subkriteria')
+            ->assertSee('SK-1.1')
+            ->assertSee('value="501"', false)
+            ->assertSee('Validasi &amp; Monitoring', false)
+            ->assertSee(route('validasi-monitoring.index'), false)
+            ->assertSee('value="Pending"', false)
+            ->assertSee('value="Selesai"', false)
             ->assertDontSee('Kriteria 3');
+
+        $content = $response->getContent();
+        $this->assertSame(1, substr_count($content, 'Lihat Review Summary'));
+        $profileSectionPosition = strpos($content, 'aria-label="Ringkasan composite project"');
+        $reviewActionPosition = strpos($content, 'Lihat Review Summary');
+        $this->assertNotFalse($profileSectionPosition);
+        $this->assertNotFalse($reviewActionPosition);
+        $this->assertLessThan($reviewActionPosition, $profileSectionPosition);
+        $this->assertSame(1, substr_count($content, 'project_id=42'));
+        $this->assertStringNotContainsString('Detail parameter instrumen, capaian kriteria', $content);
+        $this->assertStringNotContainsString('2 Kotak Utama', $content);
+        $this->assertStringNotContainsString('Ringkasan berdasarkan response Composite Overview', $content);
+        $this->assertStringNotContainsString('<<<<<<<', $content);
 
         $this->assertStringContainsString(
             'Indikator seluruh project dengan PIC</dt><dd class="mt-1 font-bold text-slate-700">1</dd>',
-            $response->getContent(),
+            $content,
         );
         $this->assertStringContainsString(
             'Indikator seluruh project tanpa PIC</dt><dd class="mt-1 font-bold text-slate-700">2</dd>',
-            $response->getContent(),
+            $content,
         );
 
         Http::assertSent(fn ($request): bool => $request->url() === 'https://akreditasi.fayra.my.id/api/v1/projects/42/composite-overview');
         Http::assertSent(fn ($request): bool => str_contains($request->url(), '/mapping-tim')
             && str_contains($request->url(), 'project_id=42'));
+        Http::assertSent(fn ($request): bool => str_contains($request->url(), '/master/subkriteria')
+            && str_contains($request->url(), 'id_kriteria=21'));
     }
 
     public function test_readiness_pic_count_uses_distinct_project_mapping_for_critical_indicators(): void
@@ -374,6 +418,11 @@ class ProjectCompositeOverviewTest extends TestCase
 
         $response->assertOk()
             ->assertSee('Anda tidak memiliki akses untuk melihat project ini.')
-            ->assertDontSee('Progress keseluruhan');
+            ->assertDontSee('Progress keseluruhan')
+            ->assertSee('Lihat Review Summary')
+            ->assertSee('Plotting Tim')
+            ->assertSee('Ubah Status')
+            ->assertSee('Edit Project')
+            ->assertSee('Kembali ke Daftar Project');
     }
 }

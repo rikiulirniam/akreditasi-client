@@ -1386,6 +1386,101 @@ class KaprodiController extends Controller
 
         $instrumenList = $apiError === null ? $this->getFormattedInstrumenList(false) : [];
         $picSummary = null;
+        $narrativeSubkriteria = [];
+        $narrativeSubkriteriaError = $apiError;
+
+        $appendSubkriteria = static function (mixed $items) use (&$narrativeSubkriteria): void {
+            if (! is_array($items)) {
+                return;
+            }
+
+            if (isset($items['id'])) {
+                $items = [$items];
+            }
+
+            foreach ($items as $item) {
+                if (is_array($item) && isset($item['id'])) {
+                    $narrativeSubkriteria[(string) $item['id']] = $item;
+                }
+            }
+        };
+
+        foreach (['subkriteria', 'subkriterias'] as $key) {
+            $appendSubkriteria($compositeOverview[$key] ?? []);
+        }
+
+        if ($narrativeSubkriteria === []) {
+            foreach (['kriteria', 'kriterias'] as $key) {
+                $kriteriaItems = $compositeOverview[$key] ?? [];
+                if (! is_array($kriteriaItems)) {
+                    continue;
+                }
+
+                foreach ($kriteriaItems as $kriteria) {
+                    if (is_array($kriteria)) {
+                        $appendSubkriteria($kriteria['subkriteria'] ?? $kriteria['subkriterias'] ?? []);
+                    }
+                }
+            }
+        }
+
+        if ($narrativeSubkriteria === [] && $apiError === null) {
+            $projectInstrumen = $project['instrumen'] ?? null;
+            $instrumentId = $project['id_instrumen']
+                ?? $project['instrumen_id']
+                ?? (is_array($projectInstrumen) ? ($projectInstrumen['id'] ?? null) : null);
+
+            if (is_scalar($instrumentId) && (string) $instrumentId !== '') {
+                try {
+                    $criteriaResponse = $this->akreditasiService->getKriteria([
+                        'id_instrumen' => $instrumentId,
+                    ]);
+
+                    if ($criteriaResponse->successful()) {
+                        $kriteriaItems = $this->extractData($criteriaResponse);
+                        if (is_array($kriteriaItems)) {
+                            foreach ($kriteriaItems as $kriteria) {
+                                if (! is_array($kriteria)) {
+                                    continue;
+                                }
+
+                                $subkriteriaItems = $kriteria['subkriteria'] ?? $kriteria['subkriterias'] ?? [];
+                                if ($subkriteriaItems === [] && isset($kriteria['id'])) {
+                                    try {
+                                        $subkriteriaResponse = $this->akreditasiService->getSubkriterias([
+                                            'id_kriteria' => $kriteria['id'],
+                                        ]);
+
+                                        if ($subkriteriaResponse->successful()) {
+                                            $subkriteriaItems = $this->extractData($subkriteriaResponse);
+                                        } else {
+                                            $narrativeSubkriteriaError = 'Daftar subkriteria gagal dimuat (HTTP '.$subkriteriaResponse->status().').';
+                                        }
+                                    } catch (\Throwable) {
+                                        $narrativeSubkriteriaError = 'Daftar subkriteria tidak dapat dimuat dari server.';
+                                    }
+                                }
+
+                                $appendSubkriteria($subkriteriaItems);
+                            }
+                        }
+
+                        if ($narrativeSubkriteria === [] && $narrativeSubkriteriaError === null) {
+                            $narrativeSubkriteriaError = 'Data subkriteria untuk instrumen project ini belum tersedia.';
+                        }
+                    } else {
+                        $narrativeSubkriteriaError = 'Daftar subkriteria gagal dimuat (HTTP '.$criteriaResponse->status().').';
+                    }
+                } catch (\Throwable) {
+                    $narrativeSubkriteriaError = 'Daftar subkriteria tidak dapat dimuat dari server.';
+                }
+            } else {
+                $narrativeSubkriteriaError = 'Project ini belum memiliki data instrumen untuk memuat subkriteria.';
+            }
+        }
+
+        $narrativeSubkriteria = array_values($narrativeSubkriteria);
+        $narrativeSubkriteriaError ??= 'Daftar subkriteria untuk project ini belum tersedia.';
 
         if ($apiError === null && is_array($compositeOverview['progress'] ?? null)) {
             $picAssignments = $this->loadProjectPicAssignments($id);
@@ -1414,6 +1509,8 @@ class KaprodiController extends Controller
             'instrumenList' => $instrumenList,
             'dashboardProgress' => $dashboardProgress,
             'readiness' => $readiness,
+            'narrativeSubkriteria' => $narrativeSubkriteria,
+            'narrativeSubkriteriaError' => $narrativeSubkriteriaError,
         ]);
     }
 
