@@ -143,6 +143,29 @@
         </div>
     </div>
 
+    <!-- Mode Dosen Banner -->
+    @if(!empty($isDosen))
+    <div class="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 text-xs text-emerald-950 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-xs">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+                </svg>
+            </div>
+            <div>
+                <span class="font-extrabold text-emerald-900">Mode Dosen Aktif:</span>
+                <span class="text-emerald-800 ml-1">Menampilkan daftar nilai mahasiswa pada mata kuliah dan kelas yang Anda ampu.</span>
+            </div>
+        </div>
+        @if($selectedDosenId)
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-white text-emerald-800 border border-emerald-200 shrink-0 self-start sm:self-auto">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                Terfilter Dosen Anda
+            </span>
+        @endif
+    </div>
+    @endif
+
     <!-- Alert Flash for Import Errors / Warnings -->
     @if(session('import_errors') && count(session('import_errors')) > 0)
     <div class="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-xs text-rose-800">
@@ -178,7 +201,7 @@
 
     <!-- Filters & Search Toolbar -->
     <div class="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-xs">
-        <form method="GET" action="{{ route('nilai-mahasiswa.index') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <form method="GET" action="{{ route('nilai-mahasiswa.index') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
             <!-- Search Keyword -->
             <div class="lg:col-span-2">
                 <label class="block text-[11px] font-bold text-gray-600 mb-1">Pencarian</label>
@@ -232,6 +255,23 @@
                 </select>
             </div>
 
+            <!-- Filter Dosen Pengampu -->
+            <div>
+                <label class="block text-[11px] font-bold text-gray-600 mb-1">Dosen Pengampu</label>
+                <select 
+                    name="dosen_id" 
+                    class="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary/20"
+                >
+                    <option value="">Semua Dosen</option>
+                    @foreach($dosenList as $d)
+                        @php $did = $d['id'] ?? ''; @endphp
+                        <option value="{{ $did }}" {{ (string) $selectedDosenId === (string) $did ? 'selected' : '' }}>
+                            {{ $d['nama'] ?? 'Dosen #'.$did }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+
             <!-- Filter Semester & Actions -->
             <div class="flex items-end gap-2">
                 <div class="flex-1">
@@ -252,7 +292,7 @@
                 >
                     Filter
                 </button>
-                @if($search || $selectedKelasId || $selectedMataKuliahId || $selectedSemester)
+                @if($search || $selectedKelasId || $selectedMataKuliahId || $selectedSemester || $selectedDosenId)
                 <a 
                     href="{{ route('nilai-mahasiswa.index') }}" 
                     class="px-3 py-2 rounded-xl bg-gray-200 text-gray-700 text-xs font-bold hover:bg-gray-300 transition"
@@ -335,6 +375,15 @@
                             <span class="font-sans font-semibold text-primary">{{ $mk['sks'] }} SKS</span>
                         @endif
                     </div>
+                    @php
+                        $dosenNama = $mkAk['dosen']['nama'] ?? ($mkAk['enrollment_mata_kuliah']['dosen']['nama'] ?? null);
+                    @endphp
+                    @if($dosenNama)
+                        <div class="text-[10px] text-emerald-700 font-medium flex items-center gap-1 mt-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                            <span class="truncate">{{ $dosenNama }}</span>
+                        </div>
+                    @endif
                 </x-table.cell>
 
                 <!-- Nilai Angka -->
@@ -577,9 +626,11 @@
                         @php
                             $cId = $mkItem['id'] ?? '';
                             $cMk = $mkItem['enrollment_mata_kuliah']['mata_kuliah']['nama_mata_kuliah'] ?? 'Mata Kuliah';
+                            $cKode = $mkItem['enrollment_mata_kuliah']['mata_kuliah']['kode_mata_kuliah'] ?? '';
                             $cKelas = $mkItem['angkatan_kelas']['kelas']['kelas'] ?? ($mkItem['angkatan_kelas']['kelas']['nama_kelas'] ?? 'Kelas');
+                            $cDosen = $mkItem['dosen']['nama'] ?? ($mkItem['enrollment_mata_kuliah']['dosen']['nama'] ?? null);
                         @endphp
-                        <option value="{{ $cId }}">{{ $cMk }} (Kelas: {{ $cKelas }})</option>
+                        <option value="{{ $cId }}">{{ $cKode ? "[$cKode] " : '' }}{{ $cMk }} (Kelas: {{ $cKelas }}){{ $cDosen ? ' - Dosen: '.$cDosen : '' }}</option>
                     @endforeach
                 </select>
                 <p class="text-[10px] text-gray-500 mt-1">Dibutuhkan jika file template Anda tidak memiliki kolom kode mata kuliah atau nama kelas.</p>
@@ -657,9 +708,11 @@
                         @php
                             $cId = $item['id'] ?? '';
                             $cMk = $item['enrollment_mata_kuliah']['mata_kuliah']['nama_mata_kuliah'] ?? 'Mata Kuliah';
+                            $cKode = $item['enrollment_mata_kuliah']['mata_kuliah']['kode_mata_kuliah'] ?? '';
                             $cKelas = $item['angkatan_kelas']['kelas']['kelas'] ?? ($item['angkatan_kelas']['kelas']['nama_kelas'] ?? 'Kelas');
+                            $cDosen = $item['dosen']['nama'] ?? ($item['enrollment_mata_kuliah']['dosen']['nama'] ?? null);
                         @endphp
-                        <option value="{{ $cId }}">{{ $cMk }} (Kelas: {{ $cKelas }})</option>
+                        <option value="{{ $cId }}">{{ $cKode ? "[$cKode] " : '' }}{{ $cMk }} - Kelas {{ $cKelas }}{{ $cDosen ? ' (Dosen: '.$cDosen.')' : '' }}</option>
                     @endforeach
                 </select>
             </div>

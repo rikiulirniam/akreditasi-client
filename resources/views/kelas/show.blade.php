@@ -320,6 +320,17 @@
                                 @endif
                             </button>
 
+                            @if(Route::has('nilai-mahasiswa.index'))
+                                <!-- Input / Kelola Nilai Button (Emerald) -->
+                                <a href="{{ route('nilai-mahasiswa.index', array_filter(['kelas_id' => $kelas['id'], 'mata_kuliah_id' => $mk['id'], 'mata_kuliah_angkatan_kelas_id' => $mkAkId])) }}"
+                                    class="text-emerald-600 hover:text-emerald-700 p-1 cursor-pointer transition"
+                                    title="Input / Kelola Nilai Mahasiswa Kelas Ini">
+                                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15a2.25 2.25 0 011.65 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V8.25" />
+                                    </svg>
+                                </a>
+                            @endif
+
                             @haspermission('kelas.update')
                             @if(!empty($enrollmentId))
                                 <!-- Edit Dosen Button (Yellow) -->
@@ -329,6 +340,7 @@
                                     title="Ubah Dosen Pengampu"
                                     data-action="{{ route('kelas.mata-kuliah.update', [$kelas['id'], $enrollmentId]) }}"
                                     data-mk-id="{{ $mk['id'] }}"
+                                    data-mk-ak-id="{{ $mkAkId }}"
                                     data-mk-nama="{{ $namaMk }}"
                                     data-kode="{{ $kodeMk }}"
                                     data-ta-id="{{ $mkTaId }}"
@@ -481,6 +493,7 @@
 
             <input type="hidden" name="mata_kuliah_id" id="editMataKuliahIdInput">
             <input type="hidden" name="tahun_akademik_id" id="editTahunAkademikIdInput">
+            <input type="hidden" name="mata_kuliah_angkatan_kelas_id" id="editMataKuliahAngkatanKelasIdInput">
 
             <!-- Read-only Info Mata Kuliah -->
             <div>
@@ -833,6 +846,7 @@
         const editDosenForm = document.getElementById('editDosenForm');
         const editMataKuliahIdInput = document.getElementById('editMataKuliahIdInput');
         const editTahunAkademikIdInput = document.getElementById('editTahunAkademikIdInput');
+        const editMataKuliahAngkatanKelasIdInput = document.getElementById('editMataKuliahAngkatanKelasIdInput');
         const editDosenSelect = document.getElementById('editDosenSelect');
         const editMataKuliahNamaText = document.getElementById('editMataKuliahNamaText');
         const editMataKuliahKodeText = document.getElementById('editMataKuliahKodeText');
@@ -841,6 +855,7 @@
             btn.addEventListener('click', function () {
                 const action = this.dataset.action;
                 const mkId = this.dataset.mkId;
+                const mkAkId = this.dataset.mkAkId;
                 const mkNama = this.dataset.mkNama;
                 const kode = this.dataset.kode;
                 const taId = this.dataset.taId;
@@ -851,6 +866,9 @@
                 }
                 if (editMataKuliahIdInput && mkId) {
                     editMataKuliahIdInput.value = mkId;
+                }
+                if (editMataKuliahAngkatanKelasIdInput) {
+                    editMataKuliahAngkatanKelasIdInput.value = mkAkId || '';
                 }
                 if (editTahunAkademikIdInput && taId) {
                     editTahunAkademikIdInput.value = taId;

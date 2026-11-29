@@ -380,6 +380,7 @@ class KelasController extends Controller
         $akLinkPayload = [
             'enrollment_mata_kuliah_id' => (int) $enrollmentId,
             'angkatan_kelas_id' => (int) $angkatanKelasId,
+            'dosen_id' => $dosenId,
         ];
 
         $akLinkRes = $this->akademikService->createMataKuliahAngkatanKelas($akLinkPayload);
@@ -430,6 +431,7 @@ class KelasController extends Controller
             'dosen_id' => ['nullable', 'integer'],
             'tahun_akademik_id' => ['required', 'integer'],
             'mata_kuliah_id' => ['required', 'integer'],
+            'mata_kuliah_angkatan_kelas_id' => ['nullable', 'integer'],
         ]);
 
         $dosenId = ! empty($validated['dosen_id']) ? (int) $validated['dosen_id'] : null;
@@ -441,6 +443,15 @@ class KelasController extends Controller
         ];
 
         $this->akademikService->updateEnrollmentMataKuliah($enrollmentId, $payload);
+
+        if (! empty($validated['mata_kuliah_angkatan_kelas_id'])) {
+            try {
+                $this->akademikService->updateMataKuliahAngkatanKelas($validated['mata_kuliah_angkatan_kelas_id'], [
+                    'dosen_id' => $dosenId,
+                ]);
+            } catch (\Throwable $e) {
+            }
+        }
 
         // Update local session
         $dosenName = '-';

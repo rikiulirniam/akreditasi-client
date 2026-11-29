@@ -29,6 +29,16 @@ class NilaiMahasiswaController extends Controller
         $semester = $request->query('semester');
         $tahunAkademikId = $request->query('tahun_akademik_id');
 
+        $currentUser = session('user', []);
+        $userRole = strtoupper(trim((string) ($currentUser['role'] ?? ($currentUser['role_name'] ?? ''))));
+        $isDosen = str_contains($userRole, 'DOSEN');
+        $currentDosenId = $currentUser['id'] ?? null;
+        $dosenFilter = $request->query('dosen_id');
+
+        if ($isDosen && ! $request->has('dosen_id')) {
+            $dosenFilter = $currentDosenId;
+        }
+
         $queryParams = array_filter([
             'page' => $page,
             'per_page' => $request->wantsJson() ? 100 : $perPage,
@@ -37,6 +47,7 @@ class NilaiMahasiswaController extends Controller
             'kelas_id' => $kelasId,
             'tahun_akademik_id' => $tahunAkademikId,
             'semester' => $semester,
+            'dosen_id' => $dosenFilter,
             'search' => $search,
         ], fn ($v) => $v !== null && $v !== '');
 
@@ -106,12 +117,31 @@ class NilaiMahasiswaController extends Controller
         $tahunAkademikList = $this->fetchReferenceData('getTahunAkademikList');
         $mahasiswaList = $this->fetchReferenceData('getMahasiswaList');
 
+        $dosenList = [];
+        try {
+            $userDosenResponse = $this->akademikService->getUsersList(['role' => 'DOSEN', 'per_page' => 200]);
+            $userDosenData = $userDosenResponse->successful() ? ($userDosenResponse->json('data') ?? []) : [];
+            if (is_array($userDosenData)) {
+                foreach ($userDosenData as $u) {
+                    if (isset($u['id'])) {
+                        $dosenList[] = [
+                            'id' => (int) $u['id'],
+                            'nama' => $u['nama'] ?? $u['name'] ?? ('Dosen #'.$u['id']),
+                            'email' => $u['email'] ?? '',
+                        ];
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+
         // Filter di sisi client jika filter lokal / pencarian spesifik diterapkan
-        if ($search !== '' || $kelasId || $mataKuliahId) {
-            $nilaiList = array_values(array_filter($nilaiList, function ($item) use ($search, $kelasId, $mataKuliahId) {
+        if ($search !== '' || $kelasId || $mataKuliahId || $dosenFilter) {
+            $nilaiList = array_values(array_filter($nilaiList, function ($item) use ($search, $kelasId, $mataKuliahId, $dosenFilter) {
                 $mhs = $item['mahasiswa'] ?? [];
                 $mkAk = $item['mata_kuliah_angkatan_kelas'] ?? [];
-                $mk = $mkAk['enrollment_mata_kuliah']['mata_kuliah'] ?? [];
+                $emk = $mkAk['enrollment_mata_kuliah'] ?? [];
+                $mk = $emk['mata_kuliah'] ?? [];
                 $kelas = $mkAk['angkatan_kelas']['kelas'] ?? [];
 
                 if ($kelasId && (string) ($kelas['id'] ?? '') !== (string) $kelasId) {
@@ -120,6 +150,13 @@ class NilaiMahasiswaController extends Controller
 
                 if ($mataKuliahId && (string) ($mk['id'] ?? '') !== (string) $mataKuliahId) {
                     return false;
+                }
+
+                if ($dosenFilter) {
+                    $itemDosenId = $mkAk['dosen_id'] ?? ($emk['dosen_id'] ?? null);
+                    if ($itemDosenId && (string) $itemDosenId !== (string) $dosenFilter) {
+                        return false;
+                    }
                 }
 
                 if ($search !== '') {
@@ -143,7 +180,7 @@ class NilaiMahasiswaController extends Controller
 
         // Setup Pagination
         $total = count($nilaiList);
-        if ($apiPagination && is_array($apiPagination) && $search === '' && ! $kelasId && ! $mataKuliahId) {
+        if ($apiPagination && is_array($apiPagination) && $search === '' && ! $kelasId && ! $mataKuliahId && ! $dosenFilter) {
             $pagination = [
                 'total' => (int) ($apiPagination['total'] ?? $total),
                 'per_page' => (int) ($apiPagination['per_page'] ?? $perPage),
@@ -183,6 +220,10 @@ class NilaiMahasiswaController extends Controller
             'selectedMataKuliahId' => $mataKuliahId,
             'selectedSemester' => $semester,
             'selectedTahunAkademikId' => $tahunAkademikId,
+            'selectedDosenId' => $dosenFilter,
+            'isDosen' => $isDosen,
+            'currentDosenId' => $currentDosenId,
+            'dosenList' => $dosenList,
             'mkAkList' => $mkAkList,
             'kelasList' => $kelasList,
             'mataKuliahList' => $mataKuliahList,

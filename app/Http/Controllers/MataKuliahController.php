@@ -419,6 +419,16 @@ class MataKuliahController extends Controller
                 ->unique()
                 ->values();
 
+            $dosenName = $offering['dosen']['name']
+                ?? $offering['dosen']['nama']
+                ?? $courseEnrollment['dosen']['name']
+                ?? $courseEnrollment['dosen']['nama']
+                ?? ($courseEnrollment['dosen_pengampu'] ?? ($courseEnrollment['dosen'] ?? null));
+            $dosenId = $offering['dosen_id'] ?? ($courseEnrollment['dosen_id'] ?? null);
+            if (! $dosenName && $dosenId) {
+                $dosenName = 'Dosen #'.$dosenId;
+            }
+
             $kelasList[$classId] = [
                 'id' => $classId,
                 'nama_kelas' => $masterKelasItem['kelas'] ?? $masterKelasItem['nama_kelas'] ?? $angkatanKelas['kelas']['kelas'] ?? '-',
@@ -431,6 +441,9 @@ class MataKuliahController extends Controller
                 'jumlah_mata_kuliah' => $offeringsByClassId->get($classId, collect())->pluck('id')->unique()->count(),
                 'enrollment_mata_kuliah_id' => $courseEnrollment['id'] ?? null,
                 'mata_kuliah_angkatan_kelas_id' => $courseOfferingIds[0] ?? null,
+                'dosen_id' => $dosenId,
+                'dosen_pengampu' => $dosenName ?: 'Belum ditentukan',
+                'dosen' => $dosenName ?: 'Belum ditentukan',
                 'evidence' => $courseEnrollment['evidence'] ?? '',
                 'evidence_list' => $this->parseEvidenceList($courseEnrollment['evidence'] ?? ''),
                 'link_nilai' => $gradeLinks->count() === 1 ? $gradeLinks->first() : '',
