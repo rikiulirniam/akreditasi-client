@@ -16,6 +16,8 @@
     $selectedStatus = (string) ($filters['status_validasi'] ?? '');
     $selectedJenis = (string) ($filters['jenis_dokumen'] ?? '');
     $hasActiveFilters = $selectedSearch !== '' || $selectedStatus !== '' || $selectedJenis !== '';
+    $th = '!rounded-none !bg-white !px-4 !py-3 !text-[13px] sm:!text-sm !font-bold border-y border-gray-300 !text-center text-gray-900';
+    $td = '!rounded-none !border-x-0 border-y border-gray-300 !px-4 !py-3.5 sm:!py-4 !text-sm text-gray-900';
 @endphp
 
 {{-- Scoped CSS Khusus Halaman Evidence --}}
@@ -184,142 +186,133 @@
             </button>
         </div>
 
-        {{-- Tabel Evidence Responsif (Scroll Horizontal Mandiri, Anti-Terpotong) --}}
-        <div class="w-full max-w-full overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-xs">
-            <table class="w-full text-left border-collapse table-fixed min-w-[780px]">
-                <thead>
-                    <tr class="border-b border-gray-200 text-gray-900 font-semibold text-sm bg-gray-50/50">
-                        <th scope="col" class="w-14 min-w-[56px] py-3.5 px-3 text-left">No</th>
-                        <th scope="col" class="w-72 min-w-[220px] py-3.5 px-3 text-left">Nama File</th>
-                        <th scope="col" class="w-44 min-w-[140px] py-3.5 px-3 text-left">Jenis Dokumen</th>
-                        <th scope="col" class="w-36 min-w-[125px] py-3.5 px-3 text-left">Tanggal Upload</th>
-                        <th scope="col" class="w-44 min-w-[155px] py-3.5 px-3 text-left">Status Validasi</th>
-                        <th scope="col" class="w-36 min-w-[130px] py-3.5 px-3 text-center">Action</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-200 bg-white text-sm">
-                    @forelse($evidences as $index => $item)
-                        @php
-                            $evidenceId = $item['id_evidence'] ?? $item['id'] ?? null;
-                            $namaFile = $item['_display_file_name'] ?? 'Dokumen Tanpa Judul';
-                            $driveUrl = $item['_drive_url'] ?? '';
-                            $jenisDokumen = $item['jenis_dokumen'] ?? '-';
-                            $tanggalUpload = $item['_formatted_date'] ?? '-';
-                            $rawDateInput = $item['_raw_date_input'] ?? '';
-                            $statusRaw = trim((string) ($item['status_validasi'] ?? 'Menunggu Validasi'));
-                            $statusNormalized = strtolower($statusRaw);
+        {{-- Tabel Evidence Responsif Mengikuti Desain Referensi --}}
+        <x-table id="evidence-table" class="!border-collapse !border-spacing-0 text-left text-[13px]">
+            <x-slot:header>
+                <x-table.th class="{{ $th }} !text-center w-14">No</x-table.th>
+                <x-table.th class="{{ $th }} !text-center">Nama File</x-table.th>
+                <x-table.th class="{{ $th }} !text-center">Jenis Dokumen</x-table.th>
+                <x-table.th class="{{ $th }} !text-center">Tanggal Upload</x-table.th>
+                <x-table.th class="{{ $th }} !text-center">Status Validasi</x-table.th>
+                <x-table.th class="{{ $th }} !text-center">Action</x-table.th>
+            </x-slot:header>
 
-                            $badgeClass = match ($statusNormalized) {
-                                'valid' => 'bg-[#DCFCE7] text-[#166534] border border-[#BBF7D0]',
-                                'ditolak' => 'bg-[#FEE2E2] text-[#991B1B] border border-[#FECACA]',
-                                default => 'bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]',
-                            };
-                        @endphp
-                        <tr class="hover:bg-gray-50/60 transition-colors">
-                            {{-- 1. No --}}
-                            <td class="w-14 min-w-[56px] py-3.5 px-3 text-left font-medium text-gray-500">
-                                {{ $startNumber + $index }}
-                            </td>
+            @forelse($evidences as $index => $item)
+                @php
+                    $evidenceId = $item['id_evidence'] ?? $item['id'] ?? null;
+                    $namaFile = $item['_display_file_name'] ?? 'Dokumen Tanpa Judul';
+                    $driveUrl = $item['_drive_url'] ?? '';
+                    $jenisDokumen = $item['jenis_dokumen'] ?? '-';
+                    $tanggalUpload = $item['_formatted_date'] ?? '-';
+                    $rawDateInput = $item['_raw_date_input'] ?? '';
+                    $statusRaw = trim((string) ($item['status_validasi'] ?? 'Menunggu Validasi'));
+                    $statusNormalized = strtolower($statusRaw);
 
-                            {{-- 2. Nama File --}}
-                            <td class="w-72 min-w-[220px] py-3.5 px-3 text-left">
-                                <div class="truncate max-w-full" title="{{ $namaFile }}">
-                                    @if($driveUrl)
-                                        <a
-                                            href="{{ $driveUrl }}"
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            class="font-semibold text-gray-900 hover:text-primary transition"
-                                        >
-                                            {{ $namaFile }}
-                                        </a>
-                                    @else
-                                        <span class="font-semibold text-gray-900">
-                                            {{ $namaFile }}
-                                        </span>
-                                    @endif
-                                </div>
-                            </td>
+                    $statusColor = match ($statusNormalized) {
+                        'valid' => 'text-emerald-600',
+                        'ditolak' => 'text-red-600',
+                        default => 'text-amber-500',
+                    };
+                @endphp
+                <x-table.row class="bg-white transition-colors hover:bg-gray-50/40">
+                    {{-- 1. No --}}
+                    <x-table.cell class="{{ $td }} !text-center font-medium text-gray-900">
+                        {{ $startNumber + $index }}.
+                    </x-table.cell>
 
-                            {{-- 3. Jenis Dokumen --}}
-                            <td class="w-44 min-w-[140px] py-3.5 px-3 text-left">
-                                <span class="inline-flex max-w-full items-center rounded-md bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-800 truncate">
-                                    {{ $jenisDokumen !== '' ? $jenisDokumen : '-' }}
-                                </span>
-                            </td>
+                    {{-- 2. Nama File (Dapat memuat teks panjang dan turun ke baris berikutnya secara rapi) --}}
+                    <x-table.cell class="{{ $td }} !text-left">
+                        @if($driveUrl)
+                            <a
+                                href="{{ $driveUrl }}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="font-medium text-gray-900 hover:text-primary transition break-words block leading-relaxed"
+                            >
+                                {{ $namaFile }}
+                            </a>
+                        @else
+                            <span class="font-medium text-gray-900 break-words block leading-relaxed">
+                                {{ $namaFile }}
+                            </span>
+                        @endif
+                    </x-table.cell>
 
-                            {{-- 4. Tanggal Upload --}}
-                            <td class="w-36 min-w-[125px] py-3.5 px-3 text-left text-gray-700 whitespace-nowrap">
-                                {{ $tanggalUpload }}
-                            </td>
+                    {{-- 3. Jenis Dokumen --}}
+                    <x-table.cell class="{{ $td }} !text-center text-gray-800">
+                        {{ $jenisDokumen !== '' ? $jenisDokumen : '-' }}
+                    </x-table.cell>
 
-                            {{-- 5. Status Validasi --}}
-                            <td class="w-44 min-w-[155px] py-3.5 px-3 text-left">
-                                <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold {{ $badgeClass }}">
-                                    {{ $statusRaw }}
-                                </span>
-                            </td>
+                    {{-- 4. Tanggal Upload --}}
+                    <x-table.cell class="{{ $td }} !text-center whitespace-nowrap text-gray-800">
+                        {{ $tanggalUpload }}
+                    </x-table.cell>
 
-                            {{-- 6. Action: Judul & Kumpulan Tombol Tepat Rata Tengah --}}
-                            <td class="w-36 min-w-[130px] py-3.5 px-3 text-center align-middle">
-                                <div class="inline-flex items-center justify-center gap-2 w-full">
-                                    @if($evidenceId)
-                                        {{-- 1. Lihat Detail --}}
-                                        <a
-                                            href="{{ route('evidence.show', $evidenceId) }}"
-                                            class="p-1.5 text-primary hover:text-additional hover:bg-sky-50 rounded-lg transition"
-                                            title="Lihat Detail Evidence"
-                                            aria-label="Lihat Detail Evidence"
-                                        >
-                                            <x-icon.eye class="w-4 h-4" />
-                                        </a>
+                    {{-- 5. Status Validasi (Teks Berwarna Sesuai Status) --}}
+                    <x-table.cell class="{{ $td }} !text-center">
+                        <span class="font-semibold {{ $statusColor }}">
+                            {{ $statusRaw }}
+                        </span>
+                    </x-table.cell>
 
-                                        {{-- 2. Satu Tombol Edit Gabungan (Metadata & Tautan) --}}
-                                        <button
-                                            type="button"
-                                            data-open-unified-edit
-                                            data-evidence-id="{{ $evidenceId }}"
-                                            data-evidence-name="{{ $namaFile }}"
-                                            data-evidence-type="{{ $jenisDokumen }}"
-                                            data-evidence-date="{{ $rawDateInput }}"
-                                            data-evidence-status="{{ $statusRaw }}"
-                                            data-evidence-url="{{ $driveUrl }}"
-                                            data-evidence-action="{{ route('evidence.update', $evidenceId) }}"
-                                            class="p-1.5 text-amber-600 hover:text-amber-800 hover:bg-amber-50 rounded-lg transition cursor-pointer"
-                                            title="Edit Evidence (Metadata & Tautan)"
-                                            aria-label="Edit Evidence"
-                                        >
-                                            <x-icon.edit class="w-4 h-4" />
-                                        </button>
+                    {{-- 6. Action (Ikon Edit, Hapus, Detail/Lihat) --}}
+                    <x-table.cell class="{{ $td }} !text-center">
+                        <div class="flex items-center justify-center gap-4">
+                            @if($evidenceId)
+                                {{-- 1. Edit Evidence (Metadata & Tautan) --}}
+                                <button
+                                    type="button"
+                                    data-open-unified-edit
+                                    data-evidence-id="{{ $evidenceId }}"
+                                    data-evidence-name="{{ $namaFile }}"
+                                    data-evidence-type="{{ $jenisDokumen }}"
+                                    data-evidence-date="{{ $rawDateInput }}"
+                                    data-evidence-status="{{ $statusRaw }}"
+                                    data-evidence-url="{{ $driveUrl }}"
+                                    data-evidence-action="{{ route('evidence.update', $evidenceId) }}"
+                                    class="text-amber-500 hover:text-amber-700 transition cursor-pointer"
+                                    title="Edit Evidence"
+                                    aria-label="Edit Evidence"
+                                >
+                                    <x-icon.edit class="h-5 w-5" />
+                                </button>
 
-                                        {{-- 3. Hapus --}}
-                                        <form method="POST" action="{{ route('evidence.destroy', $evidenceId) }}" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data evidence ini?')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button
-                                                type="submit"
-                                                class="p-1.5 text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                                                title="Hapus Evidence"
-                                                aria-label="Hapus Evidence"
-                                            >
-                                                <x-icon.delete class="w-4 h-4" />
-                                            </button>
-                                        </form>
-                                    @endif
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6" class="p-8 text-center text-gray-500">
-                                <p class="text-base font-semibold text-gray-900">Tidak ada data evidence ditemukan</p>
-                                <p class="mt-1 text-xs text-gray-500">Coba ubah kata kunci atau kriteria filter di atas.</p>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+                                {{-- 2. Hapus Evidence --}}
+                                <form method="POST" action="{{ route('evidence.destroy', $evidenceId) }}" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data evidence ini?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button
+                                        type="submit"
+                                        class="text-red-500 hover:text-red-700 transition cursor-pointer"
+                                        title="Hapus Evidence"
+                                        aria-label="Hapus Evidence"
+                                    >
+                                        <x-icon.delete class="h-5 w-5" />
+                                    </button>
+                                </form>
+
+                                {{-- 3. Detail / Lihat Evidence --}}
+                                <a
+                                    href="{{ route('evidence.show', $evidenceId) }}"
+                                    class="text-primary hover:text-additional transition"
+                                    title="Lihat Detail Evidence"
+                                    aria-label="Lihat Detail Evidence"
+                                >
+                                    <x-icon.eye class="h-5 w-5" />
+                                </a>
+                            @endif
+                        </div>
+                    </x-table.cell>
+                </x-table.row>
+            @empty
+                <x-table.row>
+                    <x-table.cell colspan="6" class="{{ $td }} !py-12 !text-center text-gray-500">
+                        <p class="text-base font-semibold text-gray-900">Tidak ada data evidence ditemukan</p>
+                        <p class="mt-1 text-xs text-gray-500">Coba ubah kata kunci atau kriteria filter di atas.</p>
+                    </x-table.cell>
+                </x-table.row>
+            @endforelse
+        </x-table>
 
         {{-- Paginasi --}}
         <x-pagination :paginator="$pagination" />
