@@ -5,7 +5,6 @@
 @section('content')
 @php
     $programStudiOptions = collect($assignmentOptions)->unique('prodi_id')->sortBy('prodi')->values();
-    // Diperbaiki: Dipaksa mutlak hanya 2 opsi ini saja untuk dropdown
     $jenisOptions = ['Akademik', 'Non-Akademik'];
 @endphp
 
@@ -411,7 +410,15 @@
                 editForm.action = this.dataset.action;
                 document.getElementById('editPrestasiMahasiswa').value = this.dataset.mahasiswaId;
                 document.getElementById('editPrestasiAktivitas').value = this.dataset.aktivitas;
-                document.getElementById('editPrestasiJenis').value = this.dataset.jenis;
+                const editJenisSelect = document.getElementById('editPrestasiJenis');
+                const rawJenis = (this.dataset.jenis || '').toLowerCase().trim();
+                if (rawJenis.includes('non') || rawJenis === 'non-akademik') {
+                    editJenisSelect.value = 'Non-Akademik';
+                } else if (rawJenis.includes('akad') || rawJenis === 'akademik') {
+                    editJenisSelect.value = 'Akademik';
+                } else {
+                    editJenisSelect.value = this.dataset.jenis || '';
+                }
                 document.getElementById('editPrestasiTahun').value = this.dataset.tahun;
                 document.getElementById('editPrestasiEvidence').value = this.dataset.evidence || '';
                 const existingEvidence = document.getElementById('editPrestasiExistingEvidence');
