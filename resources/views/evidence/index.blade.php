@@ -16,8 +16,8 @@
     $selectedStatus = (string) ($filters['status_validasi'] ?? '');
     $selectedJenis = (string) ($filters['jenis_dokumen'] ?? '');
     $hasActiveFilters = $selectedSearch !== '' || $selectedStatus !== '' || $selectedJenis !== '';
-    $th = '!rounded-none !bg-white !px-4 !py-3 !text-[13px] sm:!text-sm !font-bold border-y border-gray-300 !text-center text-gray-900';
-    $td = '!rounded-none !border-x-0 border-y border-gray-300 !px-4 !py-3.5 sm:!py-4 !text-sm text-gray-900';
+    $th = '!rounded-none !bg-white !py-3.5 !px-2 sm:!px-3 !text-sm !font-semibold border-y border-gray-200 !text-gray-900';
+    $td = '!rounded-none !border-x-0 border-y border-gray-200 !px-2 sm:!px-3 !py-4 !text-sm !text-gray-900 break-words [overflow-wrap:anywhere]';
 @endphp
 
 {{-- Scoped CSS Khusus Halaman Evidence --}}
@@ -98,61 +98,62 @@
     {{-- KONDISI 2: Toolbar & Tabel Evidence --}}
     @else
         {{-- Toolbar Atas: Search Bar Minimalis, Filter Status, Filter Jenis Dokumen, & Tombol Tambah --}}
-        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+        <div class="mb-2 flex flex-col items-stretch justify-between gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:gap-2">
             {{-- Form Filter & Search --}}
-            <form method="GET" action="{{ route('evidence.index') }}" id="evidenceFilterForm" class="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
-                {{-- Search Bar Minimalis & Modern --}}
-                <div class="relative flex-1 min-w-[240px] sm:min-w-[280px] max-w-md">
-                    <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
+            <form method="GET" action="{{ route('evidence.index') }}" id="evidenceFilterForm" class="flex min-w-0 flex-wrap items-center gap-2 lg:flex-1">
+                {{-- Search Bar --}}
+                <div class="relative w-[248px] shrink-0">
+                    <label class="sr-only" for="evidenceSearch">Cari evidence</label>
+                    <button type="submit" class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-gray-400 transition hover:text-primary cursor-pointer" aria-label="Cari">
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <circle cx="11" cy="11" r="7" />
                             <path stroke-linecap="round" d="m16 16 4 4" />
                         </svg>
-                    </span>
+                    </button>
                     <input
                         id="evidenceSearch"
                         name="search"
-                        type="search"
+                        type="text"
                         value="{{ $selectedSearch }}"
                         placeholder="Cari nama file atau jenis dokumen..."
-                        class="h-10 w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm text-gray-900 placeholder:text-gray-400 shadow-2xs transition focus:border-primary/60 focus:outline-none focus:ring-2 focus:ring-primary/20"
-                    >
+                        class="h-10 w-full rounded-lg border border-transparent bg-gray-100 pl-10 pr-3 text-xs font-medium text-gray-800 placeholder:text-gray-800 focus:border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/10 transition"
+                    />
                 </div>
 
-                {{-- Filter Status Validasi (Minimalis, tanpa kotak kuning) --}}
-                <div class="relative w-full sm:w-auto min-w-[175px]">
+                {{-- Filter Status Validasi --}}
+                <div class="relative w-36 shrink-0">
                     <select
                         name="status_validasi"
                         onchange="this.form.submit()"
-                        class="h-10 w-full appearance-none rounded-lg border border-gray-300 bg-white py-2 pl-3 pr-8 text-sm font-medium text-gray-700 shadow-2xs transition hover:border-gray-400 focus:border-primary/60 focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
+                        class="h-10 w-full appearance-none rounded-lg border border-transparent bg-gray-100 pl-2.5 pr-8 text-xs font-medium text-gray-800 focus:border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/10 cursor-pointer"
                     >
                         <option value="">Semua Status Validasi</option>
                         <option value="Menunggu Validasi" {{ $selectedStatus === 'Menunggu Validasi' ? 'selected' : '' }}>Menunggu Validasi</option>
                         <option value="Valid" {{ $selectedStatus === 'Valid' ? 'selected' : '' }}>Valid</option>
                         <option value="Ditolak" {{ $selectedStatus === 'Ditolak' ? 'selected' : '' }}>Ditolak</option>
                     </select>
-                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5 text-gray-500">
-                        <svg class="w-4 h-4 stroke-[2.2]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
+                        <svg class="h-4 w-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
                         </svg>
                     </span>
                 </div>
 
-                {{-- Filter Jenis Dokumen (Minimalis, tanpa kotak kuning) --}}
-                <div class="relative w-full sm:w-auto min-w-[185px]">
+                {{-- Filter Jenis Dokumen --}}
+                <div class="relative w-36 shrink-0">
                     <select
                         name="jenis_dokumen"
                         onchange="this.form.submit()"
-                        class="h-10 w-full appearance-none rounded-lg border border-gray-300 bg-white py-2 pl-3 pr-8 text-sm font-medium text-gray-700 shadow-2xs transition hover:border-gray-400 focus:border-primary/60 focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
+                        class="h-10 w-full appearance-none rounded-lg border border-transparent bg-gray-100 pl-2.5 pr-8 text-xs font-medium text-gray-800 focus:border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/10 cursor-pointer"
                     >
                         <option value="">Semua Jenis Dokumen</option>
                         @foreach($jenisDokumenOptions as $jenisDokumenOption)
                             <option value="{{ $jenisDokumenOption }}" {{ $selectedJenis === $jenisDokumenOption ? 'selected' : '' }}>{{ $jenisDokumenOption }}</option>
                         @endforeach
                     </select>
-                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5 text-gray-500">
-                        <svg class="w-4 h-4 stroke-[2.2]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
+                        <svg class="h-4 w-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
                         </svg>
                     </span>
                 </div>
@@ -161,7 +162,7 @@
                 @if($hasActiveFilters)
                     <a
                         href="{{ route('evidence.index') }}"
-                        class="inline-flex h-10 items-center gap-1.5 px-3 text-xs font-semibold text-rose-600 hover:text-rose-800 transition"
+                        class="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-transparent bg-gray-100 px-2.5 text-xs font-semibold text-gray-700 transition hover:bg-gray-200 cursor-pointer"
                         title="Reset Filter"
                     >
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -173,27 +174,29 @@
             </form>
 
             {{-- Tombol Tambah Bukti --}}
-            <button
-                type="button"
-                id="btnTambahBuktiTable"
-                data-open-evidence-modal
-                class="inline-flex h-10 items-center justify-center gap-2 px-5 rounded-lg bg-primary text-white text-sm font-bold shadow-xs hover:bg-additional transition duration-150 cursor-pointer shrink-0 self-start sm:self-auto"
-            >
-                <svg class="w-4 h-4 stroke-[2.5]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                </svg>
-                <span>Tambah Bukti</span>
-            </button>
+            <div class="flex shrink-0 items-center gap-2">
+                <button
+                    type="button"
+                    id="btnTambahBuktiTable"
+                    data-open-evidence-modal
+                    class="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border-0 bg-primary px-3 text-xs font-bold text-white shadow-sm transition hover:bg-additional"
+                >
+                    <svg class="w-4 h-4 stroke-[2.5]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                    <span>Tambah Bukti</span>
+                </button>
+            </div>
         </div>
 
         {{-- Tabel Evidence Responsif Mengikuti Desain Referensi --}}
-        <x-table id="evidence-table" class="!border-collapse !border-spacing-0 text-left text-[13px]">
+        <x-table id="evidence-table" class="!table-auto !border-collapse !border-spacing-0 text-left text-[13px]">
             <x-slot:header>
                 <x-table.th class="{{ $th }} !text-center w-14">No</x-table.th>
-                <x-table.th class="{{ $th }} !text-center">Nama File</x-table.th>
-                <x-table.th class="{{ $th }} !text-center">Jenis Dokumen</x-table.th>
-                <x-table.th class="{{ $th }} !text-center">Tanggal Upload</x-table.th>
-                <x-table.th class="{{ $th }} !text-center">Status Validasi</x-table.th>
+                <x-table.th class="{{ $th }}">Nama File</x-table.th>
+                <x-table.th class="{{ $th }}">Jenis Dokumen</x-table.th>
+                <x-table.th class="{{ $th }}">Tanggal Upload</x-table.th>
+                <x-table.th class="{{ $th }}">Status Validasi</x-table.th>
                 <x-table.th class="{{ $th }} !text-center">Action</x-table.th>
             </x-slot:header>
 
@@ -244,7 +247,7 @@
                     </x-table.cell>
 
                     {{-- 4. Tanggal Upload --}}
-                    <x-table.cell class="{{ $td }} !text-center whitespace-nowrap text-gray-800">
+                    <x-table.cell class="{{ $td }} !text-center text-gray-800">
                         {{ $tanggalUpload }}
                     </x-table.cell>
 

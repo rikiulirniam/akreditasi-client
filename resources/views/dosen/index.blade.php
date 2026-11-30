@@ -44,7 +44,7 @@
                 <!-- Left: Search "Cari nama" & Status Dropdown Form -->
                 <form method="GET" action="{{ route('dosen.index') }}" id="searchFilterForm" class="flex min-w-0 items-center gap-2 lg:flex-1 lg:flex-nowrap">
                     <!-- Search Input -->
-                    <div class="relative w-40 shrink-0">
+                    <div class="relative w-[248px] shrink-0">
                         <button type="submit" class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-gray-400 transition hover:text-primary cursor-pointer" aria-label="Cari">
                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />

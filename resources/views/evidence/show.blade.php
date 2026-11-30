@@ -21,6 +21,8 @@
         'ditolak' => 'bg-[#FEE2E2] text-[#991B1B] border border-[#FECACA]',
         default => 'bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]',
     };
+    $th = '!rounded-none !bg-white !py-3.5 !px-2 sm:!px-3 !text-sm !font-semibold border-y border-gray-200 !text-gray-900';
+    $td = '!rounded-none !border-x-0 border-y border-gray-200 !px-2 sm:!px-3 !py-4 !text-sm !text-gray-900 break-words [overflow-wrap:anywhere]';
 
     // Google Drive Preview URL helper
     $previewUrl = null;
@@ -115,36 +117,31 @@
                         </svg>
                         <span>Riwayat Pergantian Tautan</span>
                     </h3>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-xs border-collapse">
-                            <thead>
-                                <tr class="border-b border-gray-200 text-gray-500">
-                                    <th class="py-2 px-2.5 font-semibold">Tanggal</th>
-                                    <th class="py-2 px-2.5 font-semibold">Tautan Lama</th>
-                                    <th class="py-2 px-2.5 font-semibold">Tautan Baru</th>
-                                    <th class="py-2 px-2.5 font-semibold">Alasan Perubahan</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-100">
-                                @foreach($history as $item)
-                                    <tr>
-                                        <td class="py-2 px-2.5 whitespace-nowrap text-gray-600">
-                                            {{ isset($item['created_at']) ? \Carbon\Carbon::parse($item['created_at'])->format('d/m/Y H:i') : '-' }}
-                                        </td>
-                                        <td class="py-2 px-2.5 max-w-[140px] truncate text-gray-500" title="{{ $item['url_lama'] ?? '' }}">
-                                            {{ $item['url_lama'] ?? '-' }}
-                                        </td>
-                                        <td class="py-2 px-2.5 max-w-[140px] truncate text-primary font-medium" title="{{ $item['url_baru'] ?? '' }}">
-                                            {{ $item['url_baru'] ?? '-' }}
-                                        </td>
-                                        <td class="py-2 px-2.5 text-gray-800">
-                                            {{ $item['alasan_perubahan'] ?? '-' }}
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
+                    <x-table class="!table-auto !border-collapse !border-spacing-0 text-left text-[13px]">
+                        <x-slot:header>
+                            <x-table.th class="{{ $th }} !text-center">Tanggal</x-table.th>
+                            <x-table.th class="{{ $th }} !text-center">Tautan Lama</x-table.th>
+                            <x-table.th class="{{ $th }} !text-center">Tautan Baru</x-table.th>
+                            <x-table.th class="{{ $th }} !text-center">Alasan Perubahan</x-table.th>
+                        </x-slot:header>
+
+                        @foreach($history as $item)
+                            <x-table.row>
+                                <x-table.cell class="{{ $td }} text-gray-600">
+                                    {{ isset($item['created_at']) ? \Carbon\Carbon::parse($item['created_at'])->format('d/m/Y H:i') : '-' }}
+                                </x-table.cell>
+                                <x-table.cell class="{{ $td }} text-gray-500" title="{{ $item['url_lama'] ?? '' }}">
+                                    <span class="block break-all">{{ $item['url_lama'] ?? '-' }}</span>
+                                </x-table.cell>
+                                <x-table.cell class="{{ $td }} font-medium text-primary" title="{{ $item['url_baru'] ?? '' }}">
+                                    <span class="block break-all">{{ $item['url_baru'] ?? '-' }}</span>
+                                </x-table.cell>
+                                <x-table.cell class="{{ $td }} text-gray-800">
+                                    {{ $item['alasan_perubahan'] ?? '-' }}
+                                </x-table.cell>
+                            </x-table.row>
+                        @endforeach
+                    </x-table>
                 </section>
             @endif
         </div>
