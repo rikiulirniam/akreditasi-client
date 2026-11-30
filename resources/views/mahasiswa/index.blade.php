@@ -255,6 +255,9 @@
                                 data-nim="{{ $nim }}"
                                 data-tahun="{{ $tahunMasuk }}"
                                 data-jenis="{{ $jenisPendaftaran }}"
+                                data-prodi-id="{{ $item['prodi_id'] ?? ($item['prodi']['id'] ?? '') }}"
+                                data-kewarganegaraan="{{ $item['kewarganegaraan'] ?? '' }}"
+                                data-asal-transfer="{{ $item['asal_transfer'] ?? '' }}"
                                 data-kelulusan="{{ $rawKelulusan }}"
                                 data-masa-studi="{{ $masaStudi }}"
                             >
@@ -395,6 +398,28 @@
                         </svg>
                     </div>
                 </div>
+            </div>
+
+            <div>
+                <label for="createProdiInput" class="block text-xs font-bold text-gray-900 mb-1.5">Program Studi</label>
+                <select name="prodi_id" id="createProdiInput" class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none">
+                    <option value="">Pilih Program Studi</option>
+                    @foreach($prodiList as $prodi)
+                        <option value="{{ $prodi['id'] }}">{{ $prodi['nama_prodi'] ?? $prodi['nama'] ?? $prodi['prodi'] ?? '-' }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
+                <label for="createKewarganegaraanInput" class="block text-xs font-bold text-gray-900 mb-1.5">Kewarganegaraan</label>
+                <input type="text" name="kewarganegaraan" id="createKewarganegaraanInput" placeholder="Contoh: Indonesia"
+                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none placeholder:text-gray-500">
+            </div>
+
+            <div>
+                <label for="createAsalTransferInput" class="block text-xs font-bold text-gray-900 mb-1.5">Asal Transfer</label>
+                <input type="text" name="asal_transfer" id="createAsalTransferInput" placeholder="Nama perguruan tinggi asal (jika transfer)"
+                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none placeholder:text-gray-500">
             </div>
 
             <!-- Field: Tanggal Kelulusan -->
@@ -545,6 +570,28 @@
                         </svg>
                     </div>
                 </div>
+            </div>
+
+            <div>
+                <label for="editProdiInput" class="block text-xs font-bold text-gray-900 mb-1.5">Program Studi</label>
+                <select name="prodi_id" id="editProdiInput" class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none">
+                    <option value="">Pilih Program Studi</option>
+                    @foreach($prodiList as $prodi)
+                        <option value="{{ $prodi['id'] }}">{{ $prodi['nama_prodi'] ?? $prodi['nama'] ?? $prodi['prodi'] ?? '-' }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
+                <label for="editKewarganegaraanInput" class="block text-xs font-bold text-gray-900 mb-1.5">Kewarganegaraan</label>
+                <input type="text" name="kewarganegaraan" id="editKewarganegaraanInput"
+                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none placeholder:text-gray-500">
+            </div>
+
+            <div>
+                <label for="editAsalTransferInput" class="block text-xs font-bold text-gray-900 mb-1.5">Asal Transfer</label>
+                <input type="text" name="asal_transfer" id="editAsalTransferInput"
+                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none placeholder:text-gray-500">
             </div>
 
             <!-- Field: Tanggal Kelulusan -->
@@ -789,6 +836,9 @@
         const editNim = document.getElementById('editNimInput');
         const editTahun = document.getElementById('editTahunInput');
         const editJenis = document.getElementById('editJenisInput');
+        const editProdi = document.getElementById('editProdiInput');
+        const editKewarganegaraan = document.getElementById('editKewarganegaraanInput');
+        const editAsalTransfer = document.getElementById('editAsalTransferInput');
         const editKelulusan = document.getElementById('editKelulusanInput');
         const editMasaStudi = document.getElementById('editMasaStudiInput');
 
@@ -798,6 +848,9 @@
             if (editNim) editNim.value = data.nim || '';
             if (editTahun) editTahun.value = data.tahun || '';
             if (editJenis) editJenis.value = data.jenis || '';
+            if (editProdi) editProdi.value = data.prodiId || '';
+            if (editKewarganegaraan) editKewarganegaraan.value = data.kewarganegaraan || '';
+            if (editAsalTransfer) editAsalTransfer.value = data.asalTransfer || '';
             if (editKelulusan) editKelulusan.value = data.kelulusan || '';
             if (editMasaStudi) editMasaStudi.value = data.masaStudi || '48';
             showModal(editModal);
@@ -812,6 +865,9 @@
                     nim: this.getAttribute('data-nim'),
                     tahun: this.getAttribute('data-tahun'),
                     jenis: this.getAttribute('data-jenis'),
+                    prodiId: this.getAttribute('data-prodi-id'),
+                    kewarganegaraan: this.getAttribute('data-kewarganegaraan'),
+                    asalTransfer: this.getAttribute('data-asal-transfer'),
                     kelulusan: this.getAttribute('data-kelulusan'),
                     masaStudi: this.getAttribute('data-masa-studi')
                 });
