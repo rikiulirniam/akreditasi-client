@@ -9,6 +9,21 @@
     $nim = $mahasiswa['nim_display'] ?? $mahasiswa['nim'] ?? '-';
     $tahunMasuk = $mahasiswa['tahun_masuk'] ?? '-';
     $jenisPendaftaran = $mahasiswa['jenis_pendaftaran'] ?? '-';
+    $prodiRelation = $mahasiswa['prodi'] ?? null;
+    $prodiId = $mahasiswa['prodi_id'] ?? (is_array($prodiRelation) ? ($prodiRelation['id'] ?? '') : '');
+    $prodiName = is_array($prodiRelation)
+        ? ($prodiRelation['nama_prodi'] ?? $prodiRelation['nama'] ?? $prodiRelation['prodi'] ?? '-')
+        : (is_string($prodiRelation) ? $prodiRelation : '-');
+    if ($prodiName === '-' && $prodiId !== '') {
+        foreach ($prodiList as $prodi) {
+            if ((string) ($prodi['id'] ?? '') === (string) $prodiId) {
+                $prodiName = $prodi['nama_prodi'] ?? $prodi['nama'] ?? $prodi['prodi'] ?? '-';
+                break;
+            }
+        }
+    }
+    $kewarganegaraan = $mahasiswa['kewarganegaraan'] ?? '-';
+    $asalTransfer = $mahasiswa['asal_transfer'] ?? '-';
     $rawKelulusan = $mahasiswa['tanggal_kelulusan'] ?? '';
     $formattedKelulusan = '-';
     if (!empty($rawKelulusan)) {
@@ -163,6 +178,9 @@
                     data-nim="{{ $nim }}"
                     data-tahun="{{ $tahunMasuk }}"
                     data-jenis="{{ $jenisPendaftaran }}"
+                    data-prodi-id="{{ $prodiId }}"
+                    data-kewarganegaraan="{{ $mahasiswa['kewarganegaraan'] ?? '' }}"
+                    data-asal-transfer="{{ $mahasiswa['asal_transfer'] ?? '' }}"
                     data-kelulusan="{{ $rawKelulusan }}"
                     data-masa-studi="{{ $masaStudi }}"
                 >
@@ -230,6 +248,36 @@
                     <div class="text-sm">
                         <span class="font-bold text-gray-900">Jenis Pendaftaran:</span>
                         <span class="text-gray-800 ml-1.5 font-normal">{{ $jenisPendaftaran }}</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <span class="w-6 h-6 flex items-center justify-center shrink-0 text-slate-500">
+                        <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 15-5-5 1.41-1.41L11 14.17l5.59-5.58L18 10l-7 7z"/></svg>
+                    </span>
+                    <div class="text-sm">
+                        <span class="font-bold text-gray-900">Program Studi:</span>
+                        <span class="text-gray-800 ml-1.5 font-normal">{{ $prodiName }}</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <span class="w-6 h-6 flex items-center justify-center shrink-0 text-slate-500">
+                        <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm0 14a7 7 0 0 1-5.75-3.02C6.28 14.01 10 13 12 13s5.72 1.01 5.75 2.98A6.98 6.98 0 0 1 12 19z"/></svg>
+                    </span>
+                    <div class="text-sm">
+                        <span class="font-bold text-gray-900">Kewarganegaraan:</span>
+                        <span class="text-gray-800 ml-1.5 font-normal">{{ $kewarganegaraan }}</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <span class="w-6 h-6 flex items-center justify-center shrink-0 text-slate-500">
+                        <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 5v4.59l3.3 3.3-1.42 1.42L11 12.41V7h2z"/></svg>
+                    </span>
+                    <div class="text-sm">
+                        <span class="font-bold text-gray-900">Asal Transfer:</span>
+                        <span class="text-gray-800 ml-1.5 font-normal">{{ $asalTransfer }}</span>
                     </div>
                 </div>
             </div>
@@ -475,6 +523,29 @@
             </div>
 
             <div>
+                <label for="showEditProdiInput" class="block text-xs font-bold text-gray-900 mb-1.5">Program Studi</label>
+                <select name="prodi_id" id="showEditProdiInput"
+                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none">
+                    <option value="">Pilih Program Studi</option>
+                    @foreach($prodiList as $prodi)
+                        <option value="{{ $prodi['id'] }}">{{ $prodi['nama_prodi'] ?? $prodi['nama'] ?? $prodi['prodi'] ?? '-' }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
+                <label for="showEditKewarganegaraanInput" class="block text-xs font-bold text-gray-900 mb-1.5">Kewarganegaraan</label>
+                <input type="text" name="kewarganegaraan" id="showEditKewarganegaraanInput"
+                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none">
+            </div>
+
+            <div>
+                <label for="showEditAsalTransferInput" class="block text-xs font-bold text-gray-900 mb-1.5">Asal Transfer</label>
+                <input type="text" name="asal_transfer" id="showEditAsalTransferInput"
+                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none">
+            </div>
+
+            <div>
                 <label for="showEditKelulusanInput" class="block text-xs font-bold text-gray-900 mb-1.5">Tanggal Kelulusan</label>
                 <input type="date" name="tanggal_kelulusan" id="showEditKelulusanInput"
                     class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none cursor-pointer">
@@ -683,6 +754,9 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('showEditNimInput').value     = this.getAttribute('data-nim') || '';
             document.getElementById('showEditTahunInput').value   = this.getAttribute('data-tahun') || '';
             document.getElementById('showEditJenisInput').value   = this.getAttribute('data-jenis') || '';
+            document.getElementById('showEditProdiInput').value   = this.getAttribute('data-prodi-id') || '';
+            document.getElementById('showEditKewarganegaraanInput').value = this.getAttribute('data-kewarganegaraan') || '';
+            document.getElementById('showEditAsalTransferInput').value = this.getAttribute('data-asal-transfer') || '';
             document.getElementById('showEditKelulusanInput').value = this.getAttribute('data-kelulusan') || '';
             document.getElementById('showEditMasaStudiInput').value = this.getAttribute('data-masa-studi') || '48';
             showModal(editMahasiswaModal);

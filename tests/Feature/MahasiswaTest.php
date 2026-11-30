@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -105,6 +106,9 @@ class MahasiswaTest extends TestCase
         $response->assertSee('Aktif');
         // Ensure eye icon is a link redirecting to show page
         $response->assertSee(route('mahasiswa.show', 1));
+        $response->assertSee('name="prodi_id"', false);
+        $response->assertSee('name="kewarganegaraan"', false);
+        $response->assertSee('name="asal_transfer"', false);
     }
 
     public function test_authenticated_user_can_view_mahasiswa_show_page(): void
@@ -118,6 +122,10 @@ class MahasiswaTest extends TestCase
                     'nim' => 33423001,
                     'tahun_masuk' => 2023,
                     'jenis_pendaftaran' => 'SNBP',
+                    'prodi_id' => 4,
+                    'prodi' => ['id' => 4, 'nama_prodi' => 'Teknik Informatika'],
+                    'kewarganegaraan' => 'Indonesia',
+                    'asal_transfer' => 'Politeknik Contoh',
                     'tanggal_kelulusan' => null,
                     'masa_studi_bulan' => 48,
                 ],
@@ -172,6 +180,10 @@ class MahasiswaTest extends TestCase
         $response->assertSee('Budi Santoso');
         $response->assertSee('33423001');
         $response->assertSee('History Status Mahasiswa');
+        $response->assertSee('Teknik Informatika');
+        $response->assertSee('Indonesia');
+        $response->assertSee('Politeknik Contoh');
+        $response->assertSee('showEditProdiInput');
         $response->assertSee('Tambah Status');
         $response->assertSee('Aktif');
     }
@@ -456,5 +468,62 @@ class MahasiswaTest extends TestCase
         $response->assertSee('Mahasiswa Baru Satu');
         $response->assertDontSee('Mahasiswa Transfer Satu');
         $response->assertSee('Baru');
+    }
+
+    public function test_user_can_create_mahasiswa_with_program_study_nationality_and_transfer_origin(): void
+    {
+        Http::fake([
+            '*/api/mahasiswa' => Http::response([
+                'success' => true,
+                'message' => 'Data mahasiswa berhasil ditambahkan.',
+                'data' => ['id' => 12],
+            ], 201),
+        ]);
+
+        $response = $this->withSession($this->authSession())
+            ->post(route('mahasiswa.store'), [
+                'nama_mahasiswa' => 'Budi Santoso',
+                'nim' => '33423001',
+                'tahun_masuk' => 2023,
+                'jenis_pendaftaran' => 'Transfer',
+                'prodi_id' => 4,
+                'kewarganegaraan' => 'Indonesia',
+                'asal_transfer' => 'Politeknik Contoh',
+                'masa_studi_bulan' => 48,
+            ]);
+
+        $response->assertRedirect(route('mahasiswa.index'));
+        Http::assertSent(fn (ClientRequest $request): bool => str_ends_with($request->url(), '/api/mahasiswa')
+            && $request->data()['prodi_id'] === 4
+            && $request->data()['kewarganegaraan'] === 'Indonesia'
+            && $request->data()['asal_transfer'] === 'Politeknik Contoh');
+    }
+
+    public function test_user_can_update_mahasiswa_program_study_nationality_and_transfer_origin(): void
+    {
+        Http::fake([
+            '*/api/mahasiswa/1' => Http::response([
+                'success' => true,
+                'message' => 'Data mahasiswa berhasil diperbarui.',
+            ], 200),
+        ]);
+
+        $response = $this->withSession($this->authSession())
+            ->put(route('mahasiswa.update', 1), [
+                'nama_mahasiswa' => 'Budi Santoso',
+                'nim' => '33423001',
+                'tahun_masuk' => 2023,
+                'jenis_pendaftaran' => 'Transfer',
+                'prodi_id' => 4,
+                'kewarganegaraan' => 'Indonesia',
+                'asal_transfer' => 'Politeknik Contoh',
+                'masa_studi_bulan' => 48,
+            ]);
+
+        $response->assertRedirect(route('mahasiswa.index'));
+        Http::assertSent(fn (ClientRequest $request): bool => str_ends_with($request->url(), '/api/mahasiswa/1')
+            && $request->data()['prodi_id'] === 4
+            && $request->data()['kewarganegaraan'] === 'Indonesia'
+            && $request->data()['asal_transfer'] === 'Politeknik Contoh');
     }
 }

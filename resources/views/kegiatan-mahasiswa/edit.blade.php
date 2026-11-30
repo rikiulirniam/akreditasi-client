@@ -236,6 +236,33 @@
                     @enderror
                 </div>
 
+                <!-- Link Evidence -->
+                @php
+                    $linkEvidenceInputs = old('link_evidence', $kegiatan['link_evidence'] ?? ['']);
+                    $linkEvidenceInputs = is_array($linkEvidenceInputs) ? $linkEvidenceInputs : [$linkEvidenceInputs];
+                @endphp
+                <div class="space-y-1.5 lg:col-span-2">
+                    <label class="block text-xs font-semibold text-gray-700">Link Evidence <span class="text-gray-400 font-normal">(Opsional)</span></label>
+                    <div id="linkEvidenceInputs" class="space-y-2">
+                        @foreach($linkEvidenceInputs as $linkEvidence)
+                            <div class="flex items-center gap-2">
+                                <input
+                                    type="url"
+                                    name="link_evidence[]"
+                                    value="{{ $linkEvidence }}"
+                                    placeholder="https://..."
+                                    class="w-full px-3.5 py-2.5 rounded-[10px] bg-white-form border-none text-gray-900 font-medium text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+                                >
+                                <button type="button" data-remove-link class="shrink-0 text-xs font-semibold text-red-600 hover:text-red-800">Hapus</button>
+                            </div>
+                        @endforeach
+                    </div>
+                    <button type="button" id="addLinkEvidence" class="text-xs font-semibold text-primary hover:text-additional">+ Tambah Link Evidence</button>
+                    @error('link_evidence.0')
+                        <p class="text-xs text-red-500 mt-1">{{ $message }}</p>
+                    @enderror
+                </div>
+
                 <!-- Status Validasi -->
                 <div class="space-y-1.5">
                     <label for="status_validasi" class="block text-xs font-semibold text-gray-700">
@@ -284,4 +311,41 @@
         </form>
     </div>
 </div>
+
+<template id="linkEvidenceTemplate">
+    <div class="flex items-center gap-2">
+        <input
+            type="url"
+            name="link_evidence[]"
+            placeholder="https://..."
+            class="w-full px-3.5 py-2.5 rounded-[10px] bg-white-form border-none text-gray-900 font-medium text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+        >
+        <button type="button" data-remove-link class="shrink-0 text-xs font-semibold text-red-600 hover:text-red-800">Hapus</button>
+    </div>
+</template>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const container = document.getElementById('linkEvidenceInputs');
+        const template = document.getElementById('linkEvidenceTemplate');
+        document.getElementById('addLinkEvidence')?.addEventListener('click', function () {
+            if (container && template) {
+                container.append(template.content.cloneNode(true));
+            }
+        });
+        container?.addEventListener('click', function (event) {
+            const removeButton = event.target.closest('[data-remove-link]');
+            if (!removeButton) {
+                return;
+            }
+
+            const rows = container.querySelectorAll('[data-remove-link]');
+            if (rows.length === 1) {
+                container.querySelector('input[name="link_evidence[]"]').value = '';
+            } else {
+                removeButton.closest('.flex')?.remove();
+            }
+        });
+    });
+</script>
 @endsection
