@@ -3,6 +3,9 @@
 @section('title', 'Penilaian')
 
 @section('content')
+    @php
+        $isDemo = $isDemo ?? false;
+    @endphp
     <div class="reviewer-page space-y-5">
         <section class="flex flex-wrap items-end justify-between gap-4">
             <div>

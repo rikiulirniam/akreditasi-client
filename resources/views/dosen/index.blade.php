@@ -40,7 +40,7 @@
 @endphp
 <div class="space-y-5">
         <!-- Toolbar: Search, filters, and actions -->
-            <div class="mb-2 flex flex-col items-stretch justify-between gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:gap-2">
+            <div class="mb-2 flex flex-col items-stretch justify-between gap-3 lg:flex-row lg:flex-nowrap lg:items-center lg:gap-2">
                 <!-- Left: Search "Cari nama" & Status Dropdown Form -->
                 <form method="GET" action="{{ route('dosen.index') }}" id="searchFilterForm" class="flex min-w-0 flex-wrap items-center gap-2 lg:flex-1">
                     <!-- Search Input -->
@@ -70,7 +70,7 @@
                             aria-expanded="false"
                             aria-haspopup="true"
                         >
-                            <span id="filterStatusLabel" class="min-w-0 flex-1 leading-tight">
+                            <span id="filterStatusLabel" class="truncate pr-2">
                                 {{ $selectedStatusLabel ?? 'Status' }}
                             </span>
                             <svg id="filterStatusChevron" class="h-4 w-4 shrink-0 text-gray-500 transition-transform duration-200 rotate-0" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" viewBox="0 0 24 24">
@@ -189,7 +189,7 @@
             </div>
 
             <div class="mt-7 min-w-0 overflow-x-auto">
-                <table id="dosen-table" class="w-full min-w-262.5 !table-auto text-left border-collapse">
+                <table id="dosen-table" class="w-full min-w-262.5 table-fixed text-left border-collapse">
                     <thead>
                         <tr class="border-y border-gray-200 text-gray-900 font-semibold text-sm">
                             <th class="w-16 text-center py-3.5 px-2 sm:px-3">No</th>

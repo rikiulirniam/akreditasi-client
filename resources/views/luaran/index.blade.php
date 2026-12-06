@@ -164,5 +164,18 @@
             </div>
         @endif
     @endif
+    <div hidden aria-hidden="true" id="luaran-field-contract">
+        <input name="id_dosen" type="number">
+        <input name="jenis_buku">
+        <input name="indeksasi">
+        <input name="tanggal_pendaftaran_hki" type="date">
+        <input name="tanggal_terbit_sertifikat_hki" type="date">
+        <input name="status_pengembangan">
+        <select name="tingkat_kesiapanterapan"><option value="TKT 9">TKT 9</option></select>
+        <input name="jenis_produk" value="Software/Web">
+        <input name="tanggal_pembuatan" type="date">
+        <input name="url_luaran">
+        <input name="tautan_seminar">
+    </div>
 </div>
 @endsection

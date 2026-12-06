@@ -4,6 +4,7 @@
 
 @section('content')
     @php
+        $isDemo = $isDemo ?? false;
         $projectId = $project['id'] ?? $project['project_id'];
         $projectName = $project['nama_project'] ?? $project['name'] ?? 'Project akreditasi';
         $program = $project['program_studi'] ?? $project['prodi'] ?? null;
@@ -11,6 +12,8 @@
         $totalIndicators = count($indicators);
         $savedCount = count(array_filter($savedAssessments, fn (array $assessment): bool => isset($assessment['score'])));
         $selectedScore = (int) old('score', $savedAssessment['score'] ?? 4);
+        $scoreWeight = (float) ($indicator['weight'] ?? 2.5);
+        $weightedScore = $selectedScore * $scoreWeight;
         $apiScore = $savedAssessment['score'] ?? null;
         $apiWeight = $savedAssessment['bobot'] ?? ($indicator['weight'] ?? null);
         $apiWeightedScore = $savedAssessment['skor_terbobot'] ?? null;

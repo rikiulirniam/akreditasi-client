@@ -4,6 +4,7 @@
 
 @section('content')
     @php
+        $isDemo = $isDemo ?? false;
         $userName = $user['nama'] ?? $user['name'] ?? 'Reviewer';
         $firstName = explode(' ', trim((string) $userName))[0] ?: 'Reviewer';
     @endphp

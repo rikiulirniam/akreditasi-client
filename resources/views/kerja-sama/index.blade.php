@@ -49,9 +49,9 @@
                             name="search"
                             value="{{ $filters['search'] ?? '' }}"
                             placeholder="Cari nama"
-                            class="h-10 w-full rounded-lg border border-transparent bg-gray-100 pl-10 pr-3 text-xs font-medium text-gray-800 placeholder:text-gray-800 focus:border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/10 transition"
+                            class="h-[34px] w-[248px] max-w-full rounded-lg border border-transparent bg-gray-100 pl-10 pr-3 text-xs font-medium text-gray-800 placeholder:text-gray-800 focus:border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/10 transition"
                         >
-                        <button type="submit" class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-gray-400 transition hover:text-primary cursor-pointer" data-search-button aria-label="Cari">
+                        <button type="submit" class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-gray-400 transition hover:text-primary bg-[#ffc800] cursor-pointer" data-search-button aria-label="Cari">
                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                             </svg>
@@ -111,6 +111,7 @@
                                 || document.activeElement === searchInput;
                             searchButton.classList.toggle('text-primary', isSearching);
                             searchButton.classList.toggle('text-gray-400', !isSearching);
+                            searchButton.classList.toggle('bg-[#ffc800]', isSearching);
                         };
 
                         searchInput.addEventListener('input', updateSearchButton);
