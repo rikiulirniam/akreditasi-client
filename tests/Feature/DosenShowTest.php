@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 class DosenShowTest extends TestCase
@@ -19,6 +18,7 @@ class DosenShowTest extends TestCase
                     'nama_dosen' => 'Dr. Budi Santoso, M. Kom.',
                     'nidn' => '0015088501',
                     'status_dosen' => 'Aktif',
+                    'status_keaktifan' => 'Aktif',
                     'email' => 'Budisantoso@gmail.com',
                     'sertifikasi' => 'https://drive.google.com/test-cert',
                     'jabatan' => ['nama_jabatan' => 'Lektor Kepala'],
@@ -90,6 +90,7 @@ class DosenShowTest extends TestCase
                     'nama_dosen' => 'Dosen Tanpa Relasi',
                     'nidn' => '1234567890',
                     'status_dosen' => 'Aktif',
+                    'status_keaktifan' => 'Aktif',
                     'email' => 'tanpa.relasi@example.com',
                 ],
             ], 200),
@@ -122,6 +123,7 @@ class DosenShowTest extends TestCase
                     'nama_dosen' => 'Prof. Dr. Ir. Siti Aminah, M.T.',
                     'nidn' => '0023098102',
                     'status_dosen' => ['nama' => 'Aktif'],
+                    'status_keaktifan' => 'Aktif',
                     'email' => 'siti.aminah@polines.ac.id',
                     'sertifikasi' => ['url' => 'https://drive.google.com/siti-cert'],
                     'jabatan' => ['id_jabatan' => 2, 'nama_jabatan' => 'Guru Besar'],
@@ -162,6 +164,7 @@ class DosenShowTest extends TestCase
                             'nama_dosen' => 'Dr. Budi Santoso, M. Kom.',
                             'nidn' => '0015088501',
                             'status_dosen' => ['status' => 'DTPS'],
+                            'status_keaktifan' => 'Aktif',
                             'email' => 'Budisantoso@gmail.com',
                             'sertifikasi' => ['url' => 'https://drive.google.com'],
                         ],
@@ -191,7 +194,7 @@ class DosenShowTest extends TestCase
         $response->assertSee('0015088501');
     }
 
-    public function test_dosen_create_and_edit_forms_offer_unique_higher_education_options(): void
+    public function test_dosen_create_form_offers_unique_higher_education_options_without_edit_form(): void
     {
         Http::fake([
             '*/dosen*' => Http::response([
@@ -229,10 +232,11 @@ class DosenShowTest extends TestCase
         $html = $response->getContent();
 
         $this->assertSame(1, substr_count($html, 'id="createPendidikanSelect"'));
-        $this->assertSame(2, substr_count($html, '>S2</option>'));
-        $this->assertSame(2, substr_count($html, '>S3</option>'));
-        $this->assertSame(2, substr_count($html, '>S1</option>'));
-        $this->assertStringContainsString('id="editPendidikanSelect"', $html);
+        $this->assertSame(1, substr_count($html, '>S2</option>'));
+        $this->assertSame(1, substr_count($html, '>S3</option>'));
+        $this->assertSame(1, substr_count($html, '>S1</option>'));
+        $this->assertStringNotContainsString('editPendidikanSelect', $html);
+        $this->assertStringNotContainsString('editDosenModal', $html);
     }
 
     public function test_dosen_index_shows_empty_state_inside_the_table_and_keeps_page_actions_available(): void
@@ -282,7 +286,7 @@ class DosenShowTest extends TestCase
         $this->assertStringContainsString('hover:bg-amber-500', $html);
     }
 
-    public function test_dosen_index_passes_search_and_status_to_remote_api(): void
+    public function test_dosen_index_passes_search_status_and_status_keaktifan_to_remote_api(): void
     {
         Http::fake([
             '*/dosen*' => Http::response([
@@ -307,7 +311,11 @@ class DosenShowTest extends TestCase
                 'role' => 'Kaprodi',
                 'email' => 'kuwat@example.com',
             ],
-        ])->get(route('dosen.index', ['search' => 'Budi', 'status' => 'DTPS']));
+        ])->get(route('dosen.index', [
+            'search' => 'Budi',
+            'status' => 'DTPS',
+            'status_keaktifan' => 'Cuti',
+        ]));
 
         $response->assertStatus(200);
 
@@ -318,11 +326,47 @@ class DosenShowTest extends TestCase
             $query = [];
             parse_str(parse_url($request->url(), PHP_URL_QUERY) ?? '', $query);
 
-            return ($query['search'] ?? null) === 'Budi' && ($query['status'] ?? null) === 'DTPS';
+            return ($query['search'] ?? null) === 'Budi'
+                && ($query['status'] ?? null) === 'DTPS'
+                && ($query['status_keaktifan'] ?? null) === 'Cuti';
         });
     }
 
-    public function test_jabatan_and_education_controls_are_available_in_create_and_edit_forms(): void
+    public function test_dosen_index_ignores_invalid_status_keaktifan_filter(): void
+    {
+        Http::fake([
+            '*/dosen*' => Http::response([
+                'success' => true,
+                'data' => [
+                    'data' => [],
+                    'total' => 0,
+                    'per_page' => 10,
+                    'current_page' => 1,
+                    'last_page' => 1,
+                ],
+            ], 200),
+            '*/jabatan-akademik*' => Http::response(['data' => []], 200),
+            '*/pendidikan*' => Http::response(['data' => []], 200),
+            '*/bidang-keahlian*' => Http::response(['data' => []], 200),
+        ]);
+
+        $this->withSession([
+            'access_token' => 'dummy-token',
+            'user' => ['nama' => 'Kuwat', 'role' => 'Kaprodi'],
+        ])->get(route('dosen.index', ['status_keaktifan' => 'Pensiun']))->assertOk();
+
+        Http::assertSent(function ($request): bool {
+            if (! str_contains($request->url(), '/dosen')) {
+                return false;
+            }
+            $query = [];
+            parse_str(parse_url($request->url(), PHP_URL_QUERY) ?? '', $query);
+
+            return ! array_key_exists('status_keaktifan', $query);
+        });
+    }
+
+    public function test_jabatan_and_education_controls_are_available_in_create_form_only(): void
     {
         Http::fake([
             '*/dosen*' => Http::response([
@@ -333,6 +377,7 @@ class DosenShowTest extends TestCase
                         'nama_dosen' => 'Dosen Uji',
                         'nidn' => '0012345678',
                         'status_dosen' => 'DTPS',
+                        'status_keaktifan' => 'Aktif',
                         'email' => 'dosen@example.com',
                         'id_jabatan' => 4,
                         'id_pendidikan' => 6,
@@ -359,7 +404,6 @@ class DosenShowTest extends TestCase
             $response->assertOk()
                 ->assertSee('Jabatan Akademik')
                 ->assertSee('id="createJabatanSelect"', false)
-                ->assertSee('id="editJabatanSelect"', false)
                 ->assertSee('Lektor');
         }
 
@@ -369,6 +413,10 @@ class DosenShowTest extends TestCase
         ])->get(route('dosen.index'));
 
         $dosenResponse->assertRedirect(route('dosen.show', 10));
+
+        $response->assertSee('id="createPendidikanSelect"', false)
+            ->assertDontSee('editDosenModal')
+            ->assertDontSee('edit-dosen-btn');
     }
 
     public function test_dosen_index_maps_nested_jabatan_and_serdos_records_from_api(): void
@@ -382,6 +430,7 @@ class DosenShowTest extends TestCase
                         'nama_dosen' => 'Dosen Jabatan Baru',
                         'nidn' => '0012001200',
                         'status_dosen' => 'DTPS',
+                        'status_keaktifan' => 'Cuti',
                         'email' => 'dosen@example.com',
                         'jabatan_akademik' => [
                             'id_jabatan' => 8,
@@ -397,6 +446,7 @@ class DosenShowTest extends TestCase
                         'nama_dosen' => 'Dosen Serdos Nonaktif',
                         'nidn' => '0014001400',
                         'status_dosen' => 'DTPS',
+                        'status_keaktifan' => 'Aktif',
                         'email' => 'nonaktif@example.com',
                         'sertifikasi_dosen' => [[
                             'jenis_sertifikasi' => 'Sertifikat Pendidik (Serdos)',
@@ -424,10 +474,15 @@ class DosenShowTest extends TestCase
         $response->assertOk()
             ->assertSee('Guru Besar')
             ->assertSee('S3')
+            ->assertSee('bg-amber-100 text-amber-800', false)
+            ->assertSee('Ubah Status')
+            ->assertSee('data-status-keaktifan="Cuti"', false)
+            ->assertSee('id="statusKeaktifanSelect"', false)
             ->assertSee('Tersertifikasi')
             ->assertDontSee('Dosen Serdos Nonaktif')
             ->assertDontSee('edit-dosen-btn')
-            ->assertSee('data-confirm-delete', false)
+            ->assertDontSee('title="Hapus Dosen"', false)
+            ->assertSee('data-open-status-modal', false)
             ->assertSee('data-test="dosen-detail-link"', false);
     }
 
@@ -441,6 +496,7 @@ class DosenShowTest extends TestCase
                     'nama_dosen' => 'Dosen Detail',
                     'nidn' => '0013001300',
                     'status_dosen' => 'DTPS',
+                    'status_keaktifan' => 'Cuti',
                     'jabatan_akademik' => [
                         'id_jabatan' => 9,
                         'nama_jabatan' => 'Lektor Kepala',
@@ -461,6 +517,7 @@ class DosenShowTest extends TestCase
 
         $response->assertOk()
             ->assertSee('Lektor Kepala')
+            ->assertSee('Cuti')
             ->assertDontSee('Pendidikan Terakhir:')
             ->assertDontSee('Sertifikasi Dosen (Serdos):');
     }
@@ -502,129 +559,6 @@ class DosenShowTest extends TestCase
                 && ($data['prodi'] ?? null) === 'D4 - Teknologi Rekayasa Komputer'
                 && ! array_key_exists('sertifikasi', $data)
                 && ($data['nama_dosen'] ?? null) === 'Dr. Hendra Gunawan';
-        });
-    }
-
-    public function test_dosen_update_allows_missing_education_id(): void
-    {
-        Http::fake([
-            '*/dosen/10' => Http::response([
-                'success' => true,
-                'data' => ['id' => 10],
-            ], 200),
-        ]);
-
-        $response = $this->withSession([
-            'access_token' => 'dummy-token',
-            'user' => ['nama' => 'Kuwat', 'role' => 'Kaprodi'],
-        ])->put(route('dosen.update', 10), [
-            'nama_dosen' => 'Dr. Hendra Gunawan, M.T.',
-            'nidn' => '0029088401',
-            'status_dosen' => 'Tidak Tetap',
-            'email' => 'hendra.updated@example.com',
-        ]);
-
-        $response->assertRedirect(route('dosen.index'));
-
-        Http::assertSent(fn ($request): bool => $request->method() === 'PUT'
-            && str_contains($request->url(), '/dosen/10')
-            && ($request->data()['status_dosen'] ?? null) === 'Tidak Tetap'
-            && ($request->data()['id_pendidikan'] ?? null) === null);
-    }
-
-    public function test_dosen_update_preserves_existing_education_id_when_status_changes(): void
-    {
-        Http::fake([
-            '*/dosen/10' => Http::response([
-                'success' => true,
-                'data' => ['id' => 10],
-            ], 200),
-        ]);
-
-        $response = $this->withSession([
-            'access_token' => 'dummy-token',
-            'user' => ['nama' => 'Kuwat', 'role' => 'Kaprodi'],
-        ])->put(route('dosen.update', 10), [
-            'nama_dosen' => 'Dr. Hendra Gunawan, M.T.',
-            'nidn' => '0029088401',
-            'status_dosen' => 'Tidak Tetap',
-            'email' => 'hendra.updated@example.com',
-            'id_pendidikan' => 6,
-        ]);
-
-        $response->assertRedirect(route('dosen.index'));
-
-        Http::assertSent(fn ($request): bool => $request->method() === 'PUT'
-            && str_contains($request->url(), '/dosen/10')
-            && ($request->data()['status_dosen'] ?? null) === 'Tidak Tetap'
-            && ($request->data()['id_pendidikan'] ?? null) === 6);
-    }
-
-    public function test_dosen_update_logs_tridharma_response_without_sensitive_data(): void
-    {
-        Http::fake([
-            '*/dosen/10' => Http::response([
-                'success' => false,
-                'message' => 'Validasi gagal',
-                'errors' => ['status_dosen' => ['Status tidak valid']],
-                'data' => ['nama_dosen' => 'Jangan catat data ini'],
-            ], 422),
-        ]);
-
-        Log::shouldReceive('debug')
-            ->once()
-            ->with('Tridharma dosen update', \Mockery::on(fn (array $context): bool => $context['http_status'] === 422
-                && $context['requested_status'] === 'Tidak Tetap'
-                && $context['api_message'] === 'Validasi gagal'
-                && $context['api_error_fields'] === ['status_dosen']
-                && ! array_key_exists('api_data', $context)));
-
-        $response = $this->withSession([
-            'access_token' => 'dummy-token',
-            'user' => ['nama' => 'Kuwat', 'role' => 'Kaprodi'],
-        ])->put(route('dosen.update', 10), [
-            'nama_dosen' => 'Dr. Hendra Gunawan, M.T.',
-            'nidn' => '0029088401',
-            'status_dosen' => 'Tidak Tetap',
-            'email' => 'hendra.updated@example.com',
-            'id_pendidikan' => 1,
-        ]);
-
-        $response->assertRedirect();
-    }
-
-    public function test_dosen_update_passes_dynamic_jabatan_and_pendidikan(): void
-    {
-        Http::fake([
-            '*/dosen/10' => Http::response([
-                'success' => true,
-                'data' => ['id' => 10],
-            ], 200),
-        ]);
-
-        $response = $this->withSession([
-            'access_token' => 'dummy-token',
-            'user' => ['nama' => 'Kuwat', 'role' => 'Kaprodi'],
-        ])->put(route('dosen.update', 10), [
-            'nama_dosen' => 'Dr. Hendra Gunawan, M.T.',
-            'nidn' => '0029088401',
-            'status_dosen' => 'Tidak Tetap',
-            'email' => 'hendra.updated@example.com',
-            'id_jabatan' => 5,
-            'id_pendidikan' => 4,
-        ]);
-
-        $response->assertRedirect(route('dosen.index'));
-
-        Http::assertSent(function ($request) {
-            if ($request->method() !== 'PUT' || ! str_contains($request->url(), '/dosen/10')) {
-                return false;
-            }
-            $data = $request->data();
-
-            return ($data['id_jabatan'] ?? null) === 5
-                && ($data['id_pendidikan'] ?? null) === 4
-                && ($data['nama_dosen'] ?? null) === 'Dr. Hendra Gunawan, M.T.';
         });
     }
 
@@ -797,32 +731,127 @@ class DosenShowTest extends TestCase
             && $request->data()['sertifikasi_dosen'] === 'Tersertifikasi');
     }
 
-    public function test_dosen_ajax_update_returns_backend_field_validation_errors(): void
+    public function test_dosen_status_update_sends_cuti_to_the_status_endpoint(): void
     {
         Http::fake([
-            '*/dosen/10' => Http::response([
-                'success' => false,
-                'message' => 'Validasi gagal.',
-                'errors' => ['id_pendidikan' => ['Pendidikan terakhir tidak valid.']],
-            ], 422),
+            '*/dosen/10/status' => Http::response(['success' => true], 200),
         ]);
 
         $response = $this->withSession([
             'access_token' => 'dummy-token',
             'user' => ['nama' => 'Kuwat', 'role' => 'Kaprodi'],
-        ])->putJson(route('dosen.update', 10), [
-            'nama_dosen' => 'Dr. Hendra Gunawan',
-            'nidn' => '0029088401',
-            'nuptk' => '',
-            'status_dosen' => 'DTPS',
-            'email' => 'hendra@example.com',
-            'sertifikasi_dosen' => 'Belum Tersertifikasi',
-            'id_jabatan' => '4',
-            'id_pendidikan' => '999',
+        ])->patch(route('dosen.updateStatus', 10), ['status_keaktifan' => 'Cuti']);
+
+        $response->assertRedirect()
+            ->assertSessionHas('toast.message', 'Status keaktifan dosen berhasil diperbarui.');
+
+        Http::assertSent(fn ($request): bool => $request->method() === 'PATCH'
+            && str_ends_with(parse_url($request->url(), PHP_URL_PATH), '/dosen/10/status')
+            && $request->data()['status_keaktifan'] === 'Cuti');
+    }
+
+    public function test_dosen_status_update_sends_nonaktif_to_the_status_endpoint(): void
+    {
+        Http::fake([
+            '*/dosen/10/status' => Http::response(['success' => true], 200),
         ]);
 
-        $response->assertUnprocessable()
-            ->assertJsonPath('errors.id_pendidikan.0', 'Pendidikan terakhir tidak valid.');
+        $response = $this->withSession([
+            'access_token' => 'dummy-token',
+            'user' => ['nama' => 'Kuwat', 'role' => 'Kaprodi'],
+        ])->patch(route('dosen.updateStatus', 10), ['status_keaktifan' => 'Non-Aktif']);
+
+        $response->assertRedirect()
+            ->assertSessionHas('toast.message', 'Status keaktifan dosen berhasil diperbarui.');
+
+        Http::assertSent(fn ($request): bool => $request->method() === 'PATCH'
+            && str_ends_with(parse_url($request->url(), PHP_URL_PATH), '/dosen/10/status')
+            && $request->data()['status_keaktifan'] === 'Non-Aktif');
+    }
+
+    public function test_dosen_status_update_rejects_invalid_status_before_calling_api(): void
+    {
+        Http::fake();
+
+        $response = $this->withSession([
+            'access_token' => 'dummy-token',
+            'user' => ['nama' => 'Kuwat', 'role' => 'Kaprodi'],
+        ])->patch(route('dosen.updateStatus', 10), ['status_keaktifan' => 'Pensiun']);
+
+        $response->assertSessionHasErrors('status_keaktifan');
+        Http::assertNothingSent();
+    }
+
+    public function test_dosen_status_update_redirects_to_login_when_api_session_expires(): void
+    {
+        Http::fake([
+            '*/dosen/10/status' => Http::response(['message' => 'Unauthorized'], 401),
+        ]);
+
+        $response = $this->withSession([
+            'access_token' => 'dummy-token',
+            'user' => ['nama' => 'Kuwat', 'role' => 'Kaprodi'],
+        ])->patch(route('dosen.updateStatus', 10), ['status_keaktifan' => 'Cuti']);
+
+        $response->assertRedirect(route('login'))
+            ->assertSessionHas('toast.title', 'Sesi Berakhir');
+    }
+
+    public function test_dosen_status_update_displays_api_error_message(): void
+    {
+        Http::fake([
+            '*/dosen/10/status' => Http::response(['success' => false, 'message' => 'Dosen tidak ditemukan.'], 404),
+        ]);
+
+        $response = $this->withSession([
+            'access_token' => 'dummy-token',
+            'user' => ['nama' => 'Kuwat', 'role' => 'Kaprodi'],
+        ])->patch(route('dosen.updateStatus', 10), ['status_keaktifan' => 'Cuti']);
+
+        $response->assertRedirect()
+            ->assertSessionHas('toast.type', 'error')
+            ->assertSessionHas('toast.message', 'Dosen tidak ditemukan.');
+    }
+
+    public function test_dosen_resource_has_no_biodata_update_or_delete_routes(): void
+    {
+        $this->withSession([
+            'access_token' => 'dummy-token',
+            'user' => ['nama' => 'Kuwat', 'role' => 'Kaprodi'],
+        ])->put('/dosen/10')->assertStatus(405);
+
+        $this->withSession([
+            'access_token' => 'dummy-token',
+            'user' => ['nama' => 'Kuwat', 'role' => 'Kaprodi'],
+        ])->delete('/dosen/10')->assertStatus(405);
+    }
+
+    public function test_dosen_pagination_keeps_status_keaktifan_filter(): void
+    {
+        Http::fake([
+            '*/dosen*' => Http::response([
+                'success' => true,
+                'data' => [
+                    'data' => [],
+                    'total' => 20,
+                    'per_page' => 10,
+                    'current_page' => 1,
+                    'last_page' => 2,
+                ],
+            ], 200),
+            '*/jabatan-akademik*' => Http::response(['data' => []], 200),
+            '*/pendidikan*' => Http::response(['data' => []], 200),
+            '*/bidang-keahlian*' => Http::response(['data' => []], 200),
+        ]);
+
+        $response = $this->withSession([
+            'access_token' => 'dummy-token',
+            'user' => ['nama' => 'Kuwat', 'role' => 'Kaprodi'],
+        ])->get(route('dosen.index', ['status_keaktifan' => 'Cuti']));
+
+        $response->assertOk()
+            ->assertSee('status_keaktifan=Cuti', false)
+            ->assertSee('page=2', false);
     }
 
     public function test_dosen_sertifikasi_route_redirects_and_filters_certifications_by_id_dosen(): void
@@ -835,14 +864,15 @@ class DosenShowTest extends TestCase
         $redirectResponse->assertRedirect(route('sertifikasi.index', ['tipe_pemilik' => 'dosen', 'id_dosen' => 1]));
 
         Http::fake([
-            'https://tridharma.fayra.my.id/api/dosen/1*' => Http::response([
+            '*/dosen/1*' => Http::response([
                 'success' => true,
                 'data' => [
                     'id_dosen' => 1,
                     'nama_dosen' => 'Dr. Budi Santoso',
+                    'status_keaktifan' => 'Aktif',
                 ],
             ], 200),
-            'https://tridharma.fayra.my.id/api/sertifikasi*' => Http::response([
+            '*/sertifikasi*' => Http::response([
                 'success' => true,
                 'data' => [
                     'data' => [

@@ -396,13 +396,8 @@ class PendidikanController extends Controller
         $createdData = $response->json('data', []);
         $newPendidikanId = $createdData['id_pendidikan'] ?? $createdData['id'] ?? null;
 
-        // If user is Dosen, automatically link newly created pendidikan to this Dosen
+        // Dosen profile linkage is no longer available through the biodata update endpoint.
         if ($isDosen && $authDosen && $newPendidikanId) {
-            try {
-                $this->tridharmaService->updateDosen($authDosen['id_dosen'], ['id_pendidikan' => (int) $newPendidikanId]);
-            } catch (\Throwable) {
-            }
-
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json([
                     'success' => true,
@@ -420,16 +415,10 @@ class PendidikanController extends Controller
 
         // NON-DOSEN linkage
         $targetType = $validated['target_type'] ?? null;
-        $idDosen = ! empty($validated['id_dosen']) ? (int) $validated['id_dosen'] : null;
         $idTendik = ! empty($validated['id_tendik']) ? (int) $validated['id_tendik'] : null;
 
         if ($newPendidikanId) {
-            if (($targetType === 'dosen' || ($targetType === null && $idDosen !== null)) && $idDosen) {
-                try {
-                    $this->tridharmaService->updateDosen($idDosen, ['id_pendidikan' => (int) $newPendidikanId]);
-                } catch (\Throwable) {
-                }
-            } elseif (($targetType === 'tendik' || ($targetType === null && $idTendik !== null)) && $idTendik) {
+            if (($targetType === 'tendik' || ($targetType === null && $idTendik !== null)) && $idTendik) {
                 // First ensure existing qualifications from API are loaded and preserved in cache
                 $this->tridharmaService->getTendikPendidikanList($idTendik);
 
@@ -621,13 +610,8 @@ class PendidikanController extends Controller
             return $this->errorResponse($request, $message, $response->json('errors'));
         }
 
-        // If user is Dosen, ensure their record stays linked
+        // Dosen profile linkage is no longer available through the biodata update endpoint.
         if ($isDosen && $authDosen) {
-            try {
-                $this->tridharmaService->updateDosen($authDosen['id_dosen'], ['id_pendidikan' => $id]);
-            } catch (\Throwable) {
-            }
-
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json([
                     'success' => true,
@@ -645,15 +629,9 @@ class PendidikanController extends Controller
 
         // NON-DOSEN linkage
         $targetType = $validated['target_type'] ?? null;
-        $idDosen = ! empty($validated['id_dosen']) ? (int) $validated['id_dosen'] : null;
         $idTendik = ! empty($validated['id_tendik']) ? (int) $validated['id_tendik'] : null;
 
-        if (($targetType === 'dosen' || ($targetType === null && $idDosen !== null)) && $idDosen) {
-            try {
-                $this->tridharmaService->updateDosen($idDosen, ['id_pendidikan' => $id]);
-            } catch (\Throwable) {
-            }
-        } elseif (($targetType === 'tendik' || ($targetType === null && $idTendik !== null)) && $idTendik) {
+        if (($targetType === 'tendik' || ($targetType === null && $idTendik !== null)) && $idTendik) {
             try {
                 $this->tridharmaService->updateTendikPendidikan($idTendik, $id, [
                     'universitas' => trim($validated['universitas']),
@@ -740,14 +718,6 @@ class PendidikanController extends Controller
             $message = $this->responseMessage($response, 'Gagal menghapus data pendidikan.');
 
             return $this->errorResponse($request, $message);
-        }
-
-        // If user is Dosen, unlink their profile
-        if ($isDosen && $authDosen) {
-            try {
-                $this->tridharmaService->updateDosen($authDosen['id_dosen'], ['id_pendidikan' => null]);
-            } catch (\Throwable) {
-            }
         }
 
         if ($request->expectsJson() || $request->ajax()) {
