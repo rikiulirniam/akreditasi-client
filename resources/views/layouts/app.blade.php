@@ -152,7 +152,7 @@
                 </div>
 
                 <!-- Right: Profile Pill (Matches User Reference Image) -->
-                <div class="relative w-12 shrink-0 sm:w-[215px]" id="profileDropdownContainer"><button`n                        type="button"`n                        id="profileDropdownBtn"`n                        class="flex h-11 w-full cursor-pointer select-none items-center justify-center rounded-[16px] border-2 border-[#3A5675] bg-[#E5E5E5] px-2 py-2 transition-all duration-200 sm:h-auto sm:justify-between sm:px-3.5"
+                <div class="relative w-12 shrink-0 sm:w-[215px]" id="profileDropdownContainer"><button type="button" id="profileDropdownBtn" class="flex h-11 w-full cursor-pointer select-none items-center justify-center rounded-[16px] border-2 border-[#3A5675] bg-[#E5E5E5] px-2 py-2 transition-all duration-200 sm:h-auto sm:justify-between sm:px-3.5"
                         aria-expanded="false"
                         aria-haspopup="true"
                     >
