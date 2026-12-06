@@ -30,7 +30,13 @@ class PenelitianPkmController extends Controller
             'status_kegiatan' => ['nullable', 'string', 'max:50'],
             'tahun' => ['nullable', 'integer', 'digits:4'],
             'page' => ['nullable', 'integer', 'min:1'],
+            'id_dosen' => ['nullable', 'integer', 'min:1'],
         ]);
+        if ($this->isAuthenticatedDosen()) {
+            $ownId = $this->authenticatedDosenId();
+            abort_unless($ownId !== null, 403, 'ID dosen pada sesi login tidak ditemukan.');
+            $filters['id_dosen'] = $ownId;
+        }
         if (isset($filters['tahun'])) {
             $filters['tahun_kegiatan'] = $filters['tahun'];
             unset($filters['tahun']);
@@ -54,12 +60,17 @@ class PenelitianPkmController extends Controller
 
             if ($response->successful()) {
                 $data = $response->json('data', []);
+                $records = is_array($data['data'] ?? null) ? $data['data'] : [];
+                if ($this->isAuthenticatedDosen()) {
+                    $ownId = $this->authenticatedDosenId();
+                    $records = array_values(array_filter($records, fn ($item) => is_array($item) && $this->isOwnedByDosen($item, $ownId)));
+                }
                 $kegiatan = array_map(
                     fn ($item) => $item + ['ketua' => $this->namaKetua($item['anggota'] ?? [])],
-                    $data['data'] ?? []
+                    $records
                 );
                 $pagination = [
-                    'total' => $data['total'] ?? 0,
+                    'total' => $this->isAuthenticatedDosen() ? count($records) : ($data['total'] ?? 0),
                     'per_page' => $data['per_page'] ?? 10,
                     'current_page' => $data['current_page'] ?? 1,
                     'last_page' => $data['last_page'] ?? 1,
@@ -92,6 +103,9 @@ class PenelitianPkmController extends Controller
 
         if ($pindah = $this->halamanBenar($kegiatan, 'show', $id)) {
             return $pindah;
+        }
+        if ($this->isAuthenticatedDosen()) {
+            abort_unless($this->isOwnedByDosen($kegiatan, $this->authenticatedDosenId()), 403);
         }
         $kegiatan['anggota'] = $this->lengkapiMahasiswa($kegiatan['anggota'] ?? []);
 
@@ -183,7 +197,13 @@ class PenelitianPkmController extends Controller
             'search' => ['nullable', 'string', 'max:255'],
             'status_kegiatan' => ['nullable', 'string', 'max:50'],
             'tahun' => ['nullable', 'integer', 'digits:4'],
+            'id_dosen' => ['nullable', 'integer', 'min:1'],
         ]);
+        if ($this->isAuthenticatedDosen()) {
+            $ownId = $this->authenticatedDosenId();
+            abort_unless($ownId !== null, 403, 'ID dosen pada sesi login tidak ditemukan.');
+            $filters['id_dosen'] = $ownId;
+        }
         if (isset($filters['tahun'])) {
             $filters['tahun_kegiatan'] = $filters['tahun'];
             unset($filters['tahun']);
@@ -191,10 +211,12 @@ class PenelitianPkmController extends Controller
         $jenis = self::JENIS[$this->rute()];
 
         try {
-            $response = $this->tridharmaService->exportKegiatan(
+            $response = $this->isAuthenticatedDosen()
+                ? null
+                : $this->tridharmaService->exportKegiatan(
                 array_filter($filters) + ['jenis' => $this->rute(), 'id_jenis_kegiatan' => $jenis['id']]
             );
-            if ($response->successful()) {
+            if ($response?->successful()) {
                 $filename = strtolower($jenis['nama']).'_'.now()->format('Ymd').'.xlsx';
 
                 $contentDisposition = $response->header('Content-Disposition');
@@ -229,7 +251,12 @@ class PenelitianPkmController extends Controller
                 }
 
                 $data = $response->json('data', []);
-                $rows = array_merge($rows, $data['data'] ?? []);
+                $pageRows = is_array($data['data'] ?? null) ? $data['data'] : [];
+                if ($this->isAuthenticatedDosen()) {
+                    $ownId = $this->authenticatedDosenId();
+                    $pageRows = array_values(array_filter($pageRows, fn ($item) => is_array($item) && $this->isOwnedByDosen($item, $ownId)));
+                }
+                $rows = array_merge($rows, $pageRows);
                 $lastPage = min($data['last_page'] ?? 1, 50);
             } while ($page++ < $lastPage);
         } catch (ConnectionException) {
@@ -584,6 +611,45 @@ class PenelitianPkmController extends Controller
         $role = strtolower((string) ($user['role'] ?? $user['role_name'] ?? $user['roles'][0]['name'] ?? ''));
 
         return in_array($role, ['administrator', 'admin', 'superadmin'], true);
+    }
+
+    private function isAuthenticatedDosen(): bool
+    {
+        $user = session('user', []);
+        $roles = is_array($user['roles'] ?? null) ? $user['roles'] : [];
+        $role = $user['role'] ?? $user['role_name'] ?? (is_array($roles[0] ?? null) ? ($roles[0]['name'] ?? '') : ($roles[0] ?? ''));
+
+        return strtolower(trim((string) $role)) === 'dosen';
+    }
+
+    private function authenticatedDosenId(): ?int
+    {
+        $user = session('user', []);
+        $id = is_array($user) ? ($user['id_dosen'] ?? $user['id'] ?? null) : null;
+
+        return is_numeric($id) && (int) $id > 0 ? (int) $id : null;
+    }
+
+    private function isOwnedByDosen(array $kegiatan, ?int $dosenId): bool
+    {
+        if ($dosenId === null) {
+            return false;
+        }
+
+        foreach ([$kegiatan['id_dosen'] ?? null, $kegiatan['ketua']['id_dosen'] ?? null] as $ownerId) {
+            if ($ownerId !== null && (int) $ownerId === $dosenId) {
+                return true;
+            }
+        }
+
+        foreach (($kegiatan['anggota'] ?? []) as $anggota) {
+            $memberId = is_array($anggota) ? ($anggota['id_dosen'] ?? ($anggota['dosen']['id_dosen'] ?? ($anggota['dosen']['id'] ?? null))) : null;
+            if ($memberId !== null && (int) $memberId === $dosenId) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function namaKetua($anggota)

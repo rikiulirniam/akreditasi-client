@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'auth.akademik' => EnsureAkademikAuthenticated::class,
             'role' => EnsureUserRole::class,
             'permission' => EnsureUserPermission::class,
+            'tridharma.access' => \App\Http\Middleware\EnsureTridharmaAccess::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

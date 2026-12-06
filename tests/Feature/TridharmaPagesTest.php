@@ -74,6 +74,46 @@ class TridharmaPagesTest extends TestCase
         Http::assertSent(fn (ClientRequest $request): bool => $request['jenis'] === 'pkm');
     }
 
+    public function test_dosen_list_is_scoped_to_the_logged_in_dosen_id(): void
+    {
+        Http::fake([self::API.'/kegiatan*' => Http::response($this->paginated([
+            [
+                'id_kegiatan' => 71,
+                'judul_kegiatan' => 'Penelitian Milik Saya',
+                'anggota' => [['jenis_anggota' => 'Dosen', 'id_dosen' => 7, 'peran' => 'Ketua']],
+            ],
+            [
+                'id_kegiatan' => 72,
+                'judul_kegiatan' => 'Penelitian Dosen Lain',
+                'anggota' => [['jenis_anggota' => 'Dosen', 'id_dosen' => 8, 'peran' => 'Ketua']],
+            ],
+        ], 2))]);
+
+        $this->withSession([
+            'access_token' => 'test-token',
+            'user' => ['role' => 'dosen', 'id_dosen' => 7],
+        ])->get(route('penelitian.index', ['id_dosen' => 8]))
+            ->assertOk()
+            ->assertSee('Penelitian Milik Saya')
+            ->assertDontSee('Penelitian Dosen Lain');
+
+        Http::assertSent(fn (ClientRequest $request): bool => $request['id_dosen'] === 7);
+    }
+
+    public function test_dosen_cannot_open_another_dosens_research_detail(): void
+    {
+        Http::fake([self::API.'/kegiatan/72' => Http::response(['success' => true, 'data' => [
+            'id_kegiatan' => 72,
+            'judul_kegiatan' => 'Penelitian Dosen Lain',
+            'anggota' => [['jenis_anggota' => 'Dosen', 'id_dosen' => 8, 'peran' => 'Ketua']],
+        ]])]);
+
+        $this->withSession([
+            'access_token' => 'test-token',
+            'user' => ['role' => 'dosen', 'id_dosen' => 7],
+        ])->get(route('penelitian.show', 72))->assertForbidden();
+    }
+
     public function test_index_shows_api_error_message(): void
     {
         Http::fake([self::API.'/kegiatan*' => Http::response(['success' => false, 'message' => 'Akses ditolak.'], 403)]);

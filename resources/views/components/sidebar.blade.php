@@ -2,11 +2,14 @@
 
 @php
     $sidebarUser = session('user', []);
-    $userRole = strtolower((string) (($sidebarUser['role'] ?? null) ?: ($sidebarUser['role_name'] ?? '')));
+    $sidebarRoles = is_array($sidebarUser['roles'] ?? null) ? $sidebarUser['roles'] : [];
+    $sidebarPrimaryRole = is_array($sidebarRoles[0] ?? null) ? ($sidebarRoles[0]['name'] ?? '') : ($sidebarRoles[0] ?? '');
+    $userRole = strtolower((string) ($sidebarUser['role'] ?? $sidebarUser['role_name'] ?? $sidebarPrimaryRole));
     $isKaprodiRole  = str_contains($userRole, 'kaprodi');
     $isDosenRole    = str_contains($userRole, 'dosen');
     $isReviewerRole = str_contains($userRole, 'reviewer');
-    $isAdminRole = ! $isKaprodiRole && ! $isDosenRole && ! $isReviewerRole;
+    $isAssessorRole = str_contains($userRole, 'asesor') || str_contains($userRole, 'assesor') || str_contains($userRole, 'assessor');
+    $isAdminRole = ! $isKaprodiRole && ! $isDosenRole && ! $isReviewerRole && ! $isAssessorRole;
 @endphp
 
 {{-- Backdrop untuk sidebar mobile --}}
@@ -61,6 +64,38 @@
                         </a>
                     </div>
 
+                    @foreach ([
+                        ['route' => 'dosen.index', 'label' => 'Data Saya', 'active' => 'dosen.*'],
+                        ['route' => 'sertifikasi.index', 'label' => 'Sertifikasi Saya', 'active' => 'sertifikasi.*'],
+                        ['route' => 'penelitian.index', 'label' => 'Penelitian Saya', 'active' => 'penelitian.*'],
+                        ['route' => 'pkm.index', 'label' => 'PkM Saya', 'active' => 'pkm.*'],
+                    ] as $selfServiceLink)
+                        <a href="{{ route($selfServiceLink['route']) }}"
+                            class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs($selfServiceLink['active']) ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}">
+                            <span class="w-1.5 h-1.5 rounded-full bg-white/50 shrink-0"></span>
+                            <span class="sidebar-text truncate">{{ $selfServiceLink['label'] }}</span>
+                        </a>
+                    @endforeach
+
+                @elseif ($isAssessorRole)
+                    <div class="sidebar-section-header pt-1 pb-1 px-3.5">
+                        <p class="sidebar-text text-[11px] font-bold uppercase tracking-wider text-white/50">Data Tri Dharma</p>
+                    </div>
+                    @foreach ([
+                        ['route' => 'dosen.index', 'label' => 'Data Dosen'],
+                        ['route' => 'sertifikasi.index', 'label' => 'Sertifikasi'],
+                        ['route' => 'penelitian.index', 'label' => 'Penelitian'],
+                        ['route' => 'pkm.index', 'label' => 'PkM'],
+                        ['route' => 'luaran.index', 'label' => 'Luaran'],
+                        ['route' => 'kerja-sama.index', 'label' => 'Kerja Sama'],
+                        ['route' => 'evidence.index', 'label' => 'Evidence'],
+                    ] as $readOnlyLink)
+                        <a href="{{ route($readOnlyLink['route']) }}"
+                            class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs(str_replace('.index', '.*', $readOnlyLink['route'])) ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}">
+                            <span class="w-1.5 h-1.5 rounded-full bg-white/50 shrink-0"></span>
+                            <span class="sidebar-text truncate">{{ $readOnlyLink['label'] }}</span>
+                        </a>
+                    @endforeach
                 @else
                     {{-- ============================================================== --}}
                     {{-- MENU UTAMA (KAPRODI / SUPERADMIN / UMUM) --}}

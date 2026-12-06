@@ -92,6 +92,7 @@ Route::middleware('auth.akademik')->group(function () {
     // PENELITIAN & PKM
     // ==========================================
 
+    Route::middleware('tridharma.access')->group(function () {
     foreach (['penelitian', 'pkm'] as $slug) {
         Route::get("/{$slug}", [PenelitianPkmController::class, 'index'])
             ->name("{$slug}.index");
@@ -152,6 +153,7 @@ Route::middleware('auth.akademik')->group(function () {
             'kategori' => 'artikel|buku|hki|seminar',
         ])
         ->name('luaran.tridharma.index');
+    });
 
     Route::get('/reviewer/penilaian', [ReviewerController::class, 'assessments'])->name('reviewer.assessments');
     Route::get('/reviewer/penilaian/{projectId}', [ReviewerController::class, 'assessmentDetail'])->name('reviewer.assessment-detail');
@@ -184,8 +186,10 @@ Route::middleware('auth.akademik')->group(function () {
     // ==========================================
     // MODUL DOSEN (PENUGASAN TIM & EVIDENCE)
     // ==========================================
-    Route::get('/dosen/my-assignments', [DosenAssignmentController::class, 'myAssignments'])->name('dosen.my-assignments');
-    Route::post('/dosen/evidence', [DosenAssignmentController::class, 'storeEvidence'])->name('dosen.evidence.store');
+    Route::middleware('tridharma.access')->group(function () {
+        Route::get('/dosen/my-assignments', [DosenAssignmentController::class, 'myAssignments'])->name('dosen.my-assignments');
+        Route::post('/dosen/evidence', [DosenAssignmentController::class, 'storeEvidence'])->name('dosen.evidence.store');
+    });
 
     // ==========================================
     // MODUL PERGURUAN TINGGI & KELEMBAGAAN
@@ -266,6 +270,7 @@ Route::middleware('auth.akademik')->group(function () {
     // ==========================================
     // MODUL DOSEN & SDM
     // ==========================================
+    Route::middleware('tridharma.access')->group(function () {
     Route::get('/dosen/template', [DosenController::class, 'template'])->name('dosen.template');
     Route::get('/dosen/export', [DosenController::class, 'export'])->name('dosen.export');
     Route::post('/dosen/import', [DosenController::class, 'import'])->name('dosen.import');
@@ -295,6 +300,9 @@ Route::middleware('auth.akademik')->group(function () {
     Route::delete('/sertifikasi/{sertifikasi}', [SertifikasiController::class, 'destroy'])->whereNumber('sertifikasi')->name('sertifikasi.destroy');
     Route::get('/sertifikasi/{sertifikasi}', [SertifikasiController::class, 'show'])->whereNumber('sertifikasi')->name('sertifikasi.show');
 
+    });
+
+    Route::middleware('tridharma.access')->group(function () {
     Route::get('/kerja-sama', [KerjaSamaController::class, 'index'])->name('kerja-sama.index');
     Route::post('/kerja-sama', [KerjaSamaController::class, 'store'])->name('kerja-sama.store');
     Route::get('/kerja-sama/{id}/edit', [KerjaSamaController::class, 'edit'])->whereNumber('id')->name('kerja-sama.edit');
@@ -311,6 +319,7 @@ Route::middleware('auth.akademik')->group(function () {
     Route::post('/evidence/{id}/validasi', [EvidenceController::class, 'validasi'])->whereNumber('id')->name('evidence.validasi');
     Route::get('/evidence/{id}/download', [EvidenceController::class, 'download'])->whereNumber('id')->name('evidence.download');
     Route::delete('/evidence/{id}', [EvidenceController::class, 'destroy'])->whereNumber('id')->name('evidence.destroy');
+    });
 
     // Modul Tenaga Kependidikan
     Route::resource('tenaga-kependidikan', TenagaKependidikanController::class);

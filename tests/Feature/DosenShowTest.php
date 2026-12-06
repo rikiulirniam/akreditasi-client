@@ -365,16 +365,10 @@ class DosenShowTest extends TestCase
 
         $dosenResponse = $this->withSession([
             'access_token' => 'dummy-token',
-            'user' => ['nama' => 'Dosen', 'role' => 'Dosen'],
+            'user' => ['nama' => 'Dosen', 'id_dosen' => 10, 'role' => 'Dosen'],
         ])->get(route('dosen.index'));
 
-        $dosenResponse->assertOk()
-            ->assertDontSee('id="createJabatanSelect"', false)
-            ->assertDontSee('id="editJabatanSelect"', false);
-
-        $response->assertSee('id="createPendidikanSelect"', false)
-            ->assertSee('id="editPendidikanSelect"', false)
-            ->assertDontSee('edit-dosen-btn');
+        $dosenResponse->assertRedirect(route('dosen.show', 10));
     }
 
     public function test_dosen_index_maps_nested_jabatan_and_serdos_records_from_api(): void

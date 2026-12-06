@@ -19,6 +19,13 @@ class DosenController extends Controller
 
     public function index(Request $request): View|RedirectResponse
     {
+        if ($this->isAuthenticatedDosen()) {
+            $ownId = $this->authenticatedDosenId();
+            abort_unless($ownId !== null, 403, 'ID dosen pada sesi login tidak ditemukan.');
+
+            return redirect()->route('dosen.show', $ownId);
+        }
+
         $page = (int) $request->query('page', 1);
         $search = $request->query('search');
         $jabatanFilter = trim((string) $request->query('jabatan', ''));
@@ -310,6 +317,11 @@ class DosenController extends Controller
 
     public function show(int|string $id): View|RedirectResponse
     {
+        if ($this->isAuthenticatedDosen()) {
+            $ownId = $this->authenticatedDosenId();
+            abort_unless($ownId !== null && (string) $ownId === (string) $id, 403);
+        }
+
         $response = $this->tridharmaService->getDosenById($id);
 
         if ($response->status() === 401) {
@@ -734,5 +746,39 @@ class DosenController extends Controller
             'title' => 'Berhasil',
             'message' => 'Riwayat pendidikan berhasil ditambahkan.',
         ]);
+    }
+
+    private function isAuthenticatedDosen(): bool
+    {
+        $user = session('user', []);
+        $roles = is_array($user) && is_array($user['roles'] ?? null) ? $user['roles'] : [];
+        $primaryRole = is_array($roles[0] ?? null) ? ($roles[0]['name'] ?? '') : ($roles[0] ?? '');
+        $role = is_array($user) ? ($user['role'] ?? $user['role_name'] ?? $primaryRole) : '';
+
+        return strtolower(trim((string) $role)) === 'dosen';
+    }
+
+    private function authenticatedDosenId(): ?int
+    {
+        $user = session('user', []);
+        $id = is_array($user) ? ($user['id_dosen'] ?? $user['id'] ?? null) : null;
+
+        if (is_numeric($id) && (int) $id > 0) {
+            return (int) $id;
+        }
+
+        $email = is_array($user) ? ($user['email'] ?? null) : null;
+        if (is_string($email) && $email !== '') {
+            $response = $this->tridharmaService->getDosenList(['search' => $email, 'per_page' => 1]);
+            $records = $response->json('data.data', $response->json('data', []));
+            $id = is_array($records) ? ($records[0]['id_dosen'] ?? null) : null;
+            if (is_numeric($id) && (int) $id > 0) {
+                session(['user.id_dosen' => (int) $id]);
+
+                return (int) $id;
+            }
+        }
+
+        return null;
     }
 }

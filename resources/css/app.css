@@ -161,6 +161,30 @@ body {
     }
 }
 
+/* Keep dense forms and dialogs usable on narrow phones. */
+@media (max-width: 639px) {
+    form .grid.grid-cols-2,
+    form .grid.grid-cols-3,
+    form .grid.grid-cols-4,
+    form .grid.grid-cols-5,
+    .modal-card .grid.grid-cols-2,
+    .modal-card .grid.grid-cols-3,
+    .modal-card .grid.grid-cols-4,
+    .modal-card .grid.grid-cols-5 {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .modal-card {
+        padding: 1.25rem;
+    }
+
+    form input,
+    form select,
+    form textarea {
+        max-width: 100%;
+    }
+}
+
 /* Global Sidebar Flow & Positioning Rules */
 @media (min-width: 1024px) {
     #sidebar {

@@ -27,6 +27,14 @@ class SertifikasiController extends Controller
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
+        if ($this->isAuthenticatedDosen()) {
+            $ownId = $this->authenticatedDosenId();
+            abort_unless($ownId !== null, 403, 'ID dosen pada sesi login tidak ditemukan.');
+            $filters['tipe_pemilik'] = 'dosen';
+            $filters['id_dosen'] = $ownId;
+            unset($filters['id_tendik']);
+        }
+
         $idTendik = ! empty($filters['id_tendik']) ? (int) $filters['id_tendik'] : null;
         $selectedTendik = null;
 
@@ -310,9 +318,10 @@ class SertifikasiController extends Controller
             return $this->indexError($this->responseMessage($response, 'Data sertifikasi tidak ditemukan.'));
         }
 
-        return view('sertifikasi.show', [
-            'certification' => $response->json('data', []),
-        ]);
+        $certification = $response->json('data', []);
+        $this->assertDosenOwnsCertification($certification);
+
+        return view('sertifikasi.show', ['certification' => $certification]);
     }
 
     public function edit(int $sertifikasi): View|RedirectResponse
@@ -332,6 +341,7 @@ class SertifikasiController extends Controller
         }
 
         $certData = $response->json('data', []);
+        $this->assertDosenOwnsCertification($certData);
         $ownerType = ! empty($certData['id_tendik']) ? 'tendik' : (! empty($certData['id_dosen']) ? 'dosen' : '');
         $ownerId = $certData['id_tendik'] ?? $certData['id_dosen'] ?? '';
 
@@ -346,6 +356,7 @@ class SertifikasiController extends Controller
 
     public function update(Request $request, int $sertifikasi): RedirectResponse
     {
+        $this->assertDosenOwnsCertificationId($sertifikasi);
         $validated = $request->validate($this->certificationRules(), $this->validationMessages());
 
         try {
@@ -384,6 +395,7 @@ class SertifikasiController extends Controller
 
     public function destroy(Request $request, int $sertifikasi): RedirectResponse
     {
+        $this->assertDosenOwnsCertificationId($sertifikasi);
         $idTendik = $request->query('id_tendik') ?? $request->input('id_tendik');
         $idTendikInt = is_numeric($idTendik) ? (int) $idTendik : null;
 
@@ -513,9 +525,38 @@ class SertifikasiController extends Controller
         $primaryRole = is_array($roles[0] ?? null)
             ? ($roles[0]['name'] ?? '')
             : ($roles[0] ?? '');
-        $role = is_array($user) ? ($user['role'] ?? $primaryRole) : '';
+        $role = is_array($user) ? ($user['role'] ?? $user['role_name'] ?? $primaryRole) : '';
 
         return strtolower((string) $role) === 'dosen';
+    }
+
+    private function assertDosenOwnsCertificationId(int $sertifikasi): void
+    {
+        if (! $this->isAuthenticatedDosen()) {
+            return;
+        }
+
+        try {
+            $response = $this->tridharmaService->getSertifikasiById($sertifikasi);
+        } catch (ConnectionException) {
+            abort(503, 'Sertifikasi tidak dapat diverifikasi saat ini.');
+        }
+
+        abort_unless($response->successful(), 403);
+        $this->assertDosenOwnsCertification($response->json('data', []));
+    }
+
+    private function assertDosenOwnsCertification(array $certification): void
+    {
+        if (! $this->isAuthenticatedDosen()) {
+            return;
+        }
+
+        $ownId = $this->authenticatedDosenId();
+        $ownerId = $certification['id_dosen']
+            ?? ($certification['dosen']['id_dosen'] ?? ($certification['dosen']['id'] ?? null));
+
+        abort_unless($ownId !== null && $ownerId !== null && (int) $ownerId === $ownId, 403);
     }
 
     private function authenticatedDosenId(): ?int
