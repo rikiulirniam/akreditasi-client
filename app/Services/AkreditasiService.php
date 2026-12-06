@@ -6,6 +6,7 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class AkreditasiService
 {
@@ -89,6 +90,11 @@ class AkreditasiService
         return $this->sendRequest('put', $endpoint, $data, $token);
     }
 
+    public function patch(string $endpoint, array $data = [], ?string $token = null): Response
+    {
+        return $this->sendRequest('patch', $endpoint, $data, $token);
+    }
+
     public function delete(string $endpoint, array $data = [], ?string $token = null): Response
     {
         return $this->sendRequest('delete', $endpoint, $data, $token);
@@ -102,12 +108,15 @@ class AkreditasiService
         $client = $this->http($resolvedToken);
 
         try {
-            return match (strtolower($method)) {
+            $response = match (strtolower($method)) {
                 'post' => $client->post($url, $params),
                 'put' => $client->put($url, $params),
+                'patch' => $client->patch($url, $params),
                 'delete' => $client->delete($url, $params),
                 default => $client->get($url, $params),
             };
+
+            return $response;
         } catch (\Throwable $e) {
             Log::warning('Akreditasi API Request Failed: '.$e->getMessage(), [
                 'method' => $method,
@@ -116,6 +125,41 @@ class AkreditasiService
 
             throw $e;
         }
+    }
+
+    protected function sanitizeDiagnosticValue(mixed $value, ?string $key = null, int $depth = 0): mixed
+    {
+        if ($key !== null && preg_match('/token|authorization|password|cookie|secret|email|nama|name|nidn|nip|phone|alamat|address|username|user/i', $key) === 1) {
+            return '[REDACTED]';
+        }
+
+        if ($depth >= 8) {
+            return '[TRUNCATED]';
+        }
+
+        if (is_array($value)) {
+            $sanitized = [];
+            foreach (array_slice($value, 0, 30, true) as $childKey => $childValue) {
+                $sanitized[$childKey] = $this->sanitizeDiagnosticValue($childValue, (string) $childKey, $depth + 1);
+            }
+
+            if (count($value) > 30) {
+                $sanitized['__truncated_items'] = count($value) - 30;
+            }
+
+            return $sanitized;
+        }
+
+        if (is_string($value)) {
+            $value = preg_replace('/Bearer\s+\S+/i', 'Bearer [REDACTED]', $value);
+            $value = preg_replace('/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/', '[REDACTED_JWT]', (string) $value);
+            $value = preg_replace("/(access_token|token|password|authorization|cookie)\\s*[:=]\\s*[\"']?[^,\\s\"'}]+/i", '$1=[REDACTED]', (string) $value);
+            $value = preg_replace('/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i', '[REDACTED_EMAIL]', (string) $value);
+
+            return Str::limit((string) $value, 500, '[TRUNCATED]');
+        }
+
+        return is_scalar($value) || $value === null ? $value : '[UNSUPPORTED_VALUE]';
     }
 
     /*
@@ -303,6 +347,19 @@ class AkreditasiService
     }
 
     /**
+     * Mengaktifkan versi instrumen untuk jenjang tertentu.
+     */
+    public function activateVersiInstrumen(
+        int|string $id,
+        int|string|array $payload
+    ): Response {
+        return $this->patch(
+            "/master/versi-instrumen/{$id}/aktifkan",
+            is_array($payload) ? $payload : ['id_jenjang' => $payload]
+        );
+    }
+
+    /**
      * Menghapus versi instrumen.
      */
     public function deleteVersiInstrumen(int|string $id): Response
@@ -326,6 +383,22 @@ class AkreditasiService
     public function getInstrumen(int|string $id): Response
     {
         return $this->get("/master/instrumen/{$id}");
+    }
+
+    /**
+     * Mengambil hierarki instrumen aktif LAM-INFOKOM 2.1 TRK.
+     */
+    public function getActiveStaticInstrumen(): Response
+    {
+        return $this->get('/instrumen/active-static');
+    }
+
+    /**
+     * Mengambil struktur hierarki instrumen akreditasi berdasarkan ID.
+     */
+    public function getInstrumenHierarchy(int|string $id): Response
+    {
+        return $this->get("/instrumen/{$id}/hierarchy");
     }
 
     /**
@@ -567,11 +640,86 @@ class AkreditasiService
     }
 
     /**
+     * Mengambil ringkasan komposit project akreditasi dalam satu request.
+     */
+    public function getProjectCompositeOverview(int|string $id): Response
+    {
+        return $this->get("/projects/{$id}/composite-overview");
+    }
+
+    /**
+     * Mengambil template narasi subkriteria dari data live backend.
+     */
+    public function getSubkriteriaNarrativeTemplate(int|string $projectId, int|string $subkriteriaId): Response
+    {
+        return $this->get("/projects/{$projectId}/subkriteria/{$subkriteriaId}/narasi-template");
+    }
+
+    /**
+     * Menyimpan narasi subkriteria. Payload diteruskan tanpa mengubah struktur API.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateSubkriteriaNarrative(int|string $projectId, int|string $subkriteriaId, array $data): Response
+    {
+        return $this->put("/projects/{$projectId}/subkriteria/{$subkriteriaId}/narasi", $data);
+    }
+
+    /**
      * Membuat project akreditasi baru.
      */
     public function createProject(array $data): Response
     {
         return $this->post('/projects', $data);
+    }
+
+    /**
+     * Membuat cepat project TRK 2026 ke endpoint /projects/quick-create.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function quickCreateProject(array $data = ['id_prodi' => 101]): Response
+    {
+        return $this->post('/projects/quick-create', $data);
+    }
+
+    /**
+     * Mengambil metrik dasbor keterisian 9 kriteria akreditasi.
+     */
+    public function getDashboardProgress(int|string $id): Response
+    {
+        return $this->get("/projects/{$id}/dashboard-progress");
+    }
+
+    /**
+     * Mengambil data kesiapan submit (readiness check) project akreditasi.
+     */
+    public function getProjectReadiness(int|string $id): Response
+    {
+        return $this->get("/projects/{$id}/readiness");
+    }
+
+    /**
+     * Mengambil data simulasi kuantitatif skor SDM dosen LAM-INFOKOM untuk project akreditasi.
+     */
+    public function getScoringSimulation(int|string $id): Response
+    {
+        return $this->get("/projects/{$id}/scoring-simulation");
+    }
+
+    /**
+     * Memperbarui status lifecycle project akreditasi.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateProjectStatus(int|string $id, array $data): Response
+    {
+        $response = $this->patch("/projects/{$id}/status", $data);
+        if ($response->status() === 404 || $response->status() === 405) {
+            return $this->put("/projects/{$id}", $data);
+        }
+
+        return $response;
     }
 
     /**
@@ -614,6 +762,57 @@ class AkreditasiService
     public function deleteMappingTim(int|string $id): Response
     {
         return $this->delete("/mapping-tim/{$id}");
+    }
+
+    /**
+     * Mengambil daftar penugasan indikator untuk dosen yang sedang login.
+     *
+     * @param  array<string, mixed>  $query
+     */
+    public function getMyAssignments(array $query = []): Response
+    {
+        return $this->get('/dosen/my-assignments', $query);
+    }
+
+    /**
+     * Memperbarui tautan bukti dukung (Google Drive) untuk indikator tertentu pada project.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateIndicatorEvidence(int|string $projectId, int|string $indicatorId, array $data): Response
+    {
+        return $this->put("/projects/{$projectId}/indicators/{$indicatorId}/evidence", $data);
+    }
+
+    /**
+     * Mengambil modul-modul placeholder (Kriteria C.2 & C.5) yang dikelola institusi/UPPS.
+     * Endpoint: GET /api/v1/projects/{id}/placeholder-modules
+     */
+    public function getPlaceholderModules(int|string $projectId): Response
+    {
+        return $this->get("/projects/{$projectId}/placeholder-modules");
+    }
+
+    /**
+     * Mengambil daftar dosen dari API Kelompok 2 (Tridharma / Akademik eksternal).
+     * Endpoint: GET /api/v1/external/dosen
+     *
+     * @param  array<string, mixed>  $query
+     */
+    public function getExternalDosen(array $query = []): Response
+    {
+        return $this->get('/external/dosen', $query);
+    }
+
+    /**
+     * Mengambil data mapping tim untuk project berdasarkan project ID.
+     * Endpoint: GET /api/v1/projects/{id}/mapping-tim
+     *
+     * @param  array<string, mixed>  $query
+     */
+    public function getMappingTimByProject(int|string $projectId, array $query = []): Response
+    {
+        return $this->get("/projects/{$projectId}/mapping-tim", $query);
     }
 
     /*
@@ -718,6 +917,101 @@ class AkreditasiService
 
     /*
     |--------------------------------------------------------------------------
+    | Evidence SPMI Endpoints
+    |--------------------------------------------------------------------------
+    */
+
+    /**
+     * Mengambil daftar evidence SPMI (mendukung query project_id).
+     *
+     * @param  array<string, mixed>  $query
+     */
+    public function getEvidenceSpmi(array $query = []): Response
+    {
+        $res = $this->get('/evidence-spmi', $query);
+        if ($res->status() === 404) {
+            return $this->get('/spmi-evidence', $query);
+        }
+
+        return $res;
+    }
+
+    /**
+     * Mengambil detail evidence SPMI berdasarkan ID.
+     */
+    public function getEvidenceSpmiDetail(int|string $id): Response
+    {
+        $res = $this->get("/evidence-spmi/{$id}");
+        if ($res->status() === 404) {
+            return $this->get("/spmi-evidence/{$id}");
+        }
+
+        return $res;
+    }
+
+    /**
+     * Mengambil rekapitulasi evidence overview per project akreditasi (4 pilar + mapping tim + audit).
+     */
+    public function getEvidenceOverview(int|string $projectId): Response
+    {
+        return $this->get("/projects/{$projectId}/evidence-overview");
+    }
+
+    /**
+     * Menyimpan atau memperbarui data evidence SPMI project (One-to-One updateOrCreate).
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function saveEvidenceSpmi(array $data): Response
+    {
+        $res = $this->post('/evidence-spmi', $data);
+        if ($res->status() === 404) {
+            return $this->post('/spmi-evidence', $data);
+        }
+
+        return $res;
+    }
+
+    /**
+     * Menyimpan evidence SPMI baru.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function createEvidenceSpmi(array $data): Response
+    {
+        return $this->saveEvidenceSpmi($data);
+    }
+
+    /**
+     * Memperbarui evidence SPMI.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateEvidenceSpmi(int|string $id, array $data): Response
+    {
+        $res = $this->put("/evidence-spmi/{$id}", $data);
+        if ($res->status() === 404 || $res->status() === 405) {
+            return $this->saveEvidenceSpmi($data);
+        }
+
+        return $res;
+    }
+
+    /**
+     * Menghapus evidence SPMI.
+     */
+    public function deleteEvidenceSpmi(int|string $id): Response
+    {
+        $res = $this->delete("/evidence-spmi/{$id}");
+        if ($res->status() === 404) {
+            return $this->delete("/spmi-evidence/{$id}");
+        }
+
+        return $res;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | Sarana & Prasarana Prodi Endpoints
     |--------------------------------------------------------------------------
     */
@@ -812,5 +1106,113 @@ class AkreditasiService
     public function deleteSaranaProdi(int|string $id): Response
     {
         return $this->delete("/sarana-prodi/{$id}");
+    }
+
+    /**
+     * Menjalankan request API dan menormalkan respons menjadi array berpola success + data.
+     *
+     * @param  callable(): Response  $request
+     * @return array<string, mixed>
+     */
+    protected function requestNormalizedArray(callable $request, string $fallbackMessage): array
+    {
+        try {
+            $response = $request();
+            $body = $response->json();
+
+            if ($response->successful()) {
+                if (is_array($body)) {
+                    return [
+                        'success' => (bool) ($body['success'] ?? true),
+                        'data' => $body['data'] ?? $body,
+                        'message' => $body['message'] ?? null,
+                    ];
+                }
+
+                return [
+                    'success' => true,
+                    'data' => [],
+                    'message' => null,
+                ];
+            }
+
+            $message = is_array($body) && ! empty($body['message'])
+                ? (string) $body['message']
+                : $fallbackMessage;
+
+            Log::warning('Akreditasi API request returned an unsuccessful response.', [
+                'status' => $response->status(),
+                'message' => $message,
+            ]);
+
+            return [
+                'success' => false,
+                'status' => $response->status(),
+                'message' => $message,
+                'data' => null,
+            ];
+        } catch (\Throwable $e) {
+            Log::warning('Akreditasi API request failed: '.$e->getMessage());
+
+            return [
+                'success' => false,
+                'status' => 500,
+                'message' => $fallbackMessage,
+                'data' => null,
+            ];
+        }
+    }
+
+    /**
+     * Mengambil hasil perhitungan skor akhir project akreditasi.
+     *
+     * @return array<string, mixed>
+     */
+    public function getScoringResult(string|int $projectId): array
+    {
+        return $this->requestNormalizedArray(
+            fn (): Response => $this->get("/projects/{$projectId}/scoring-result"),
+            'Data hasil skor gagal dimuat dari server akreditasi.',
+        );
+    }
+
+    /**
+     * Mengambil ringkasan review project akreditasi.
+     *
+     * @return array<string, mixed>
+     */
+    public function getReviewSummary(string|int $projectId): array
+    {
+        return $this->requestNormalizedArray(
+            fn (): Response => $this->get("/projects/{$projectId}/review-summary"),
+            'Data ringkasan review gagal dimuat dari server akreditasi.',
+        );
+    }
+
+    /**
+     * Mengambil ringkasan komposit project akreditasi sebagai array terstruktur.
+     *
+     * @return array<string, mixed>
+     */
+    public function getCompositeOverview(string|int $projectId): array
+    {
+        return $this->requestNormalizedArray(
+            fn (): Response => $this->get("/projects/{$projectId}/composite-overview"),
+            'Data composite overview gagal dimuat dari server akreditasi.',
+        );
+    }
+
+    /**
+     * Memperbarui penjelasan program studi pada self-assessment.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    public function updatePenjelasanProdi(string|int $assessmentId, array $payload): array
+    {
+        return $this->requestNormalizedArray(
+            fn (): Response => $this->put("/self-assessment/{$assessmentId}/penjelasan-prodi", $payload),
+            'Penjelasan program studi gagal disimpan ke server akreditasi.',
+        );
     }
 }

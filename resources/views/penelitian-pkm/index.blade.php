@@ -23,7 +23,7 @@
     @elseif(count($kegiatan) > 0 || $hasFilter)
         <div class="mb-2 flex flex-col items-stretch justify-between gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:gap-2">
             <form method="GET" action="{{ route($rute . '.index') }}" id="kegiatan-filter-form" class="flex min-w-0 flex-wrap items-center gap-2 lg:flex-1">
-                <div class="relative w-[248px] shrink-0">
+                <div class="relative w-full min-w-0 sm:w-[248px] sm:shrink-0">
                     <label class="sr-only" for="kegiatan-search">Cari nama</label>
                     <button type="submit" class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-gray-400 transition hover:text-primary cursor-pointer" aria-label="Cari">
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -41,19 +41,19 @@
                 </div>
 
                 <input type="hidden" name="status_kegiatan" value="{{ $selectedStatus }}">
-                <div class="relative w-28 shrink-0">
+                <div class="relative w-full min-w-0 sm:w-44 sm:shrink-0">
                     <button
                         type="button"
-                        class="flex h-10 w-full cursor-pointer select-none items-center justify-between rounded-lg border border-transparent bg-gray-100 px-3 text-xs font-semibold text-gray-800 transition focus:outline-none focus:ring-2 focus:ring-primary/10"
+                        class="flex h-10 w-full cursor-pointer select-none items-center justify-between gap-2 rounded-lg border border-transparent bg-gray-100 px-3 text-xs font-semibold text-gray-800 transition focus:outline-none focus:ring-2 focus:ring-primary/10"
                         data-filter-trigger
                     >
-                        <span class="truncate pr-2">{{ $selectedStatus !== '' ? $selectedStatus : 'Status' }}</span>
+                        <span class="min-w-0 flex-1 leading-tight">{{ $selectedStatus !== '' ? $selectedStatus : 'Status' }}</span>
                         <svg class="h-4 w-4 shrink-0 text-gray-500 transition-transform duration-200" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" viewBox="0 0 24 24">
                             <path d="m6 9 6 6 6-6" />
                         </svg>
                     </button>
                     <div
-                        class="hidden absolute left-0 top-full mt-1.5 w-full bg-white border border-gray-200 rounded-lg shadow-lg py-1.5 z-40 overflow-hidden transition-all duration-150"
+                        class="hidden absolute left-0 top-full mt-1.5 max-h-52 w-full overflow-y-auto border border-gray-200 rounded-lg bg-white py-1.5 shadow-lg z-40 transition-all duration-150"
                         data-filter-menu
                     >
                         <button type="button" class="w-full text-left px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition cursor-pointer select-none" data-filter-value="">All Data</button>
@@ -64,9 +64,9 @@
                 </div>
             </form>
 
-            <div class="flex shrink-0 items-center gap-2">
+            <div class="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
                 <a href="{{ route($rute . '.export', array_filter(\Illuminate\Support\Arr::except($filters, ['page']))) }}"
-                    class="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-blue-600 px-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700">
+                    class="inline-flex h-10 w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-blue-600 px-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 sm:w-auto">
                     <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4m-4 7v1a2 2 0 002 2h12a2 2 0 002-2v-1" />
                     </svg>
@@ -75,7 +75,7 @@
 
                 @if($canManage)
                     <a href="{{ route($rute . '.create') }}"
-                        class="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-primary px-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-additional"
+                        class="inline-flex h-10 w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-primary px-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-additional sm:w-auto"
                         style="background-color: #0F294A; color: #FFFFFF;">
                         <svg class="w-4 h-4 stroke-[2.5] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                             <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" />

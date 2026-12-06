@@ -11,13 +11,21 @@
         $totalIndicators = count($indicators);
         $savedCount = count(array_filter($savedAssessments, fn (array $assessment): bool => isset($assessment['score'])));
         $selectedScore = (int) old('score', $savedAssessment['score'] ?? 4);
-        $scoreWeight = (float) ($indicator['weight'] ?? 2.5);
-        $weightedScore = $selectedScore * $scoreWeight;
+        $apiScore = $savedAssessment['score'] ?? null;
+        $apiWeight = $savedAssessment['bobot'] ?? ($indicator['weight'] ?? null);
+        $apiWeightedScore = $savedAssessment['skor_terbobot'] ?? null;
+        $assessmentId = $savedAssessment['id'] ?? $indicator['self_assessment_id'] ?? null;
+        $existingPenjelasan = (string) ($savedAssessment['penjelasan_prodi'] ?? $indicator['penjelasan_prodi'] ?? '');
+        $sidebarUser = $user ?? session('user', []);
+        $userRole = strtolower((string) (($sidebarUser['role'] ?? null) ?: ($sidebarUser['role_name'] ?? ($sidebarUser['roles'][0]['name'] ?? ''))));
+        $isKaprodi = str_contains($userRole, 'kaprodi');
         $evidence = $indicator['evidence'] ?? [];
         $evidenceStatuses = $savedAssessment['evidence_status'] ?? [];
     @endphp
 
     <div class="space-y-4" id="reviewer-assessment">
+    <div class="reviewer-page space-y-5" id="reviewer-assessment">
+        <x-toast />
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="min-w-0">
                 <a href="{{ route('reviewer.assessments') }}" class="text-xs font-semibold text-additional hover:text-primary">
@@ -38,13 +46,15 @@
         @if ($indicator)
             <div class="grid items-start gap-4 xl:grid-cols-[220px_minmax(0,1fr)_280px]">
                 <aside class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div class="grid items-start gap-4 xl:grid-cols-[250px_minmax(0,1fr)_320px]">
+                <aside class="reviewer-panel overflow-hidden rounded-xl bg-white">
                     <div class="border-b border-slate-100 px-4 py-3">
                         <div class="flex items-center justify-between gap-2">
                             <h3 class="text-xs font-bold text-slate-800">Navigasi penilaian</h3>
                             <span class="text-[10px] font-bold text-additional">{{ $savedCount }}/{{ $totalIndicators }}</span>
                         </div>
-                        <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                            <div class="h-full rounded-full bg-additional" style="width: {{ $totalIndicators > 0 ? ($savedCount / $totalIndicators) * 100 : 0 }}%"></div>
+                        <div class="reviewer-progress-track mt-2">
+                            <div class="reviewer-progress-bar" style="width: {{ $totalIndicators > 0 ? ($savedCount / $totalIndicators) * 100 : 0 }}%"></div>
                         </div>
                         <p class="mt-1 text-right text-[9px] text-slate-400">{{ $totalIndicators > 0 ? round(($savedCount / $totalIndicators) * 100) : 0 }}% selesai</p>
                     </div>
@@ -82,7 +92,7 @@
                 </aside>
 
                 <main class="min-w-0 space-y-3">
-                    <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                    <section class="reviewer-panel rounded-xl bg-white p-4 sm:p-5">
                         <div class="mb-3 flex items-center justify-between">
                             <span class="rounded-md bg-blue-50 px-2 py-1 font-mono text-[10px] font-bold text-additional">{{ $indicator['code'] }}</span>
                             <span class="text-[10px] text-slate-400">Indikator {{ $indicatorIndex + 1 }} dari {{ $totalIndicators }}</span>
@@ -94,7 +104,7 @@
                         </div>
                     </section>
 
-                    <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                    <section class="reviewer-panel rounded-xl bg-white p-4 sm:p-5">
                         <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
                             <div>
                                 <h3 class="text-xs font-bold text-slate-800">Narasi program studi</h3>
@@ -161,6 +171,59 @@
                         @empty
                             <p class="py-5 text-center text-xs text-slate-400">Belum ada bukti pendukung.</p>
                         @endforelse
+                    </section>
+
+                    <section class="rounded-2xl border border-[#CAD5DE] border-b-[3px] bg-white p-4 shadow-sm sm:p-5" aria-labelledby="penjelasan-prodi-title">
+                        <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                            <div>
+                                <h3 id="penjelasan-prodi-title" class="text-sm font-extrabold text-[#183A5F]">Penjelasan Prodi</h3>
+                                <p class="mt-0.5 text-xs text-slate-500">Tanggapan atau penjelasan resmi program studi untuk indikator ini.</p>
+                            </div>
+                            <span class="rounded-lg border border-[#CAD5DE] bg-[#D6DEE5]/50 px-2.5 py-1 text-[11px] font-bold text-[#183A5F]">
+                                {{ $isKaprodi ? 'Editable (Kaprodi)' : 'Baca Saja' }}
+                            </span>
+                        </div>
+
+                        @if ($isKaprodi)
+                            @if ($assessmentId)
+                                <form id="penjelasan-prodi-form" method="POST" action="{{ route('reviewer.penjelasan-prodi', ['assessmentId' => $assessmentId]) }}" class="space-y-3">
+                                    @csrf
+                                    <div>
+                                        <label for="penjelasan-prodi" class="mb-1.5 block text-xs font-bold text-slate-700">
+                                            Tanggapan / Penjelasan Program Studi
+                                        </label>
+                                        <textarea
+                                            id="penjelasan-prodi"
+                                            name="penjelasan_prodi"
+                                            rows="4"
+                                            maxlength="5000"
+                                            required
+                                            placeholder="Tuliskan penjelasan atau klarifikasi program studi terkait indikator dan bukti..."
+                                            class="w-full resize-y rounded-xl border border-[#CAD5DE] bg-white px-3 py-2.5 text-sm leading-relaxed text-slate-700 placeholder:text-slate-400 focus:border-[#183A5F] focus:outline-none focus:ring-2 focus:ring-[#D6DEE5]"
+                                        >{{ old('penjelasan_prodi', $existingPenjelasan) }}</textarea>
+                                        @error('penjelasan_prodi')
+                                            <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                                        @enderror
+                                        <p class="mt-1 text-right text-xs text-slate-400"><span id="penjelasan-count">0</span>/5000 karakter</p>
+                                    </div>
+
+                                    <div class="flex justify-end">
+                                        <button type="submit" id="penjelasan-submit-btn"
+                                            class="inline-flex items-center gap-2 rounded-xl bg-[#183A5F] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-additional cursor-pointer disabled:cursor-not-allowed disabled:opacity-60">
+                                            Simpan Penjelasan Prodi
+                                        </button>
+                                    </div>
+                                </form>
+                            @else
+                                <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                                    Penilaian indikator ini belum memiliki ID self-assessment di server. Simpan penilaian Kaprodi terlebih dahulu sebelum mengisi Penjelasan Prodi.
+                                </div>
+                            @endif
+                        @else
+                            <div class="rounded-xl border border-[#CAD5DE] bg-[#D6DEE5]/35 p-3.5 text-sm leading-relaxed text-slate-700 whitespace-pre-line">
+                                {{ trim($existingPenjelasan) !== '' ? $existingPenjelasan : 'Data tidak tersedia' }}
+                            </div>
+                        @endif
                     </section>
                 </main>
 
@@ -229,6 +292,9 @@
                             <label for="reviewer-notes" class="mb-1.5 block text-[10px] font-bold text-slate-800">Catatan reviewer</label>
                             <textarea id="reviewer-notes" name="notes" rows="3" maxlength="1000" placeholder="Tuliskan alasan pemberian skor atau catatan perbaikan..."
                                 class="w-full resize-y rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[10px] leading-relaxed text-slate-700 placeholder:text-slate-400 focus:border-additional focus:ring-2 focus:ring-blue-100">{{ old('notes', $savedAssessment['notes'] ?? '') }}</textarea>
+                            <label for="kaprodi-notes" class="mb-1.5 block text-sm font-bold text-slate-800">{{ $isKaprodi ? 'Catatan Kaprodi' : 'Catatan reviewer' }}</label>
+                            <textarea id="kaprodi-notes" name="notes" rows="3" maxlength="1000" placeholder="Tuliskan alasan pemberian skor atau catatan perbaikan..."
+                                class="w-full resize-y rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm leading-relaxed text-slate-700 placeholder:text-slate-400 focus:border-additional focus:ring-2 focus:ring-blue-100">{{ old('notes', $savedAssessment['notes'] ?? '') }}</textarea>
                             @error('score')
                                 <p class="mt-1 text-[9px] text-rose-600">{{ $message }}</p>
                             @enderror
@@ -258,6 +324,17 @@
                                 <div class="rounded-md border border-additional bg-white p-1.5">
                                     <span class="block text-[8px] text-slate-400">Skor terbobot</span>
                                     <strong id="weighted-score" class="text-xs text-additional">{{ number_format($weightedScore, 1) }}</strong>
+                        <div class="mx-3 rounded-xl border border-[#CAD5DE] bg-[#D6DEE5]/35 p-2.5">
+                            <h4 class="text-xs font-bold text-[#183A5F]">Skor dari API (Baca Saja)</h4>
+                                <div class="rounded-md border border-[#CAD5DE] bg-white p-1.5">
+                                    <span class="block text-xs text-slate-400">Skor</span>
+                                    <strong class="text-xs sm:text-sm text-slate-800">{{ $apiScore !== null ? $apiScore : 'Data tidak tersedia' }}</strong>
+                                <div class="rounded-md border border-[#CAD5DE] bg-white p-1.5">
+                                    <span class="block text-xs text-slate-400">Bobot</span>
+                                    <strong class="text-xs sm:text-sm text-slate-800">{{ is_numeric($apiWeight) ? rtrim(rtrim(number_format((float) $apiWeight, 2), '0'), '.') : 'Data tidak tersedia' }}</strong>
+                                <div class="rounded-md border border-[#183A5F] bg-white p-1.5">
+                                    <span class="block text-xs text-slate-400">Skor terbobot</span>
+                                    <strong class="text-xs sm:text-sm text-[#183A5F]">{{ is_numeric($apiWeightedScore) ? number_format((float) $apiWeightedScore, 2) : 'Data tidak tersedia' }}</strong>
                                 </div>
                             </div>
                         </div>
@@ -303,21 +380,19 @@
         <script>
             document.addEventListener('DOMContentLoaded', function () {
                 const scoreInputs = document.querySelectorAll('input[name="score"]');
-                const scoreValue = document.getElementById('score-value');
-                const weightedScore = document.getElementById('weighted-score');
-                const notes = document.getElementById('reviewer-notes');
+                const notes = document.getElementById('kaprodi-notes');
                 const notesCount = document.getElementById('notes-count');
-                const weight = {{ $scoreWeight }};
+                const penjelasan = document.getElementById('penjelasan-prodi');
+                const penjelasanCount = document.getElementById('penjelasan-count');
+                const penjelasanForm = document.getElementById('penjelasan-prodi-form');
+                const penjelasanSubmitBtn = document.getElementById('penjelasan-submit-btn');
 
-                function updateScore() {
+                function syncSelectedScoreHighlight() {
                     const selected = document.querySelector('input[name="score"]:checked');
-                    const score = selected ? Number(selected.value) : 0;
-
-                    scoreValue.textContent = String(score);
-                    weightedScore.textContent = (score * weight).toFixed(1);
+                    const score = selected ? Number(selected.value) : null;
 
                     document.querySelectorAll('[data-score-option]').forEach(function (option) {
-                        const isSelected = Number(option.dataset.scoreOption) === score;
+                        const isSelected = score !== null && Number(option.dataset.scoreOption) === score;
 
                         option.classList.toggle('border-additional', isSelected);
                         option.classList.toggle('bg-blue-50', isSelected);
@@ -329,14 +404,31 @@
                 }
 
                 scoreInputs.forEach(function (input) {
-                    input.addEventListener('change', updateScore);
+                    input.addEventListener('change', syncSelectedScoreHighlight);
                 });
 
-                notes.addEventListener('input', function () {
+                if (notes && notesCount) {
+                    notes.addEventListener('input', function () {
+                        notesCount.textContent = String(notes.value.length);
+                    });
                     notesCount.textContent = String(notes.value.length);
-                });
-                notesCount.textContent = String(notes.value.length);
-                updateScore();
+                }
+
+                if (penjelasan && penjelasanCount) {
+                    penjelasan.addEventListener('input', function () {
+                        penjelasanCount.textContent = String(penjelasan.value.length);
+                    });
+                    penjelasanCount.textContent = String(penjelasan.value.length);
+                }
+
+                if (penjelasanForm && penjelasanSubmitBtn) {
+                    penjelasanForm.addEventListener('submit', function () {
+                        penjelasanSubmitBtn.disabled = true;
+                        penjelasanSubmitBtn.textContent = 'Menyimpan...';
+                    });
+                }
+
+                syncSelectedScoreHighlight();
             });
         </script>
     @endif

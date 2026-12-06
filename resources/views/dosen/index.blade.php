@@ -40,11 +40,11 @@
 @endphp
 <div class="space-y-5">
         <!-- Toolbar: Search, filters, and actions -->
-            <div class="mb-2 flex flex-col items-stretch justify-between gap-3 lg:flex-row lg:flex-nowrap lg:items-center lg:gap-2">
+            <div class="mb-2 flex flex-col items-stretch justify-between gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:gap-2">
                 <!-- Left: Search "Cari nama" & Status Dropdown Form -->
-                <form method="GET" action="{{ route('dosen.index') }}" id="searchFilterForm" class="flex min-w-0 items-center gap-2 lg:flex-1 lg:flex-nowrap">
+                <form method="GET" action="{{ route('dosen.index') }}" id="searchFilterForm" class="flex min-w-0 flex-wrap items-center gap-2 lg:flex-1">
                     <!-- Search Input -->
-                    <div class="relative w-[248px] shrink-0">
+                    <div class="relative w-full min-w-0 sm:w-[248px] sm:shrink-0">
                         <button type="submit" class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-gray-400 transition hover:text-primary cursor-pointer" aria-label="Cari">
                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
@@ -61,16 +61,16 @@
                     </div>
 
                     <!-- Status Filter Dropdown (Custom Mockup Design) -->
-                    <div class="relative w-28 shrink-0" id="filterStatusDropdown">
+                    <div class="relative w-full min-w-0 sm:w-44 sm:shrink-0" id="filterStatusDropdown">
                         <!-- Trigger Button -->
                         <button
                             type="button"
                             id="filterStatusBtn"
-                            class="flex h-10 w-full cursor-pointer select-none items-center justify-between rounded-lg border border-transparent bg-gray-100 px-3 text-xs font-semibold text-gray-800 transition focus:outline-none focus:ring-2 focus:ring-primary/10"
+                            class="flex h-10 w-full cursor-pointer select-none items-center justify-between gap-2 rounded-lg border border-transparent bg-gray-100 px-3 text-xs font-semibold text-gray-800 transition focus:outline-none focus:ring-2 focus:ring-primary/10"
                             aria-expanded="false"
                             aria-haspopup="true"
                         >
-                            <span id="filterStatusLabel" class="truncate pr-2">
+                            <span id="filterStatusLabel" class="min-w-0 flex-1 leading-tight">
                                 {{ $selectedStatusLabel ?? 'Status' }}
                             </span>
                             <svg id="filterStatusChevron" class="h-4 w-4 shrink-0 text-gray-500 transition-transform duration-200 rotate-0" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" viewBox="0 0 24 24">
@@ -84,7 +84,7 @@
                         <!-- Dropdown Menu Popover -->
                         <div
                             id="filterStatusMenu"
-                            class="hidden absolute left-0 top-full mt-1.5 w-full bg-white border border-gray-200 rounded-lg shadow-lg py-1.5 z-40 overflow-hidden transition-all duration-150"
+                            class="hidden absolute left-0 top-full mt-1.5 max-h-52 w-full overflow-y-auto border border-gray-200 rounded-lg bg-white py-1.5 shadow-lg z-40 transition-all duration-150"
                             role="menu"
                         >
                             <button
@@ -118,7 +118,7 @@
                         name="jabatan"
                         id="filterJabatanSelect"
                         aria-label="Filter jabatan akademik"
-                        class="h-10 w-36 shrink-0 rounded-lg border border-transparent bg-gray-100 px-2.5 text-xs font-medium text-gray-800 focus:border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/10"
+                        class="h-10 w-full min-w-0 rounded-lg border border-transparent bg-gray-100 px-2.5 text-xs font-medium text-gray-800 focus:border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/10 sm:w-36 sm:shrink-0"
                         onchange="this.form.submit()"
                     >
                         <option value="">Semua Jabatan</option>
@@ -139,7 +139,7 @@
                         name="serdos"
                         id="filterSerdosSelect"
                         aria-label="Filter sertifikasi dosen"
-                        class="h-10 w-36 shrink-0 rounded-lg border border-transparent bg-gray-100 px-2.5 text-xs font-medium text-gray-800 focus:border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/10"
+                        class="h-10 w-full min-w-0 rounded-lg border border-transparent bg-gray-100 px-2.5 text-xs font-medium text-gray-800 focus:border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/10 sm:w-36 sm:shrink-0"
                         onchange="this.form.submit()"
                     >
                         <option value="">Serdos</option>
@@ -150,7 +150,7 @@
                 </form>
 
                 <!-- Right Action Buttons: Export, import, and add lecturer -->
-                <div class="flex shrink-0 items-center gap-2">
+                <div class="flex min-w-0 flex-wrap items-center gap-2">
                     <button
                         type="button"
                         id="exportDosenBtn"
@@ -189,7 +189,7 @@
             </div>
 
             <div class="mt-7 min-w-0 overflow-x-auto">
-                <table id="dosen-table" class="w-full min-w-262.5 table-fixed text-left border-collapse">
+                <table id="dosen-table" class="w-full min-w-262.5 !table-auto text-left border-collapse">
                     <thead>
                         <tr class="border-y border-gray-200 text-gray-900 font-semibold text-sm">
                             <th class="w-16 text-center py-3.5 px-2 sm:px-3">No</th>

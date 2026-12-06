@@ -48,7 +48,7 @@
             <!-- Left: Search & Jabatan Filter Form -->
             <form method="GET" action="{{ route('tenaga-kependidikan.index') }}" id="searchFilterForm" class="flex min-w-0 flex-wrap items-center gap-2 lg:flex-1">
                 <!-- Search Input -->
-                <div class="relative w-[248px] shrink-0">
+                <div class="relative w-full min-w-0 sm:w-[248px] sm:shrink-0">
                     <label class="sr-only" for="searchInput">Cari nama tenaga kependidikan</label>
                     <button type="submit" class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-gray-400 transition hover:text-primary cursor-pointer" aria-label="Cari">
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -67,23 +67,23 @@
                 </div>
 
                 <!-- Jabatan Filter Dropdown -->
-                <div class="relative w-28 shrink-0" id="filterDropdownContainer">
+                <div class="relative w-full min-w-0 sm:w-44 sm:shrink-0" id="filterDropdownContainer">
                     <input type="hidden" name="jabatan" id="filterJabatanValue" value="{{ $selectedJabatan }}">
                     <button
                         type="button"
                         id="filterDropdownToggle"
                         aria-expanded="false"
                         aria-haspopup="true"
-                        class="flex h-10 w-full cursor-pointer select-none items-center justify-between rounded-lg border border-transparent bg-gray-100 px-3 text-xs font-semibold text-gray-800 transition focus:outline-none focus:ring-2 focus:ring-primary/10"
+                        class="flex h-10 w-full cursor-pointer select-none items-center justify-between gap-2 rounded-lg border border-transparent bg-gray-100 px-3 text-xs font-semibold text-gray-800 transition focus:outline-none focus:ring-2 focus:ring-primary/10"
                     >
-                        <span class="truncate pr-2">{{ $selectedJabatan ?: 'Jabatan' }}</span>
+                        <span class="min-w-0 flex-1 leading-tight">{{ $selectedJabatan ?: 'Jabatan' }}</span>
                         <svg id="filterChevronIcon" class="h-4 w-4 shrink-0 text-gray-500 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="m6 9 6 6 6-6" />
                         </svg>
                     </button>
                     <div
                         id="filterPopover"
-                        class="hidden absolute left-0 top-full mt-1.5 w-full bg-white border border-gray-200 rounded-lg shadow-lg py-1.5 z-40 overflow-hidden transition-all duration-150"
+                        class="hidden absolute left-0 top-full mt-1.5 max-h-52 w-full overflow-y-auto border border-gray-200 rounded-lg bg-white py-1.5 shadow-lg z-40 transition-all duration-150"
                         role="menu"
                         aria-label="Filter berdasarkan jabatan"
                     >
@@ -118,11 +118,11 @@
             </form>
 
             <!-- Right: Tambah Tendik Button -->
-            <div class="flex shrink-0 items-center gap-2">
+            <div class="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
                 <button
                     type="button"
                     id="openCreateModalBtn"
-                    class="open-create-modal inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-primary px-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-additional active:scale-[0.98]"
+                    class="open-create-modal inline-flex h-10 w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-primary px-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-additional active:scale-[0.98] sm:w-auto"
                     style="background-color: #0F294A; color: #FFFFFF;"
                     title="Tambah Tendik"
                 >

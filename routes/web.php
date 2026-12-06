@@ -3,18 +3,19 @@
 use App\Http\Controllers\Akreditasi\Superadmin\BuktiDokumenController;
 use App\Http\Controllers\Akreditasi\Superadmin\DashboardController as SuperadminDashboard;
 use App\Http\Controllers\Akreditasi\Superadmin\IndikatorController;
+use App\Http\Controllers\Akreditasi\Superadmin\InstrumenAktifController;
 use App\Http\Controllers\Akreditasi\Superadmin\InstrumenController;
 use App\Http\Controllers\Akreditasi\Superadmin\KriteriaController;
 use App\Http\Controllers\Akreditasi\Superadmin\LembagaAkreditasiController;
-use App\Http\Controllers\Akreditasi\Superadmin\LembarKerjaController;
 use App\Http\Controllers\Akreditasi\Superadmin\RubrikController;
-use App\Http\Controllers\Akreditasi\Superadmin\StandarSpmiController;
 use App\Http\Controllers\Akreditasi\Superadmin\SubkriteriaController;
+use App\Http\Controllers\Akreditasi\Superadmin\VersiInstrumenController;
 use App\Http\Controllers\AngkatanController;
 use App\Http\Controllers\AngkatanKelasController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CplController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DosenAssignmentController;
 use App\Http\Controllers\DosenController;
 use App\Http\Controllers\EvidenceController;
 use App\Http\Controllers\KaprodiController;
@@ -47,6 +48,26 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     if (session()->has('access_token')) {
         return redirect()->route('dashboard');
+        $user = session('user', []);
+        $role = strtolower((string) ($user['role'] ?? $user['role_name'] ?? ($user['roles'][0]['name'] ?? '')));
+
+        if (str_contains($role, 'kaprodi')) {
+            return redirect()->to('/kaprodi/project');
+        }
+
+        if (str_contains($role, 'dosen')) {
+            return redirect()->to('/dosen/my-assignments');
+        }
+
+        if (str_contains($role, 'reviewer')) {
+            return redirect()->route('reviewer.dashboard');
+        }
+
+        if (str_contains($role, 'admin') || str_contains($role, 'superadmin') || str_contains($role, 'administrator')) {
+            return redirect('/superadmin');
+        }
+
+        return redirect('/superadmin');
     }
 
     return redirect()->route('login');
@@ -55,6 +76,9 @@ Route::get('/', function () {
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+// Public Read-Only Access untuk Asesor Eksternal (Token Link)
+Route::get('/public/evidence/{token}', [SpmiController::class, 'publicEvidenceOverview'])->name('spmi.public-overview');
 
 Route::get('/auth/google', [AuthController::class, 'redirectToGoogle'])->name('auth.google');
 Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])->name('auth.google.callback');
@@ -100,7 +124,7 @@ Route::middleware('auth.akademik')->group(function () {
             Route::get("/{$slug}/mahasiswa", [PenelitianPkmController::class, 'cariMahasiswa'])->name("{$slug}.mahasiswa");
         });
     }
-    Route::redirect('/penelitian-pkm', '/penelitian');
+    Route::get('/penelitian-pkm', [PenelitianPkmController::class, 'index'])->name('penelitian-pkm.index');
 
     // Luaran per jenis kegiatan dan kategori.
     Route::get('/{jenis}/luaran/create', [LuaranController::class, 'create'])
@@ -132,16 +156,36 @@ Route::middleware('auth.akademik')->group(function () {
     Route::get('/reviewer/penilaian', [ReviewerController::class, 'assessments'])->name('reviewer.assessments');
     Route::get('/reviewer/penilaian/{projectId}', [ReviewerController::class, 'assessmentDetail'])->name('reviewer.assessment-detail');
     Route::post('/reviewer/penilaian/{projectId}/indikator/{indicatorId}', [ReviewerController::class, 'saveAssessment'])->name('reviewer.assessment-save');
+    Route::get('/reviewer/project/{projectId}/review-summary', [ReviewerController::class, 'showReviewSummary'])->name('reviewer.review-summary');
+    Route::post('/reviewer/self-assessment/{assessmentId}/penjelasan-prodi', [ReviewerController::class, 'storePenjelasanProdi'])->name('reviewer.penjelasan-prodi');
 
     Route::prefix('kaprodi')->name('kaprodi.')->group(function () {
         Route::get('/dashboard', [KaprodiController::class, 'dashboard'])->name('dashboard');
         Route::get('/project', [KaprodiController::class, 'project'])->name('project');
         Route::post('/project', [KaprodiController::class, 'storeProject'])->name('project.store');
+        Route::post('/project/quick-create', [KaprodiController::class, 'quickCreateProject'])->name('project.quick-create');
+        Route::get('/project/{id}/readiness', [KaprodiController::class, 'projectReadiness'])->name('project.readiness');
+        Route::get('/project/{id}/scoring-simulation', [KaprodiController::class, 'scoringSimulation'])->name('project.scoring-simulation');
+        Route::put('/project/{id}', [KaprodiController::class, 'updateProject'])->name('project.update');
+        Route::match(['patch', 'post'], '/project/{id}/status', [KaprodiController::class, 'updateStatusProject'])->name('project.update-status');
         Route::delete('/project/{id}', [KaprodiController::class, 'destroyProject'])->name('project.destroy');
         Route::get('/project/detail/{id?}', [KaprodiController::class, 'projectDetail'])->name('project.detail');
+        Route::get('/project/{id}/composite-overview', [KaprodiController::class, 'compositeOverview'])->name('project.composite-overview');
+        Route::get('/project/{projectId}/subkriteria/{subkriteriaId}/narasi-template', [KaprodiController::class, 'subkriteriaNarrativeTemplate'])->name('subkriteria.narrative-template');
+        Route::put('/project/{projectId}/subkriteria/{subkriteriaId}/narasi', [KaprodiController::class, 'updateSubkriteriaNarrative'])->name('subkriteria.narrative.update');
+        Route::get('/penilaian', [ReviewerController::class, 'assessments'])->name('assessments');
+        Route::get('/penilaian/{projectId}', [ReviewerController::class, 'assessmentDetail'])->name('assessment-detail');
+        Route::post('/penilaian/{projectId}/indikator/{indicatorId}', [ReviewerController::class, 'saveAssessment'])->name('assessment-save');
 
         Route::get('/plotting', [KaprodiController::class, 'plotting'])->name('plotting');
+        Route::post('/plotting', [KaprodiController::class, 'storePlotting'])->name('plotting.store');
     });
+
+    // ==========================================
+    // MODUL DOSEN (PENUGASAN TIM & EVIDENCE)
+    // ==========================================
+    Route::get('/dosen/my-assignments', [DosenAssignmentController::class, 'myAssignments'])->name('dosen.my-assignments');
+    Route::post('/dosen/evidence', [DosenAssignmentController::class, 'storeEvidence'])->name('dosen.evidence.store');
 
     // ==========================================
     // MODUL PERGURUAN TINGGI & KELEMBAGAAN
@@ -303,6 +347,10 @@ Route::middleware('auth.akademik')->group(function () {
 
     Route::get('/spmi/tindak-lanjut', [SpmiController::class, 'tindakLanjut'])->name('spmi.tindak-lanjut');
     Route::post('/spmi/tindak-lanjut', [SpmiController::class, 'storeTindakLanjut'])->name('spmi.tindak-lanjut.store');
+    Route::get('/spmi/evidence', [SpmiController::class, 'evidenceSpmi'])->name('spmi.evidence');
+    Route::post('/spmi/evidence', [SpmiController::class, 'storeEvidence'])->name('spmi.evidence.store');
+    Route::put('/spmi/evidence/{id}', [SpmiController::class, 'updateEvidence'])->name('spmi.evidence.update');
+    Route::get('/spmi/overview/{id?}', [SpmiController::class, 'evidenceOverview'])->name('spmi.overview');
 
     Route::get('/laporan-akhir', [LaporanAkhirController::class, 'index'])->name('laporan-akhir.index');
     Route::get('/laporan-akhir/download', [LaporanAkhirController::class, 'download'])->name('laporan-akhir.download');
@@ -315,6 +363,8 @@ Route::middleware('auth.akademik')->group(function () {
 Route::prefix('pages')->name('akreditasi.superadmin.')->group(function () {
     Route::get('/superadmin', [SuperadminDashboard::class, 'index'])->name('dashboard');
     Route::get('/superadmin/dashboard', [SuperadminDashboard::class, 'index']);
+    Route::get('/superadmin/instrumen-aktif', [InstrumenAktifController::class, 'index'])
+        ->name('instrumen_aktif');
 
     // Master Data Akreditasi - Level 1: Lembaga
     Route::get('/superadmin/lembaga-akreditasi', [LembagaAkreditasiController::class, 'index'])->name('lembaga_akreditasi');
@@ -322,11 +372,36 @@ Route::prefix('pages')->name('akreditasi.superadmin.')->group(function () {
     Route::put('/superadmin/lembaga-akreditasi/{id}', [LembagaAkreditasiController::class, 'update'])->name('lembaga_akreditasi.update');
     Route::delete('/superadmin/lembaga-akreditasi/{id}', [LembagaAkreditasiController::class, 'destroy'])->name('lembaga_akreditasi.destroy');
 
-    // Master Data Akreditasi - Level 2: Detail Lembaga -> Daftar Instrumen
-    Route::get('/superadmin/lembaga-akreditasi/{lembagaId}', [InstrumenController::class, 'index'])->name('instrumen');
-    Route::post('/superadmin/lembaga-akreditasi/{lembagaId}/instrumen', [InstrumenController::class, 'store'])->name('instrumen.store');
+    // Master Data Akreditasi - Level 2: Detail Lembaga -> Daftar Versi Instrumen
+    Route::get('/superadmin/lembaga-akreditasi/{lembagaId}', [VersiInstrumenController::class, 'index'])->name('versi_instrumen');
+    Route::get('/superadmin/lembaga-akreditasi/{lembagaId}/versi', [VersiInstrumenController::class, 'index']);
+    Route::post('/superadmin/lembaga-akreditasi/{lembagaId}/versi-instrumen', [VersiInstrumenController::class, 'store'])->name('versi_instrumen.store');
+    Route::post('/superadmin/lembaga-akreditasi/{lembagaId}/versi', [VersiInstrumenController::class, 'store']);
+    Route::put('/superadmin/versi-instrumen/{id}', [VersiInstrumenController::class, 'update'])->name('versi_instrumen.update');
+    Route::put('/superadmin/lembaga-akreditasi/{lembagaId}/versi/{versiId}', [VersiInstrumenController::class, 'update']);
+    Route::patch('/superadmin/versi-instrumen/{id}/aktifkan', [VersiInstrumenController::class, 'activate'])->name('versi_instrumen.aktifkan');
+    Route::delete('/superadmin/versi-instrumen/{id}', [VersiInstrumenController::class, 'destroy'])->name('versi_instrumen.destroy');
+    Route::delete('/superadmin/lembaga-akreditasi/{lembagaId}/versi/{versiId}', [VersiInstrumenController::class, 'destroy']);
+
+    // Standalone & backward compatibility routes for versi_instrumen
+    Route::get('/superadmin/versi_instrumen', [VersiInstrumenController::class, 'indexLegacy'])->name('versi_instrumen.legacy');
+    Route::post('/superadmin/versi_instrumen', [VersiInstrumenController::class, 'store']);
+
+    // Master Data Akreditasi - Level 3: Detail Versi Instrumen -> Daftar Instrumen
+    Route::get('/superadmin/lembaga-akreditasi/{lembagaId}/versi-instrumen/{versiId?}', [InstrumenController::class, 'index'])->name('instrumen');
+    Route::get('/superadmin/lembaga-akreditasi/{lembagaId}/versi/{versiId?}/instrumen', [InstrumenController::class, 'index']);
+    Route::post('/superadmin/lembaga-akreditasi/{lembagaId}/versi-instrumen/{versiId?}/instrumen', [InstrumenController::class, 'store'])->name('instrumen.store');
+    Route::post('/superadmin/lembaga-akreditasi/{lembagaId}/versi/{versiId?}/instrumen', [InstrumenController::class, 'store']);
+    Route::post('/superadmin/lembaga-akreditasi/{lembagaId}/instrumen', [InstrumenController::class, 'store']);
     Route::put('/superadmin/lembaga-akreditasi/{lembagaId}/instrumen/{instrumenId}', [InstrumenController::class, 'update'])->name('instrumen.update');
+    Route::put('/superadmin/lembaga-akreditasi/{lembagaId}/versi/{versiId}/instrumen/{instrumenId}', [InstrumenController::class, 'update']);
     Route::delete('/superadmin/lembaga-akreditasi/{lembagaId}/instrumen/{instrumenId}', [InstrumenController::class, 'destroy'])->name('instrumen.destroy');
+    Route::delete('/superadmin/lembaga-akreditasi/{lembagaId}/versi/{versiId}/instrumen/{instrumenId}', [InstrumenController::class, 'destroy']);
+    Route::get('/superadmin/lembaga-akreditasi/{lembagaId}/instrumen/{instrumenId}/hierarchy', [InstrumenController::class, 'hierarchy'])->name('instrumen.hierarchy');
+
+    Route::get('/superadmin/lembaga-akreditasi/{lembagaId}/instrumen', function ($lembagaId) {
+        return redirect()->route('akreditasi.superadmin.versi_instrumen', $lembagaId);
+    });
     Route::get('/superadmin/instrumen', function () {
         return redirect()->route('akreditasi.superadmin.lembaga_akreditasi');
     });
@@ -367,10 +442,9 @@ Route::prefix('pages')->name('akreditasi.superadmin.')->group(function () {
         return redirect()->route('akreditasi.superadmin.lembaga_akreditasi');
     });
 
-    Route::get('/superadmin/standar-spmi', [StandarSpmiController::class, 'index'])->name('standar_spmi');
-    Route::post('/superadmin/standar-spmi', [StandarSpmiController::class, 'store'])->name('standar_spmi.store');
-
-    Route::get('/superadmin/lembar-kerja', [LembarKerjaController::class, 'index'])->name('lembar_kerja');
+    Route::get('/superadmin/lembar-kerja', function () {
+        return redirect()->route('akreditasi.superadmin.instrumen_aktif');
+    })->name('lembar_kerja');
     Route::get('/superadmin/bukti-dokumen', [BuktiDokumenController::class, 'index'])->name('bukti_dokumen');
 });
 Route::get('/superadmin', [SuperadminDashboard::class, 'index']);

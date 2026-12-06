@@ -102,7 +102,7 @@
             {{-- Form Filter & Search --}}
             <form method="GET" action="{{ route('evidence.index') }}" id="evidenceFilterForm" class="flex min-w-0 flex-wrap items-center gap-2 lg:flex-1">
                 {{-- Search Bar --}}
-                <div class="relative w-[248px] shrink-0">
+                <div class="relative w-full min-w-0 sm:w-[248px] sm:shrink-0">
                     <label class="sr-only" for="evidenceSearch">Cari evidence</label>
                     <button type="submit" class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-gray-400 transition hover:text-primary cursor-pointer" aria-label="Cari">
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -121,7 +121,7 @@
                 </div>
 
                 {{-- Filter Status Validasi --}}
-                <div class="relative w-36 shrink-0">
+                <div class="relative w-full min-w-0 sm:w-44 sm:shrink-0">
                     <select
                         name="status_validasi"
                         onchange="this.form.submit()"
@@ -140,7 +140,7 @@
                 </div>
 
                 {{-- Filter Jenis Dokumen --}}
-                <div class="relative w-36 shrink-0">
+                <div class="relative w-full min-w-0 sm:w-44 sm:shrink-0">
                     <select
                         name="jenis_dokumen"
                         onchange="this.form.submit()"
@@ -174,12 +174,12 @@
             </form>
 
             {{-- Tombol Tambah Bukti --}}
-            <div class="flex shrink-0 items-center gap-2">
+            <div class="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
                 <button
                     type="button"
                     id="btnTambahBuktiTable"
                     data-open-evidence-modal
-                    class="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border-0 bg-primary px-3 text-xs font-bold text-white shadow-sm transition hover:bg-additional"
+                    class="inline-flex h-10 w-full shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border-0 bg-primary px-3 text-xs font-bold text-white shadow-sm transition hover:bg-additional sm:w-auto"
                 >
                     <svg class="w-4 h-4 stroke-[2.5]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />

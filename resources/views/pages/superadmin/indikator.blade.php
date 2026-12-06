@@ -26,7 +26,7 @@
             </li>
             <li class="inline-flex items-center">
                 <span class="mx-1 text-gray-400">/</span>
-                <a href="{{ route('akreditasi.superadmin.instrumen', $lembagaId) }}" class="hover:text-primary transition font-medium">{{ $lembaga['nama_lembaga'] ?? 'Lembaga' }}</a>
+                <a href="{{ route('akreditasi.superadmin.versi_instrumen', $lembagaId) }}" class="hover:text-primary transition font-medium">{{ $lembaga['nama_lembaga'] ?? 'Lembaga' }}</a>
             </li>
             <li class="inline-flex items-center">
                 <span class="mx-1 text-gray-400">/</span>
@@ -103,6 +103,7 @@
                 <x-slot:header>
                     <x-table.th class="w-36">Kode Indikator</x-table.th>
                     <x-table.th>Deskripsi Indikator</x-table.th>
+                    <x-table.th class="w-28 text-center">Bobot</x-table.th>
                     <x-table.th class="w-40">Rubrik</x-table.th>
                     <x-table.th class="w-32 text-right">Aksi</x-table.th>
                 </x-slot:header>
@@ -120,6 +121,11 @@
                         <x-table.cell>
                             <span class="font-semibold text-sm text-gray-900 group-hover:text-primary transition-colors leading-relaxed line-clamp-2">
                                 {{ $item['deskripsi_indikator'] ?? ($item['deskripsi'] ?? '-') }}
+                            </span>
+                        </x-table.cell>
+                        <x-table.cell class="text-center">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200">
+                                {{ isset($item['bobot']) ? (is_numeric($item['bobot']) ? (float) $item['bobot'] : $item['bobot']) : 1 }}
                             </span>
                         </x-table.cell>
                         <x-table.cell>
@@ -167,7 +173,7 @@
                     </x-table.row>
                 @empty
                     <x-table.row>
-                        <x-table.cell colspan="4" class="py-8 text-center text-sm font-medium text-gray-500">
+                        <x-table.cell colspan="5" class="py-8 text-center text-sm font-medium text-gray-500">
                             Belum ada indikator yang terdaftar untuk subkriteria ini. Klik tombol di atas untuk menambahkan.
                         </x-table.cell>
                     </x-table.row>
@@ -205,6 +211,22 @@
                         <label class="mb-2 block text-xs sm:text-sm font-bold text-gray-700">Parameter Penilaian (Opsional)</label>
                         <textarea name="parameter_penilaian" rows="2" placeholder="Catatan parameter penilaian..." class="block w-full rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm text-gray-900 focus:border-primary focus:bg-white focus:outline-none focus:ring-1 focus:ring-primary"></textarea>
                     </div>
+                    <div>
+                    <label class="mb-2 block text-xs sm:text-sm font-bold text-gray-700">
+                        Bobot Indikator <span class="text-red-500">*</span>
+                    </label>
+                    <input
+                        type="number"
+                        name="bobot"
+                        required
+                        min="0"
+                        max="999999.99"
+                        step="0.01"
+                        value="1"
+                        placeholder="Masukkan bobot indikator"
+                        class="block w-full rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm text-gray-900 focus:border-primary focus:bg-white focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                </div>
                 </div>
                 <div class="flex items-center justify-end gap-3 border-t border-gray-200 p-5 sm:p-6 bg-gray-50">
                     <button onclick="toggleModal('modal-tambah')" type="button" class="rounded-xl bg-white border border-gray-300 px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-100 transition cursor-pointer">Batal</button>
@@ -243,6 +265,21 @@
                         <label class="mb-2 block text-xs sm:text-sm font-bold text-gray-700">Parameter Penilaian (Opsional)</label>
                         <textarea id="edit-parameter-indikator" name="parameter_penilaian" rows="2" class="block w-full rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm text-gray-900 focus:border-primary focus:bg-white focus:outline-none focus:ring-1 focus:ring-primary"></textarea>
                     </div>
+                    <div>
+                    <label class="mb-2 block text-xs sm:text-sm font-bold text-gray-700">
+                        Bobot Indikator <span class="text-red-500">*</span>
+                    </label>
+                    <input
+                        type="number"
+                        id="edit-bobot-indikator"
+                        name="bobot"
+                        required
+                        min="0"
+                        max="999999.99"
+                        step="0.01"
+                        class="block w-full rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm text-gray-900 focus:border-primary focus:bg-white focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                </div>
                 </div>
                 <div class="flex items-center justify-end gap-3 border-t border-gray-200 p-5 sm:p-6 bg-gray-50">
                     <button onclick="toggleModal('modal-edit-indikator')" type="button" class="rounded-xl bg-white border border-gray-300 px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-100 transition cursor-pointer">Batal</button>
@@ -269,12 +306,14 @@
         const kodeInput = document.getElementById('edit-kode-indikator');
         const deskripsiInput = document.getElementById('edit-deskripsi-indikator');
         const paramInput = document.getElementById('edit-parameter-indikator');
+        const bobotInput = document.getElementById('edit-bobot-indikator');
 
         if (form && item) {
             form.action = "{{ route('akreditasi.superadmin.indikator.update', ['lembagaId' => $lembagaId, 'instrumenId' => $instrumenId, 'kriteriaId' => $kriteriaId, 'subkriteriaId' => $subkriteriaId, 'indikatorId' => ':id']) }}".replace(':id', item.id);
             if (kodeInput) kodeInput.value = item.kode_indikator || item.kode || '';
             if (deskripsiInput) deskripsiInput.value = item.deskripsi_indikator || item.deskripsi || '';
             if (paramInput) paramInput.value = item.parameter_penilaian || item.parameter || '';
+            if (bobotInput) bobotInput.value = item.bobot !== undefined && item.bobot !== null ? item.bobot : 1;
             toggleModal('modal-edit-indikator');
         }
     }
