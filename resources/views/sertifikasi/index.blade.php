@@ -95,7 +95,7 @@
                             </svg>
                         </span>
                     </button>
-                    <div id="sertifikasi-year-menu" class="absolute left-0 top-full z-20 mt-1 hidden max-h-40 w-full grid-cols-2 overflow-y-auto rounded-md border border-primary bg-white-form p-1.5 shadow-sm" data-filter-menu>
+                    <div id="sertifikasi-year-menu" class="absolute left-0 top-full z-20 mt-1 hidden max-h-40 w-48 sm:w-56 grid grid-cols-2 overflow-y-auto rounded-md border border-primary bg-white-form p-1.5 shadow-sm" data-filter-menu>
                         <button type="button" class="col-span-2 block w-full rounded px-1.5 py-0.5 text-left text-[10px] text-gray-700 hover:text-gray-950 hover:underline" data-filter-value="" data-filter-label="Tahun Sertifikasi">All Data</button>
                         @foreach($yearOptions as $year)
                             <button type="button" class="rounded px-1.5 py-0.5 text-left text-[10px] text-gray-700 hover:text-gray-950 hover:underline" data-filter-value="{{ $year }}" data-filter-label="{{ $year }}">{{ $year }}</button>

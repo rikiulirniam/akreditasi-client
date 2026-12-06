@@ -168,13 +168,13 @@
         <button 
             type="button" 
             id="openCreateModalBtn"
-            class="inline-flex h-[34px] shrink-0 items-center justify-center gap-1.5 rounded-md bg-additional px-3.5 text-xs font-bold text-white transition hover:bg-primary shadow-xs cursor-pointer select-none"
+            class="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-primary px-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-additional select-none"
+            style="background-color: #0F294A; color: #FFFFFF;"
         >
-            <span class="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-white text-additional">
-                <svg class="h-2.5 w-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m7-7H5" />
-                </svg>
-            </span>
+            <svg class="w-4 h-4 stroke-[2.5] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8.5v7m3.5-3.5h-7" />
+            </svg>
             <span>Tambah Pendidikan</span>
         </button>
     </form>
@@ -183,10 +183,10 @@
     <x-table id="pendidikan-table" class="!border-collapse !border-spacing-0 text-left text-[13px]">
         <x-slot:header>
             <x-table.th class="!rounded-none !bg-white !px-3 !py-2.5 !text-center !text-[13px] !font-bold border-y border-gray-300 w-12">No</x-table.th>
-            <x-table.th class="!rounded-none !bg-white !px-4 !py-2.5 !text-left !text-[13px] !font-bold border-y border-gray-300">Universitas</x-table.th>
-            <x-table.th class="!rounded-none !bg-white !px-4 !py-2.5 !text-left !text-[13px] !font-bold border-y border-gray-300">Program Studi</x-table.th>
-            <x-table.th class="!rounded-none !bg-white !px-4 !py-2.5 !text-left !text-[13px] !font-bold border-y border-gray-300">Jenjang</x-table.th>
-            <x-table.th class="!rounded-none !bg-white !px-4 !py-2.5 !text-left !text-[13px] !font-bold border-y border-gray-300">Tahun Lulus</x-table.th>
+            <x-table.th class="!rounded-none !bg-white !px-4 !py-2.5 !text-left !text-[13px] !font-bold border-y border-gray-300 min-w-[200px]">Universitas</x-table.th>
+            <x-table.th class="!rounded-none !bg-white !px-4 !py-2.5 !text-left !text-[13px] !font-bold border-y border-gray-300 min-w-[180px]">Program Studi</x-table.th>
+            <x-table.th class="!rounded-none !bg-white !px-4 !py-2.5 !text-left !text-[13px] !font-bold border-y border-gray-300 w-28">Jenjang</x-table.th>
+            <x-table.th class="!rounded-none !bg-white !px-4 !py-2.5 !text-left !text-[13px] !font-bold border-y border-gray-300 w-32">Tahun Lulus</x-table.th>
             <x-table.th class="!rounded-none !bg-white !px-4 !py-2.5 !text-center !text-[13px] !font-bold border-y border-gray-300 w-28">Aksi</x-table.th>
         </x-slot:header>
 

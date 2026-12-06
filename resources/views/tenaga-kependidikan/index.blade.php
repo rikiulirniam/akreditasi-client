@@ -7,6 +7,10 @@
 @endif
 
 @section('content')
+@php
+    $th = '!rounded-none !bg-white !py-3.5 !px-2 sm:!px-3 !text-sm !font-semibold border-y border-gray-200 !text-gray-900';
+    $td = '!rounded-none !border-x-0 border-y border-gray-200 !px-2 sm:!px-3 !py-4 !text-sm !text-gray-900 break-words [overflow-wrap:anywhere]';
+@endphp
 <div class="w-full flex-1 flex flex-col {{ $totalData === 0 && empty($search) && empty($selectedJabatan) ? 'min-h-[70vh] justify-center items-center' : 'pt-0' }}">
     @if($apiError)
         <div class="w-full rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900 mb-4" role="alert">
@@ -25,89 +29,72 @@
             </p>
             <button 
                 type="button" 
-                class="open-create-modal w-full max-w-[410px] h-[58px] sm:h-[61px] rounded-[10px] bg-[#075B91] hover:bg-[#004e7e] text-white flex items-center justify-center gap-3 text-base sm:text-[18px] font-bold shadow-sm transition active:scale-[0.98] cursor-pointer"
+                class="open-create-modal w-full max-w-[410px] h-[58px] sm:h-[61px] rounded-[10px] bg-primary hover:bg-additional text-white flex items-center justify-center gap-3 text-base sm:text-[18px] font-bold shadow-sm transition active:scale-[0.98] cursor-pointer"
+                style="background-color: #0F294A; color: #FFFFFF;"
                 title="Tambah Tendik"
             >
-                <span class="flex h-6 w-6 items-center justify-center rounded-full bg-white text-[#075B91] shrink-0">
-                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                    </svg>
-                </span>
+                <svg class="w-6 h-6 stroke-[2.5] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8.5v7m3.5-3.5h-7" />
+                </svg>
                 <span>Tambah Tendik</span>
             </button>
         </div>
     @else
         {{-- KONDISI 2: Data Tersedia / Sedang Pencarian (Screenshot 2 & 3) --}}
         
-        <!-- Toolbar: Search, Filter, & Tambah Tendik -->
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4 sm:mb-5">
-            
-            <!-- Left: Search & Filter Form -->
-            <form method="GET" action="{{ route('tenaga-kependidikan.index') }}" id="searchFilterForm" class="flex flex-wrap items-center gap-3 sm:gap-3.5 flex-1">
-                <!-- Search Input: Grey box with magnifying glass on right -->
-                <div class="relative w-full sm:w-[275px]">
-                    <input 
-                        type="text" 
-                        id="searchInput"
-                        name="cari" 
-                        value="{{ $search }}" 
-                        placeholder="Cari nama"
-                        class="box-border w-full h-[36px] bg-[#D6DADE] border border-[#8093A7] rounded-[6px] pl-3.5 pr-10 text-xs font-medium text-black placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-[#075B91]/30 transition"
-                        autocomplete="off"
-                    >
-                    <button 
-                        type="submit" 
-                        class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-800 hover:text-black transition cursor-pointer" 
-                        aria-label="Cari"
-                    >
-                        <svg class="w-4 h-4 stroke-[2.2]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <!-- Toolbar: Search, filters, and actions -->
+        <div class="mb-2 flex flex-col items-stretch justify-between gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:gap-2">
+            <!-- Left: Search & Jabatan Filter Form -->
+            <form method="GET" action="{{ route('tenaga-kependidikan.index') }}" id="searchFilterForm" class="flex min-w-0 flex-wrap items-center gap-2 lg:flex-1">
+                <!-- Search Input -->
+                <div class="relative w-[248px] shrink-0">
+                    <label class="sr-only" for="searchInput">Cari nama tenaga kependidikan</label>
+                    <button type="submit" class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-gray-400 transition hover:text-primary cursor-pointer" aria-label="Cari">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                         </svg>
                     </button>
+                    <input
+                        type="text"
+                        id="searchInput"
+                        name="cari"
+                        value="{{ $search }}"
+                        placeholder="Cari nama"
+                        class="h-10 w-full rounded-lg border border-transparent bg-gray-100 pl-10 pr-3 text-xs font-medium text-gray-800 placeholder:text-gray-800 focus:border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/10 transition"
+                        autocomplete="off"
+                    >
                 </div>
 
-                <!-- Jabatan Filter Dropdown: Grey box with yellow square chevron on right -->
-                <div class="relative shrink-0" id="filterDropdownContainer" style="width: 128px; flex: 0 0 128px;">
+                <!-- Jabatan Filter Dropdown -->
+                <div class="relative w-28 shrink-0" id="filterDropdownContainer">
                     <input type="hidden" name="jabatan" id="filterJabatanValue" value="{{ $selectedJabatan }}">
                     <button
                         type="button"
                         id="filterDropdownToggle"
                         aria-expanded="false"
                         aria-haspopup="true"
-                        class="box-border flex h-[36px] w-full items-center justify-between rounded-[6px] border border-[#8093A7] bg-[#D6DADE] pl-3 pr-1 text-xs font-semibold text-gray-900 transition hover:brightness-95 focus:outline-none focus:ring-2 focus:ring-[#075B91]/30 cursor-pointer"
+                        class="flex h-10 w-full cursor-pointer select-none items-center justify-between rounded-lg border border-transparent bg-gray-100 px-3 text-xs font-semibold text-gray-800 transition focus:outline-none focus:ring-2 focus:ring-primary/10"
                     >
-                        <span class="truncate">{{ $selectedJabatan ?: 'Jabatan' }}</span>
-                        <span class="flex h-[26px] w-[26px] items-center justify-center rounded-[4px] bg-[#FFCC00] text-black shrink-0 border border-[#8093A7]">
-                            <svg id="filterChevronIcon" class="h-4 w-4 stroke-[3] transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
-                            </svg>
-                        </span>
+                        <span class="truncate pr-2">{{ $selectedJabatan ?: 'Jabatan' }}</span>
+                        <svg id="filterChevronIcon" class="h-4 w-4 shrink-0 text-gray-500 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="m6 9 6 6 6-6" />
+                        </svg>
                     </button>
                     <div
                         id="filterPopover"
-                        class="absolute left-0 top-full z-40 mt-1 hidden max-h-60 w-56 overflow-y-auto rounded-[8px] border border-[#8093A7] bg-[#EAEAEA] py-1 shadow-lg"
-                        style="max-height: 240px; overflow-y: auto; min-width: 100%; width: 220px;"
+                        class="hidden absolute left-0 top-full mt-1.5 w-full bg-white border border-gray-200 rounded-lg shadow-lg py-1.5 z-40 overflow-hidden transition-all duration-150"
                         role="menu"
                         aria-label="Filter berdasarkan jabatan"
                     >
-                        <button type="button" class="filter-jabatan-option w-full px-3 py-1.5 text-left text-xs font-medium text-gray-800 hover:bg-black/10 transition cursor-pointer {{ $selectedJabatan === '' ? 'font-bold text-primary bg-black/5' : '' }}" data-value="" role="menuitem">
-                            All Data
-                        </button>
-                        <button type="button" class="filter-jabatan-option w-full px-3 py-1.5 text-left text-xs font-medium text-gray-800 hover:bg-black/10 transition cursor-pointer {{ Str::lower($selectedJabatan) === 'kepala' ? 'font-bold text-primary bg-black/5' : '' }}" data-value="Kepala" role="menuitem">
-                            Kepala
-                        </button>
-                        <button type="button" class="filter-jabatan-option w-full px-3 py-1.5 text-left text-xs font-medium text-gray-800 hover:bg-black/10 transition cursor-pointer {{ Str::lower($selectedJabatan) === 'admin' ? 'font-bold text-primary bg-black/5' : '' }}" data-value="Admin" role="menuitem">
-                            Admin
-                        </button>
-                        <button type="button" class="filter-jabatan-option w-full px-3 py-1.5 text-left text-xs font-medium text-gray-800 hover:bg-black/10 transition cursor-pointer {{ in_array(Str::lower($selectedJabatan), ['staff', 'staf']) ? 'font-bold text-primary bg-black/5' : '' }}" data-value="Staff" role="menuitem">
-                            Staff
-                        </button>
-                        <button type="button" class="filter-jabatan-option w-full px-3 py-1.5 text-left text-xs font-medium text-gray-800 hover:bg-black/10 transition cursor-pointer {{ Str::lower($selectedJabatan) === 'teknisi' ? 'font-bold text-primary bg-black/5' : '' }}" data-value="Teknisi" role="menuitem">
-                            Teknisi
-                        </button>
+                        <button type="button" class="filter-jabatan-option w-full text-left px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition cursor-pointer select-none" data-value="" role="menuitem">All Data</button>
+                        <button type="button" class="filter-jabatan-option w-full text-left px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition cursor-pointer select-none" data-value="Kepala" role="menuitem">Kepala</button>
+                        <button type="button" class="filter-jabatan-option w-full text-left px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition cursor-pointer select-none" data-value="Admin" role="menuitem">Admin</button>
+                        <button type="button" class="filter-jabatan-option w-full text-left px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition cursor-pointer select-none" data-value="Staff" role="menuitem">Staff</button>
+                        <button type="button" class="filter-jabatan-option w-full text-left px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition cursor-pointer select-none" data-value="Teknisi" role="menuitem">Teknisi</button>
                         @foreach($jabatans as $jabatan)
                             @if(!in_array(Str::lower($jabatan), ['kepala', 'admin', 'staff', 'staf', 'teknisi', 'all data', 'all']))
-                                <button type="button" class="filter-jabatan-option w-full px-3 py-1.5 text-left text-xs font-medium text-gray-800 hover:bg-black/10 transition cursor-pointer {{ $selectedJabatan === $jabatan ? 'font-bold text-primary bg-black/5' : '' }}" data-value="{{ $jabatan }}" role="menuitem">
+                                <button type="button" class="filter-jabatan-option w-full text-left px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition cursor-pointer select-none" data-value="{{ $jabatan }}" role="menuitem">
                                     {{ $jabatan }}
                                 </button>
                             @endif
@@ -115,14 +102,14 @@
                     </div>
                 </div>
 
-                <!-- Active Filter Reset Button -->
+                <!-- Active Filter Reset Link -->
                 @if($selectedJabatan || $search)
-                    <a 
-                        href="{{ route('tenaga-kependidikan.index') }}" 
-                        class="inline-flex items-center gap-1.5 text-xs text-rose-600 hover:text-rose-800 font-semibold px-2.5 py-1.5 bg-rose-50 rounded-lg border border-rose-200 transition"
+                    <a
+                        href="{{ route('tenaga-kependidikan.index') }}"
+                        class="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-medium text-gray-600 transition hover:bg-gray-100 hover:text-rose-600 cursor-pointer"
                         title="Hapus pencarian dan filter"
                     >
-                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                         </svg>
                         <span>Reset</span>
@@ -130,19 +117,19 @@
                 @endif
             </form>
 
-            <!-- Right: Tambah Tendik Button (Figma: rounded rect with white circle + icon) -->
-            <div class="shrink-0">
-                <button 
-                    type="button" 
+            <!-- Right: Tambah Tendik Button -->
+            <div class="flex shrink-0 items-center gap-2">
+                <button
+                    type="button"
                     id="openCreateModalBtn"
-                    class="open-create-modal inline-flex items-center gap-2 rounded-[6px] bg-[#005B94] hover:bg-[#004e7e] pl-2.5 pr-3.5 h-[36px] text-xs font-semibold text-white shadow-xs transition cursor-pointer active:scale-[0.98]"
+                    class="open-create-modal inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-primary px-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-additional active:scale-[0.98]"
+                    style="background-color: #0F294A; color: #FFFFFF;"
                     title="Tambah Tendik"
                 >
-                    <span class="flex h-4 w-4 items-center justify-center rounded-full bg-white text-[#005B94] shrink-0">
-                        <svg class="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                        </svg>
-                    </span>
+                    <svg class="w-4 h-4 stroke-[2.5] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8.5v7m3.5-3.5h-7" />
+                    </svg>
                     <span>Tambah Tendik</span>
                 </button>
             </div>
@@ -153,20 +140,20 @@
             <div class="py-16 text-center text-gray-600 bg-white rounded-2xl border border-dashed border-gray-300 mt-2">
                 <p class="text-base font-bold text-gray-800">Tidak ada data tenaga kependidikan yang sesuai.</p>
                 <p class="text-xs text-gray-500 mt-1">Coba ubah kata kunci pencarian atau reset filter.</p>
-                <a href="{{ route('tenaga-kependidikan.index') }}" class="inline-flex items-center gap-1.5 mt-4 text-xs font-bold text-[#075B91] hover:underline">
+                <a href="{{ route('tenaga-kependidikan.index') }}" class="inline-flex items-center gap-1.5 mt-4 text-xs font-medium text-gray-600 transition hover:text-rose-600">
                     Reset Pencarian & Filter
                 </a>
             </div>
         @else
             <div class="tendik-flow-table">
-                <x-table>
+                <x-table class="!table-auto !border-collapse !border-spacing-0 text-left text-[13px]">
                     <x-slot:header>
-                        <x-table.th class="w-[5%] text-left">No</x-table.th>
-                        <x-table.th class="w-[23%] text-left">Nama</x-table.th>
-                        <x-table.th class="w-[21%] text-left">NIP</x-table.th>
-                        <x-table.th class="w-[19%] text-left">Jabatan</x-table.th>
-                        <x-table.th class="w-[18%] text-left">Kualifikasi</x-table.th>
-                        <x-table.th class="w-[14%] text-center">Action</x-table.th>
+                        <x-table.th class="{{ $th }} !text-center w-[5%]">No</x-table.th>
+                        <x-table.th class="{{ $th }} w-[23%]">Nama</x-table.th>
+                        <x-table.th class="{{ $th }} w-[21%]">NIP</x-table.th>
+                        <x-table.th class="{{ $th }} w-[19%]">Jabatan</x-table.th>
+                        <x-table.th class="{{ $th }} w-[18%]">Kualifikasi</x-table.th>
+                        <x-table.th class="{{ $th }} !text-center w-[14%]">Action</x-table.th>
                     </x-slot:header>
 
                     @foreach($tenagaKependidikan as $index => $item)
@@ -174,24 +161,24 @@
                             $rowNumber = $index + 1 + (($tenagaKependidikan->currentPage() - 1) * $tenagaKependidikan->perPage());
                         @endphp
                         <x-table.row class="tendik-row">
-                            <x-table.cell class="text-black font-normal w-[5%] text-left">
+                            <x-table.cell class="{{ $td }} !text-center w-[5%]">
                                 <span class="row-number-text">{{ $rowNumber }}.</span>
                             </x-table.cell>
-                            <x-table.cell class="w-[23%] text-left">
-                                <span class="text-[14px] font-medium text-black">
+                            <x-table.cell class="{{ $td }} w-[23%]">
+                                <span class="font-medium text-gray-900">
                                     {{ $item['nama'] }}
                                 </span>
                             </x-table.cell>
-                            <x-table.cell class="w-[21%] whitespace-nowrap text-left">
-                                <span class="text-[14px] font-normal text-black">{{ $item['nip'] }}</span>
+                            <x-table.cell class="{{ $td }} w-[21%]">
+                                <span class="text-gray-900">{{ $item['nip'] }}</span>
                             </x-table.cell>
-                            <x-table.cell class="w-[19%] text-[14px] font-normal text-black text-left">
+                            <x-table.cell class="{{ $td }} w-[19%]">
                                 {{ $item['jabatan'] }}
                             </x-table.cell>
-                            <x-table.cell class="w-[18%] text-[14px] font-normal text-black text-left">
+                            <x-table.cell class="{{ $td }} w-[18%]">
                                 {{ $item['kualifikasi'] }}
                             </x-table.cell>
-                            <x-table.cell class="w-[14%] text-center">
+                            <x-table.cell class="{{ $td }} !text-center w-[14%]">
                                 <div class="flex items-center justify-center gap-3">
                                     <!-- Edit Icon (Yellow #FFC400) -->
                                     <button

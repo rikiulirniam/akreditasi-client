@@ -441,7 +441,7 @@ class SertifikasiController extends Controller
                 'required',
                 function ($attribute, $value, $fail) {
                     if (preg_match('/^\d{4}$/', (string) $value)) {
-                    return;
+                        return;
                     }
 
                     if (strtotime((string) $value) !== false) {

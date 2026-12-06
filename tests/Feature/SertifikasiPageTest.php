@@ -275,7 +275,7 @@ class SertifikasiPageTest extends TestCase
         $response->assertOk()
             ->assertSee('Perbarui Sertifikasi')
             ->assertSee('value="Sertifikasi Kompetensi"', false)
-            ->assertSee('type="date" name="tahun_sertifikasi" value="2025-01-01"', false)
+            ->assertSee('name="tahun_sertifikasi" value="2025"', false)
             ->assertSee('<a href="'.route('sertifikasi.index').'"', false);
     }
 
@@ -427,13 +427,13 @@ class SertifikasiPageTest extends TestCase
             ->post(route('sertifikasi.store'), [
                 'owner_type' => 'tendik',
                 'owner_id' => 7,
-                'tahun_sertifikasi' => '2025',
+                'tahun_sertifikasi' => 'bukan-tahun',
             ]);
 
         $response->assertOk()
             ->assertSee('Periksa kembali data yang diisi:')
             ->assertSee('Jenis sertifikasi wajib diisi.')
-            ->assertSee('Tahun sertifikasi harus berupa tanggal yang valid.')
+            ->assertSee('Tahun sertifikasi harus berupa 4 digit tahun (contoh: 2025) atau tanggal valid (YYYY-MM-DD).')
             ->assertSee('border-rose-500', false);
 
         Http::assertNotSent(fn (ClientRequest $request): bool => $request->method() === 'POST'

@@ -13,58 +13,70 @@
     $selectedStatus = $filters['status_kegiatan'] ?? '';
     $hasFilter = filled($filters['search'] ?? null) || $selectedStatus !== '';
     $statusOptions = ['Pengajuan', 'Berjalan', 'Selesai', 'Ditolak'];
-    $th = '!rounded-none !bg-white !px-4 !py-2.5 !text-[13px] !font-bold border-y border-gray-300';
-    $td = '!rounded-none !border-x-0 border-y border-gray-300 !px-4 !py-3.5 !text-sm text-gray-900';
+    $th = '!rounded-none !bg-white !py-3.5 !px-2 sm:!px-3 !text-sm !font-semibold border-y border-gray-200 !text-gray-900';
+    $td = '!rounded-none !border-x-0 border-y border-gray-200 !px-2 sm:!px-3 !py-4 !text-sm !text-gray-900 break-words [overflow-wrap:anywhere]';
 @endphp
 
 <div class="space-y-5 pb-8">
     @if($apiError)
         <div class="rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm font-semibold text-rose-700" role="alert">{{ $apiError }}</div>
     @elseif(count($kegiatan) > 0 || $hasFilter)
-        <form method="GET" action="{{ route($rute . '.index') }}" id="kegiatan-filter-form" class="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div class="flex flex-1 flex-wrap items-center gap-2">
-                <div class="flex h-[34px] w-[248px] max-w-full shrink-0 overflow-hidden rounded-md border border-primary bg-white-form p-[2px]">
+        <div class="mb-2 flex flex-col items-stretch justify-between gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:gap-2">
+            <form method="GET" action="{{ route($rute . '.index') }}" id="kegiatan-filter-form" class="flex min-w-0 flex-wrap items-center gap-2 lg:flex-1">
+                <div class="relative w-[248px] shrink-0">
                     <label class="sr-only" for="kegiatan-search">Cari nama</label>
-                    <input id="kegiatan-search" type="text" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Cari nama"
-                        class="min-w-0 flex-1 border-0 bg-transparent px-3 py-1 text-xs text-gray-900 placeholder:text-gray-600 focus:outline-none focus:ring-0">
-                    <button type="submit" class="inline-flex h-full w-[34px] shrink-0 items-center justify-center rounded-[5px] text-black" aria-label="Cari">
-                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <button type="submit" class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-gray-400 transition hover:text-primary cursor-pointer" aria-label="Cari">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                         </svg>
                     </button>
+                    <input
+                        id="kegiatan-search"
+                        type="text"
+                        name="search"
+                        value="{{ $filters['search'] ?? '' }}"
+                        placeholder="Cari nama"
+                        class="h-10 w-full rounded-lg border border-transparent bg-gray-100 pl-10 pr-3 text-xs font-medium text-gray-800 placeholder:text-gray-800 focus:border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/10 transition"
+                    />
                 </div>
 
                 <input type="hidden" name="status_kegiatan" value="{{ $selectedStatus }}">
-                <div class="relative">
-                    <button type="button" class="flex h-[34px] w-[150px] shrink-0 items-center justify-between overflow-hidden rounded-md border border-primary bg-white-form text-left text-[11px] text-gray-900" data-filter-trigger>
-                        <span class="min-w-0 flex-1 truncate px-2">{{ $selectedStatus !== '' ? $selectedStatus : 'Status' }}</span>
-                        <span class="mx-[2px] my-[2px] flex h-[26px] w-7 shrink-0 items-center justify-center rounded-[5px] border border-primary bg-[#ffc800]">
-                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
-                            </svg>
-                        </span>
+                <div class="relative w-28 shrink-0">
+                    <button
+                        type="button"
+                        class="flex h-10 w-full cursor-pointer select-none items-center justify-between rounded-lg border border-transparent bg-gray-100 px-3 text-xs font-semibold text-gray-800 transition focus:outline-none focus:ring-2 focus:ring-primary/10"
+                        data-filter-trigger
+                    >
+                        <span class="truncate pr-2">{{ $selectedStatus !== '' ? $selectedStatus : 'Status' }}</span>
+                        <svg class="h-4 w-4 shrink-0 text-gray-500 transition-transform duration-200" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" viewBox="0 0 24 24">
+                            <path d="m6 9 6 6 6-6" />
+                        </svg>
                     </button>
-                    <div class="absolute left-0 top-full z-20 mt-1 hidden w-full rounded-md border border-primary bg-white-form p-1.5 shadow-sm" data-filter-menu>
-                        <button type="button" class="block w-full rounded px-1.5 py-0.5 text-left text-[10px] text-gray-700 hover:underline" data-filter-value="">All Data</button>
+                    <div
+                        class="hidden absolute left-0 top-full mt-1.5 w-full bg-white border border-gray-200 rounded-lg shadow-lg py-1.5 z-40 overflow-hidden transition-all duration-150"
+                        data-filter-menu
+                    >
+                        <button type="button" class="w-full text-left px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition cursor-pointer select-none" data-filter-value="">All Data</button>
                         @foreach($statusOptions as $status)
-                            <button type="button" class="block w-full rounded px-1.5 py-0.5 text-left text-[10px] text-gray-700 hover:underline" data-filter-value="{{ $status }}">{{ $status }}</button>
+                            <button type="button" class="w-full text-left px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition cursor-pointer select-none" data-filter-value="{{ $status }}">{{ $status }}</button>
                         @endforeach
                     </div>
                 </div>
-            </div>
+            </form>
 
-                        <div class="flex shrink-0 items-center gap-3">
+            <div class="flex shrink-0 items-center gap-2">
                 <a href="{{ route($rute . '.export', array_filter(\Illuminate\Support\Arr::except($filters, ['page']))) }}"
-                    class="h-[35px] inline-flex items-center gap-2 px-3.5 rounded-[8px] border border-[#16A34A] text-[#16A34A] bg-white hover:bg-emerald-50 text-xs sm:text-[13px] font-bold transition cursor-pointer shadow-2xs whitespace-nowrap shrink-0">
-                    <svg class="w-4 h-4 stroke-[2.2] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                    class="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-blue-600 px-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700">
+                    <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4m-4 7v1a2 2 0 002 2h12a2 2 0 002-2v-1" />
                     </svg>
                     <span>Download Excel</span>
                 </a>
 
                 @if($canManage)
                     <a href="{{ route($rute . '.create') }}"
-                        class="h-[35px] inline-flex items-center gap-2 px-3.5 rounded-[8px] bg-[#01568D] hover:bg-[#012650] text-white text-xs sm:text-[13px] font-bold shadow-xs transition cursor-pointer whitespace-nowrap shrink-0">
+                        class="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-primary px-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-additional"
+                        style="background-color: #0F294A; color: #FFFFFF;">
                         <svg class="w-4 h-4 stroke-[2.5] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                             <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" />
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 8.5v7m3.5-3.5h-7" />
@@ -73,24 +85,23 @@
                     </a>
                 @endif
             </div>
-            
-        </form>
+        </div>
 
         @if(count($kegiatan) > 0)
-            <x-table class="!border-collapse !border-spacing-0 text-left text-[13px]">
+            <x-table class="!table-auto !border-collapse !border-spacing-0 text-left text-[13px]">
                 <x-slot:header>
-                    <x-table.th class="{{ $th }} !text-center">No</x-table.th>
-                    <x-table.th class="{{ $th }}"> Judul {{ $halaman }}</x-table.th>
-                    <x-table.th class="{{ $th }}">Dosen</x-table.th>
-                    <x-table.th class="{{ $th }}">Jenis {{ $halaman }}</x-table.th>
-                    <x-table.th class="{{ $th }}">Status</x-table.th>
-                    <x-table.th class="{{ $th }}">Tahun Kegiatan</x-table.th>
-                    <x-table.th class="{{ $th }} !text-center">Action</x-table.th>
+                    <x-table.th class="{{ $th }} !text-center w-14">No</x-table.th>
+                    <x-table.th class="{{ $th }} min-w-[240px]">Judul {{ $halaman }}</x-table.th>
+                    <x-table.th class="{{ $th }} min-w-[160px]">Dosen</x-table.th>
+                    <x-table.th class="{{ $th }} min-w-[140px]">Jenis {{ $halaman }}</x-table.th>
+                    <x-table.th class="{{ $th }} w-28">Status</x-table.th>
+                    <x-table.th class="{{ $th }} w-32">Tahun Kegiatan</x-table.th>
+                    <x-table.th class="{{ $th }} !text-center w-28">Action</x-table.th>
                 </x-slot:header>
 
                 @foreach($kegiatan as $index => $item)
                     <x-table.row class="bg-white transition-colors hover:bg-gray-50/40">
-                        <x-table.cell class="{{ $td }} text-center">{{ $startNumber + $index }}.</x-table.cell>
+                        <x-table.cell class="{{ $td }} !text-center font-medium">{{ $startNumber + $index }}.</x-table.cell>
                         <x-table.cell class="{{ $td }} font-medium leading-[1.2]">{{ $item['judul_kegiatan'] ?? '-' }}</x-table.cell>
                         <x-table.cell class="{{ $td }}">{{ $item['ketua'] }}</x-table.cell>
                         <x-table.cell class="{{ $td }}">{{ filled($item['jenis_skim'] ?? null) ? $item['jenis_skim'] : ($item['jenis_kegiatan']['nama_jenis_kegiatan'] ?? '-') }}</x-table.cell>
@@ -151,11 +162,12 @@
             <h2 class="text-2xl font-extrabold tracking-tight text-black sm:text-3xl">Belum Ada Data {{ $halaman }}</h2>
             @if($canManage)
                 <p class="mt-1 text-sm text-gray-600">Tekan tombol di bawah untuk menambah data</p>
-                <a href="{{ route($rute . '.create') }}" class="mt-4 inline-flex items-center gap-2 rounded-lg bg-additional px-6 py-2.5 text-xs font-semibold text-white transition hover:bg-primary">
-                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                <a href="{{ route($rute . '.create') }}" class="mt-4 inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-primary px-4 text-xs font-bold text-white shadow-sm transition hover:bg-additional" style="background-color: #0F294A; color: #FFFFFF;">
+                    <svg class="w-4 h-4 stroke-[2.5] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8.5v7m3.5-3.5h-7" />
                     </svg>
-                    Tambah {{ $halaman }}
+                    <span>Tambah {{ $halaman }}</span>
                 </a>
             @else
                 <p class="mt-1 text-sm text-gray-600">Belum ada data kegiatan.</p>

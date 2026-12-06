@@ -94,13 +94,12 @@
                         </div>
                     </div>
                 </div>
-                <a href="{{ route('kerja-sama.index', request()->only(['search', 'status', 'tingkat', 'page']) + ['create' => 1]) }}" class="inline-flex h-[34px] shrink-0 items-center justify-center gap-1.5 rounded-md bg-additional px-3 text-xs font-bold text-white transition hover:bg-primary">
-                    <span class="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-white text-additional">
-                        <svg class="h-2.5 w-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m7-7H5" />
-                        </svg>
-                    </span>
-                    Tambah Kerja Sama
+                <a href="{{ route('kerja-sama.index', request()->only(['search', 'status', 'tingkat', 'page']) + ['create' => 1]) }}" class="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-primary px-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-additional" style="background-color: #0F294A; color: #FFFFFF;">
+                    <svg class="w-4 h-4 stroke-[2.5] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8.5v7m3.5-3.5h-7" />
+                    </svg>
+                    <span>Tambah Kerja Sama</span>
                 </a>
             </form>
             <script>
@@ -283,13 +282,12 @@
         </div>
         <h2 class="text-3xl font-extrabold tracking-tight text-black sm:text-4xl">Belum Ada Kerja Sama</h2>
         <p class="mt-1 text-sm text-gray-700 sm:text-base">Tekan tombol di bawah untuk menambah data</p>
-        <a href="{{ route('kerja-sama.index', ['create' => 1]) }}" class="mt-5 inline-flex min-h-11 w-full max-w-[270px] items-center justify-center gap-2 rounded-md bg-additional px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary">
-            <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white text-additional">
-                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m7-7H5" />
-                </svg>
-            </span>
-            Tambah Kerja Sama
+        <a href="{{ route('kerja-sama.index', ['create' => 1]) }}" class="mt-5 inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-primary px-4 text-xs font-bold text-white shadow-sm transition hover:bg-additional" style="background-color: #0F294A; color: #FFFFFF;">
+            <svg class="w-4 h-4 stroke-[2.5] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8.5v7m3.5-3.5h-7" />
+            </svg>
+            <span>Tambah Kerja Sama</span>
         </a>
     </section>
 @endif
