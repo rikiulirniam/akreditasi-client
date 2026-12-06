@@ -110,22 +110,31 @@
                         <x-table.cell class="!rounded-none !border-x-0 border-y border-gray-300 !px-3 !py-3.5 text-center text-sm text-gray-900">{{ $startNumber + $index }}.</x-table.cell>
                         @foreach($row['cells'] as $cellIndex => $cell)
                             <x-table.cell class="!rounded-none !border-x-0 border-y border-gray-300 !px-4 !py-3.5 !text-sm text-gray-900 {{ $cellIndex === 1 ? 'font-medium' : '' }}">
-                                @if($cellIndex === 1 && !empty($row['link']))
-                                    <a href="{{ $row['link'] }}" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline hover:text-additional">{{ $cell }}</a>
+                                @php
+$link = $row['link']
+    ?? $row['tautan_buku'] ?? null
+    ?? $row['tautan_seminar'] ?? null
+    ?? $row['tautan_hki'] ?? null
+    ?? $row['tautan_produk'] ?? null;
+@endphp
+
+@if(!empty($link))
+                                    <a href="{{ $link }}" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline hover:text-additional">{{ $cell }}</a>
                                 @else
                                     {{ $cell }}
                                 @endif
                             </x-table.cell>
                         @endforeach
                         <x-table.cell class="!rounded-none !border-x-0 border-y border-gray-300 !px-4 !py-3.5 text-center">
-                            @if($row['id'])
-                                <a href="{{ route('luaran.tridharma.show', ['jenis' => $jenis, 'kategori' => $kategori, 'id' => $row['id']]) }}" class="text-primary transition hover:text-additional" title="Lihat detail" aria-label="Lihat detail">
-                                    <svg class="mx-auto h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12s3.5-7.5 9.75-7.5 9.75 7.5 9.75 7.5-3.5 7.5-9.75 7.5S2.25 12 2.25 12Z" />
-                                        <circle cx="12" cy="12" r="3" />
-                                    </svg>
-                                </a>
-                            @endif
+                            <div class="flex items-center justify-center gap-2">
+                                @if(!empty($row['link']))
+                                    <a href="{{ $row['link'] }}" target="_blank" rel="noopener noreferrer" class="text-primary transition hover:text-additional" title="Buka jurnal / tautan" aria-label="Buka jurnal / tautan">
+                                        <svg class="mx-auto h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H18m0 0v4.5M18 6l-7.5 7.5M6 6h3M6 6v12h12v-3" />
+                                        </svg>
+                                    </a>
+                                @endif
+                            </div>
                         </x-table.cell>
                     </x-table.row>
                 @endforeach
