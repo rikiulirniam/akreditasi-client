@@ -7,7 +7,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -23,6 +22,9 @@ class DosenController extends Controller
         $search = $request->query('search');
         $jabatanFilter = trim((string) $request->query('jabatan', ''));
         $serdosFilter = strtolower(trim((string) $request->query('serdos', '')));
+        $statusKeaktifan = $request->query('status_keaktifan');
+        $statusKeaktifan = is_string($statusKeaktifan) ? trim($statusKeaktifan) : '';
+        $statusKeaktifan = in_array($statusKeaktifan, ['Aktif', 'Cuti', 'Non-Aktif'], true) ? $statusKeaktifan : '';
         $hasAcademicFilters = $jabatanFilter !== '' || in_array($serdosFilter, ['tersertifikasi', 'belum'], true);
 
         // API hanya mengenal DTPS/DTT/NONAKTIF, jadi label UI dipetakan ke kode tersebut.
@@ -48,6 +50,10 @@ class DosenController extends Controller
 
         if (! empty($status)) {
             $params['status'] = $status;
+        }
+
+        if ($statusKeaktifan !== '') {
+            $params['status_keaktifan'] = $statusKeaktifan;
         }
 
         $response = $this->tridharmaService->getDosenList($params);
@@ -195,6 +201,7 @@ class DosenController extends Controller
             'search' => $search ?? '',
             'selectedStatus' => $status,
             'selectedStatusLabel' => $statusLabels[$status] ?? 'Status',
+            'selectedStatusKeaktifan' => $statusKeaktifan,
             'jabatanFilter' => $jabatanFilter,
             'serdosFilter' => $serdosFilter,
         ]);
@@ -308,6 +315,42 @@ class DosenController extends Controller
         ]);
     }
 
+    public function updateStatus(Request $request, int|string $id): RedirectResponse
+    {
+        $validated = $request->validate([
+            'status_keaktifan' => ['required', 'string', 'in:Aktif,Cuti,Non-Aktif'],
+        ], [
+            'status_keaktifan.required' => 'Status keaktifan dosen wajib dipilih.',
+            'status_keaktifan.string' => 'Status keaktifan dosen harus berupa teks.',
+            'status_keaktifan.in' => 'Status keaktifan dosen harus Aktif, Cuti, atau Non-Aktif.',
+        ]);
+
+        $response = $this->tridharmaService->updateDosenStatus($id, $validated['status_keaktifan']);
+
+        if ($response->status() === 401) {
+            return redirect()->route('login')->with('toast', [
+                'type' => 'warning',
+                'title' => 'Sesi Berakhir',
+                'message' => 'Sesi Anda telah kedaluwarsa. Silakan login kembali.',
+            ]);
+        }
+
+        $body = $response->json();
+        if ($response->successful() && ($body['success'] ?? true)) {
+            return back()->with('toast', [
+                'type' => 'success',
+                'title' => 'Berhasil',
+                'message' => 'Status keaktifan dosen berhasil diperbarui.',
+            ]);
+        }
+
+        return back()->with('toast', [
+            'type' => 'error',
+            'title' => 'Gagal',
+            'message' => $body['message'] ?? 'Gagal memperbarui status keaktifan dosen.',
+        ]);
+    }
+
     public function show(int|string $id): View|RedirectResponse
     {
         $response = $this->tridharmaService->getDosenById($id);
@@ -345,6 +388,7 @@ class DosenController extends Controller
             'prodi' => $this->extractString($rawProdi, '-'),
             'email' => $this->extractString($dosenData['email'] ?? null, '-'),
             'status_dosen' => $this->extractString($dosenData['status_dosen'] ?? ($dosenData['status'] ?? null), '-'),
+            'status_keaktifan' => $this->extractString($dosenData['status_keaktifan'] ?? null, 'Aktif'),
             'sertifikasi' => $this->hasActiveSerdos($rawSertifikasi) ? 'Tersertifikasi' : 'Belum Tersertifikasi',
         ];
 
@@ -557,113 +601,6 @@ class DosenController extends Controller
         }
 
         return false;
-    }
-
-    public function edit(int|string $id): RedirectResponse
-    {
-        return redirect()->route('dosen.index');
-    }
-
-    public function update(Request $request, int|string $id): JsonResponse|RedirectResponse
-    {
-        $validated = $request->validate([
-            'nama_dosen' => ['required', 'string', 'max:255'],
-            'nidn' => ['required', 'string', 'max:50'],
-            'nuptk' => ['nullable', 'string', 'max:50'],
-            'status_dosen' => ['required', 'string', 'max:50'],
-            'email' => ['required', 'email', 'max:255'],
-            'sertifikasi_dosen' => ['nullable', 'string', 'max:255'],
-            'id_jabatan' => ['nullable', 'integer'],
-            'id_pendidikan' => ['nullable', 'integer'],
-        ], [
-            'nama_dosen.required' => 'Nama dosen wajib diisi.',
-            'nidn.required' => 'NIDN wajib diisi.',
-            'status_dosen.required' => 'Status dosen wajib dipilih.',
-            'email.required' => 'Email wajib diisi.',
-            'email.email' => 'Format email tidak valid.',
-        ]);
-
-        $payload = [
-            'nama_dosen' => trim($validated['nama_dosen']),
-            'nidn' => trim($validated['nidn']),
-            'nuptk' => isset($validated['nuptk']) ? trim($validated['nuptk']) : null,
-            'status_dosen' => trim($validated['status_dosen']),
-            'email' => strtolower(trim($validated['email'])),
-            'sertifikasi_dosen' => $validated['sertifikasi_dosen'] ?? null,
-            'id_jabatan' => isset($validated['id_jabatan']) && $validated['id_jabatan'] !== null ? (int) $validated['id_jabatan'] : null,
-            'id_pendidikan' => isset($validated['id_pendidikan']) && $validated['id_pendidikan'] !== null ? (int) $validated['id_pendidikan'] : null,
-        ];
-
-        $response = $this->tridharmaService->updateDosen($id, $payload);
-        $body = $response->json();
-
-        Log::debug('Tridharma dosen update', [
-            'url' => rtrim((string) config('services.tridharma.base_url'), '/').'/dosen/'.$id,
-            'requested_status' => $payload['status_dosen'],
-            'http_status' => $response->status(),
-            'api_success' => $body['success'] ?? null,
-            'api_message' => $body['message'] ?? null,
-            'api_error_fields' => array_keys($body['errors'] ?? []),
-            'response_status' => data_get($body, 'data.status_dosen'),
-        ]);
-
-        if ($response->successful() && ($body['success'] ?? true)) {
-            if ($request->expectsJson() || $request->ajax()) {
-                return response()->json([
-                    'success' => true,
-                    'message' => $body['message'] ?? 'Data dosen berhasil diperbarui.',
-                    'data' => $body['data'] ?? [],
-                ]);
-            }
-
-            return redirect()->route('dosen.index')->with('toast', [
-                'type' => 'success',
-                'title' => 'Berhasil',
-                'message' => $body['message'] ?? 'Data dosen berhasil diperbarui.',
-            ]);
-        }
-
-        $errorMessage = $body['message'] ?? 'Gagal memperbarui data dosen.';
-        if (! empty($body['errors'])) {
-            $firstError = collect($body['errors'])->flatten()->first();
-            if ($firstError) {
-                $errorMessage = $firstError;
-            }
-        }
-
-        if ($request->expectsJson() || $request->ajax()) {
-            return response()->json([
-                'success' => false,
-                'message' => $errorMessage,
-                'errors' => $body['errors'] ?? [],
-            ], $response->status() >= 400 ? $response->status() : 422);
-        }
-
-        return back()->withInput()->with('toast', [
-            'type' => 'error',
-            'title' => 'Gagal',
-            'message' => $errorMessage,
-        ]);
-    }
-
-    public function destroy(int|string $id): RedirectResponse
-    {
-        $response = $this->tridharmaService->deleteDosen($id);
-        $body = $response->json();
-
-        if ($response->successful() && ($body['success'] ?? true)) {
-            return redirect()->route('dosen.index')->with('toast', [
-                'type' => 'success',
-                'title' => 'Berhasil',
-                'message' => $body['message'] ?? 'Data dosen berhasil dihapus.',
-            ]);
-        }
-
-        return back()->with('toast', [
-            'type' => 'error',
-            'title' => 'Gagal',
-            'message' => $body['message'] ?? 'Gagal menghapus data dosen.',
-        ]);
     }
 
     public function import(Request $request): RedirectResponse
