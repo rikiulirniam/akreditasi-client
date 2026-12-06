@@ -47,10 +47,10 @@ class PendidikanPageTest extends TestCase
                     'last_page' => 1,
                 ],
             ]),
-            'https://tridharma.fayra.my.id/api/dosen*' => Http::response([
+            '*/dosen*' => Http::response([
                 'success' => true,
                 'data' => [
-                    ['id_dosen' => 1, 'nama_dosen' => 'Dr. Budi Santoso'],
+                    ['id_dosen' => 1, 'nama_dosen' => 'Dr. Budi Santoso', 'status_keaktifan' => 'Aktif'],
                 ],
             ]),
             'https://tridharma.fayra.my.id/api/tendik*' => Http::response([
@@ -93,6 +93,7 @@ class PendidikanPageTest extends TestCase
                     [
                         'id_dosen' => 2,
                         'nama_dosen' => 'Dr. Ir. Ahmad Dahlan, M.T.',
+                        'status_keaktifan' => 'Aktif',
                         'email' => 'ahmad.dahlan@polines.ac.id',
                         'id_pendidikan' => 2,
                         'pendidikan' => [
@@ -165,6 +166,7 @@ class PendidikanPageTest extends TestCase
                     [
                         'id_dosen' => 2,
                         'nama_dosen' => 'Dr. Ir. Ahmad Dahlan, M.T.',
+                        'status_keaktifan' => 'Aktif',
                         'email' => 'ahmad.dahlan@polines.ac.id',
                         'id_pendidikan' => 2,
                     ],
@@ -208,7 +210,7 @@ class PendidikanPageTest extends TestCase
         $this->assertStringContainsString('milik Anda sendiri', $delToast['message']);
     }
 
-    public function test_dosen_store_automatically_links_to_their_dosen_profile(): void
+    public function test_dosen_store_does_not_call_removed_biodata_update_endpoint(): void
     {
         Http::fake([
             'https://tridharma.fayra.my.id/api/dosen*' => Http::response([
@@ -218,11 +220,12 @@ class PendidikanPageTest extends TestCase
                         'id_dosen' => 2,
                         'nama_dosen' => 'Dr. Ir. Ahmad Dahlan, M.T.',
                         'email' => 'ahmad.dahlan@polines.ac.id',
+                        'status_keaktifan' => 'Aktif',
                         'id_pendidikan' => null,
                     ],
                 ],
             ]),
-            'https://tridharma.fayra.my.id/api/pendidikan' => Http::response([
+            '*/pendidikan' => Http::response([
                 'success' => true,
                 'data' => [
                     'id_pendidikan' => 10,
@@ -232,10 +235,6 @@ class PendidikanPageTest extends TestCase
                     'tahun_lulus' => 2024,
                 ],
             ], 201),
-            'https://tridharma.fayra.my.id/api/dosen/2' => Http::response([
-                'success' => true,
-                'message' => 'Data dosen berhasil diperbarui.',
-            ], 200),
         ]);
 
         $response = $this->withSession([
@@ -256,21 +255,17 @@ class PendidikanPageTest extends TestCase
         $response->assertRedirect(route('pendidikan.index'))
             ->assertSessionHas('toast');
 
-        Http::assertSent(fn (ClientRequest $request): bool => $request->method() === 'PUT'
-            && $request->url() === 'https://tridharma.fayra.my.id/api/dosen/2'
-            && (int) $request['id_pendidikan'] === 10);
+        Http::assertNotSent(fn (ClientRequest $request): bool => $request->method() === 'PUT'
+            && str_contains($request->url(), '/api/dosen/'));
     }
 
-    public function test_store_from_dosen_context_links_new_education_and_preserves_context(): void
+    public function test_store_from_dosen_context_preserves_context_without_biodata_put(): void
     {
         Http::fake([
-            'https://tridharma.fayra.my.id/api/pendidikan' => Http::response([
+            '*/pendidikan' => Http::response([
                 'success' => true,
                 'data' => ['id_pendidikan' => 15],
             ], 201),
-            'https://tridharma.fayra.my.id/api/dosen/7' => Http::response([
-                'success' => true,
-            ]),
         ]);
 
         $response = $this->withSession([
@@ -286,9 +281,8 @@ class PendidikanPageTest extends TestCase
 
         $response->assertRedirect(route('pendidikan.index', ['id_dosen' => 7]));
 
-        Http::assertSent(fn (ClientRequest $request): bool => $request->method() === 'PUT'
-            && $request->url() === 'https://tridharma.fayra.my.id/api/dosen/7'
-            && (int) $request['id_pendidikan'] === 15);
+        Http::assertNotSent(fn (ClientRequest $request): bool => $request->method() === 'PUT'
+            && str_contains($request->url(), '/api/dosen/'));
     }
 
     public function test_filter_matches_normalized_jenjang(): void
