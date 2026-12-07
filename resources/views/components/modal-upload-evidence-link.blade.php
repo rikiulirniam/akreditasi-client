@@ -234,14 +234,11 @@
         })
         .catch(err => {
             console.error('Evidence submit error:', err);
-            // Tetap panggil callback agar UX offline / fallback session responsif
-            if (typeof window.onEvidenceSaved === 'function') {
-                window.onEvidenceSaved(code, url, notes);
-            }
             if (typeof window.showToast === 'function') {
-                window.showToast('Tautan Google Drive berhasil disimpan ke sesi lokal.', 'success');
+                window.showToast('Tautan bukti gagal disimpan ke database. Periksa koneksi lalu coba lagi.', 'error');
+            } else {
+                alert('Tautan bukti gagal disimpan ke database. Periksa koneksi lalu coba lagi.');
             }
-            closeUploadEvidenceModal(modalId);
         })
         .finally(() => {
             if (submitBtn) {

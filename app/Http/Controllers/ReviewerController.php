@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\AkreditasiService;
 use App\Services\ReviewerService;
+use App\Support\KriteriaLabel;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\RedirectResponse;
@@ -18,7 +19,11 @@ class ReviewerController extends Controller
      */
     protected ?array $cachedIndikators = null;
 
+    protected ?string $cachedIndikatorsProjectId = null;
+
     protected ?array $cachedRubriks = null;
+
+    protected ?string $indicatorApiError = null;
 
     public function __construct(
         protected ReviewerService $reviewerService,
@@ -86,42 +91,22 @@ class ReviewerController extends Controller
             ]);
         }
 
+        // Sumber daftar indikator adalah endpoint indikator milik project ini.
+        // Mapping tim hanya dipakai sebagai fallback bila endpoint API tidak tersedia;
+        // jangan membatasi daftar ke indikator yang sedang di-plotting.
         $indicators = $project['indicators'] ?? [];
         $detailError = $error;
-        $assignedIndicatorIds = array_fill_keys(array_map(
-            fn (array $indicator): string => (string) $indicator['id'],
-            array_filter($indicators, fn (mixed $indicator): bool => is_array($indicator) && isset($indicator['id'])),
-        ), true);
-        $needsApiDetails = collect($indicators)->contains(
-            fn (mixed $indicator): bool => is_array($indicator) && (
-                ($indicator['_needs_api_detail'] ?? false)
-                || empty($indicator['title'])
-                || ($indicator['title'] ?? '') === 'Indikator penilaian'
-                || empty($indicator['rubriks'])
-            ),
-        );
+        $apiIndicators = $this->loadIndicatorsFromApi($projectId);
 
-        if ($needsApiDetails) {
-            $apiIndicators = collect($this->loadIndicatorsFromApi($projectId))
-                ->keyBy(fn ($item) => (string) ($item['id'] ?? ''))
-                ->all();
-
-            foreach ($indicators as &$ind) {
-                $idKey = (string) ($ind['id'] ?? '');
-                if (isset($apiIndicators[$idKey])) {
-                    $apiInd = $apiIndicators[$idKey];
-                    $ind = array_merge($apiInd, array_filter($ind, function ($val) {
-                        return $val !== null
-                            && $val !== ''
-                            && $val !== 'Indikator'
-                            && $val !== 'Indikator penilaian'
-                            && $val !== 'Parameter penilaian belum tersedia.';
-                    }));
-                }
-            }
-            unset($ind);
-
+        if ($apiIndicators !== [] || $this->indicatorApiError === null) {
+            $indicators = $apiIndicators;
             $project['indicators'] = $indicators;
+        }
+
+        if ($this->indicatorApiError !== null) {
+            $detailError = $detailError === null
+                ? $this->indicatorApiError
+                : $detailError.' '.$this->indicatorApiError;
         }
 
         if (! is_array($indicators)
@@ -136,7 +121,7 @@ class ReviewerController extends Controller
                 'indicatorIndex' => 0,
                 'savedAssessment' => [],
                 'savedAssessments' => [],
-                'apiError' => $detailError ?? 'Detail indikator penilaian belum tersedia dari server.',
+                'apiError' => $detailError,
             ]);
         }
 
@@ -149,7 +134,14 @@ class ReviewerController extends Controller
 
         $indicator = $indicators[$indicatorIndex];
 
-        // Muat penilaian tersimpan dari API dan gabungkan dengan session terkini
+        // Narasi dan bukti indikator diambil dari database backend, bukan data contoh.
+        $narrativeDetail = $this->loadIndicatorNarrative($projectId, (string) ($indicator['id'] ?? ''));
+        if ($narrativeDetail !== null) {
+            $indicator['narrative'] = $narrativeDetail['narrative'];
+            $indicator['evidence'] = $narrativeDetail['evidence'];
+        }
+
+        // Muat penilaian tersimpan dari API (satu sumber data: database backend).
         $savedAssessments = $this->loadSavedAssessments($projectId, $indicators);
         $savedAssessment = $savedAssessments[(string) $indicator['id']] ?? [];
 
@@ -178,31 +170,22 @@ class ReviewerController extends Controller
             ]);
         }
 
-        $indicators = $project['indicators'] ?? [];
-        $needsApiDetails = collect($indicators)->contains(
-            fn (mixed $indicator): bool => is_array($indicator) && ($indicator['_needs_api_detail'] ?? false),
-        );
+        // Validasi indikator saat menyimpan memakai sumber yang sama dengan halaman detail:
+        // seluruh indikator dari endpoint project, dengan mapping tim sebagai fallback API error.
+        $apiIndicators = $this->loadIndicatorsFromApi($projectId);
+        $indicators = ($apiIndicators !== [] || $this->indicatorApiError === null)
+            ? $apiIndicators
+            : ($project['indicators'] ?? []);
+        $indicatorIds = array_fill_keys(array_map(
+            fn (array $indicator): string => (string) $indicator['id'],
+            array_filter($indicators, fn (mixed $indicator): bool => is_array($indicator) && isset($indicator['id'])),
+        ), true);
 
-        if ($needsApiDetails) {
-            $assignedIndicatorIds = array_fill_keys(array_map(
-                fn (array $indicator): string => (string) $indicator['id'],
-                array_filter($indicators, fn (mixed $indicator): bool => is_array($indicator) && isset($indicator['id'])),
-            ), true);
-            $indicators = array_values(array_filter(
-                $this->loadIndicatorsFromApi($projectId),
-                fn (array $indicator): bool => isset($assignedIndicatorIds[(string) ($indicator['id'] ?? '')]),
-            ));
-            $project['indicators'] = $indicators;
-        }
-
-        $indicatorExists = collect($indicators)
-            ->contains(fn (mixed $indicator): bool => is_array($indicator) && (string) ($indicator['id'] ?? '') === $indicatorId);
-
-        if (! $indicatorExists) {
+        if (! isset($indicatorIds[$indicatorId])) {
             return redirect()->route('reviewer.assessments')->with('toast', [
                 'type' => 'error',
                 'title' => 'Indikator tidak ditemukan',
-                'message' => $error ?? 'Indikator penilaian tidak tersedia.',
+                'message' => $this->indicatorApiError ?? $error ?? 'Indikator penilaian tidak tersedia.',
             ]);
         }
 
@@ -237,13 +220,7 @@ class ReviewerController extends Controller
             }
         }
 
-        // Simpan ke session untuk akses instan dan offline UX
-        $request->session()->put("reviewer_assessments.{$projectId}.{$indicatorId}", [
-            'score' => $score,
-            'rubrik_id' => $rubrikId,
-            'notes' => $validated['notes'] ?? '',
-            'evidence_status' => $evidenceStatuses,
-        ]);
+        $apiError = null;
 
         try {
             $user = $request->session()->get('user', []);
@@ -260,26 +237,48 @@ class ReviewerController extends Controller
             }
 
             $response = $this->reviewerService->saveSelfAssessment($assessment);
-
             if (! $response->successful()) {
+                $apiError = (string) ($response->json('message') ?? 'Penilaian gagal disimpan ke server akreditasi.');
                 Log::warning('Reviewer save assessment API returned an unsuccessful response.', [
                     'status' => $response->status(),
                     'project_id' => $projectId,
                     'indicator_id' => $indicatorId,
                 ]);
+            } elseif (isset($validated['evidence_action'])) {
+                [$evidenceIndex, $evidenceStatus] = explode(':', $validated['evidence_action'], 2);
+                $saved = $this->loadSavedAssessments($projectId, [['id' => $indicatorId]]);
+                $assessmentId = $saved[(string) $indicatorId]['id'] ?? null;
+
+                if ($assessmentId !== null) {
+                    $verificationResponse = $this->akreditasiService->updateVerifikasiBukti($assessmentId, [
+                        'status_verifikasi' => $evidenceStatus === 'Disetujui' ? 'disetujui' : 'perlu_revisi',
+                    ]);
+                    if (! $verificationResponse->successful()) {
+                        $apiError = (string) ($verificationResponse->json('message') ?? 'Status bukti gagal disimpan ke server akreditasi.');
+                    }
+                }
             }
         } catch (\Throwable $e) {
+            $apiError = 'Koneksi ke server akreditasi gagal.';
             Log::warning('Reviewer save assessment to API: '.$e->getMessage());
         }
+
+        $toast = $apiError === null
+            ? [
+                'type' => 'success',
+                'title' => 'Penilaian tersimpan',
+                'message' => 'Skor dan catatan indikator berhasil disimpan ke database.',
+            ]
+            : [
+                'type' => 'error',
+                'title' => 'Penilaian gagal disimpan',
+                'message' => $apiError,
+            ];
 
         return redirect()->route('reviewer.assessment-detail', [
             'projectId' => $projectId,
             'indikator' => $indicatorId,
-        ])->with('toast', [
-            'type' => 'success',
-            'title' => 'Penilaian tersimpan',
-            'message' => 'Skor dan catatan indikator berhasil disimpan.',
-        ]);
+        ])->with('toast', $toast)->withInput($apiError === null ? [] : ['notes' => $validated['notes'] ?? '']);
     }
 
     /**
@@ -306,11 +305,11 @@ class ReviewerController extends Controller
     public function storePenjelasanProdi(Request $request, string $assessmentId): RedirectResponse
     {
         $validated = $request->validate([
-            'penjelasan_prodi' => ['required', 'string', 'max:5000'],
+            'tanggapan_kaprodi' => ['required', 'string', 'min:5', 'max:5000'],
         ]);
 
         $result = $this->akreditasiService->updatePenjelasanProdi($assessmentId, [
-            'penjelasan_prodi' => $validated['penjelasan_prodi'],
+            'tanggapan_kaprodi' => $validated['tanggapan_kaprodi'],
         ]);
 
         if ($result['success'] ?? false) {
@@ -329,37 +328,54 @@ class ReviewerController extends Controller
     }
 
     /**
-     * Memuat daftar indikator dari API master data.
+     * Memuat daftar indikator milik project dari endpoint /projects/{id}/indicators.
+     * Rubrik tetap diambil dari master rubrik; narasi dan bukti diisi Endpoint lain.
      *
      * @return array<int, array<string, mixed>>
      */
     protected function loadIndicatorsFromApi(string|int $projectId): array
     {
-        if ($this->cachedIndikators !== null) {
+        $projectKey = (string) $projectId;
+        if ($this->cachedIndikators !== null && $this->cachedIndikatorsProjectId === $projectKey) {
             return $this->cachedIndikators;
         }
 
-        try {
-            $resIndikator = $this->reviewerService->getIndikators();
-        } catch (ConnectionException $e) {
-            Log::warning('Gagal memuat indikator dari API: '.$e->getMessage());
+        $this->indicatorApiError = null;
 
-            return [];
+        try {
+            $response = $this->reviewerService->getProjectIndicators($projectId);
+        } catch (ConnectionException $e) {
+            Log::warning('Gagal memuat indikator project reviewer: '.$e->getMessage());
+            $this->indicatorApiError = 'Tidak dapat terhubung ke server akreditasi saat memuat daftar indikator.';
+
+            return $this->cachedIndikators = [];
         }
 
-        if (! $resIndikator->successful()) {
-            Log::warning('API indikator reviewer mengembalikan respons gagal.', [
-                'status' => $resIndikator->status(),
+        if (! $response->successful()) {
+            $this->indicatorApiError = $this->apiErrorMessage($response);
+            Log::warning('API indikator project reviewer mengembalikan respons gagal.', [
+                'status' => $response->status(),
             ]);
 
-            return [];
+            return $this->cachedIndikators = [];
         }
 
-        $rawIndikators = $resIndikator->json('data') ?? [];
-        if (! is_array($rawIndikators)) {
-            Log::warning('Format daftar indikator dari API reviewer tidak sesuai.');
+        $payload = $response->json();
+        if (! is_array($payload) || ! array_key_exists('data', $payload) || ! is_array($payload['data'])) {
+            $this->indicatorApiError = 'Format data indikator project dari server akreditasi tidak sesuai.';
 
-            return [];
+            return $this->cachedIndikators = [];
+        }
+
+        $data = $payload['data'];
+        $rawIndikators = is_array($data['indikator'] ?? null)
+            ? $data['indikator']
+            : (array_is_list($data) ? $data : []);
+
+        if (! array_is_list($rawIndikators)) {
+            $this->indicatorApiError = 'Format data indikator project dari server akreditasi tidak sesuai.';
+
+            return $this->cachedIndikators = [];
         }
 
         $rawRubriks = [];
@@ -384,7 +400,7 @@ class ReviewerController extends Controller
 
             $indId = $rubrik['id_indikator'] ?? null;
             if ($indId !== null) {
-                $rubriksByIndikator[$indId][] = $rubrik;
+                $rubriksByIndikator[(string) $indId][] = $rubrik;
             }
         }
 
@@ -394,49 +410,103 @@ class ReviewerController extends Controller
                 continue;
             }
 
-            $kriteriaNama = $ind['subkriteria']['kriteria']['nama_kriteria'] ?? null;
-            $kriteriaKode = $ind['subkriteria']['kriteria']['kode_kriteria'] ?? null;
-            $criterion = $kriteriaKode ? "Kriteria {$kriteriaKode}" : ($kriteriaNama ?? 'Kriteria');
+            $kriteriaNama = $ind['nama_kriteria'] ?? ($ind['subkriteria']['kriteria']['nama_kriteria'] ?? null);
+            $kriteriaKode = $ind['kode_kriteria'] ?? ($ind['subkriteria']['kriteria']['kode_kriteria'] ?? null);
+            $criterion = KriteriaLabel::format($kriteriaKode, $kriteriaNama);
 
-            $rubriks = $rubriksByIndikator[$ind['id']] ?? [];
+            $rubriks = $rubriksByIndikator[(string) $ind['id']] ?? [];
             usort($rubriks, fn (array $a, array $b): int => ($b['skor'] ?? 0) <=> ($a['skor'] ?? 0));
 
-            $code = $ind['kode_indikator'] ?? ('IND-'.$ind['id']);
-            $title = $ind['deskripsi_indikator']
+            $code = (string) ($ind['kode_butir'] ?? $ind['kode_indikator'] ?? ('IND-'.$ind['id']));
+            $title = $ind['elemen_penilaian']
+                ?? $ind['deskripsi_indikator']
                 ?? $ind['nama_indikator']
                 ?? $ind['deskripsi']
                 ?? $this->indicatorTitleFromCode($code)
                 ?? 'Indikator Penilaian';
 
             $parameter = $ind['parameter_penilaian']
+                ?? $ind['elemen_penilaian']
                 ?? $ind['deskripsi_indikator']
                 ?? $this->indicatorParameterFromCode($code)
-                ?? 'Parameter penilaian standar.';
+                ?? 'Parameter penilaian belum tersedia.';
 
             $indicators[] = [
                 'id' => (string) $ind['id'],
                 'criterion' => $criterion,
-                'criterion_title' => $kriteriaNama ?? $criterion,
+                'criterion_title' => KriteriaLabel::name($kriteriaNama) ?? $criterion,
                 'code' => $code,
                 'title' => $title,
                 'parameter' => $parameter,
-                'narrative' => 'Program studi telah menyusun instrumen dan dokumentasi pelaksanaan kegiatan penjaminan mutu sesuai standar kriteria yang ditetapkan.',
-                'evidence' => [
-                    ['type' => 'Dokumen kebijakan', 'name' => 'Dokumen SPMI & Regulasi Terkait', 'date' => date('d M Y'), 'status' => 'Disetujui'],
-                    ['type' => 'Laporan kinerja', 'name' => 'Laporan Hasil Evaluasi dan Tindak Lanjut', 'date' => date('d M Y'), 'status' => 'Pending'],
-                ],
+                'narrative' => '',
+                'evidence' => [],
                 'rubriks' => $rubriks,
-                'weight' => 2.5,
+                'weight' => $ind['bobot'] ?? null,
+                'id_subkriteria' => $ind['id_subkriteria'] ?? null,
+                'kode_subkriteria' => $ind['kode_subkriteria'] ?? null,
+                'nama_subkriteria' => $ind['nama_subkriteria'] ?? null,
+                'id_kriteria' => $ind['id_kriteria'] ?? null,
+                'syarat_unggul' => $ind['syarat_unggul'] ?? null,
             ];
         }
 
         $this->cachedIndikators = $indicators;
+        $this->cachedIndikatorsProjectId = $projectKey;
 
         return $indicators;
     }
 
     /**
-     * Menggabungkan penilaian dari API dan session.
+     * Memuat narasi dan bukti indikator dari endpoint template narasi backend.
+     *
+     * @return array{narrative: string, evidence: array<int, array<string, mixed>>}|null
+     */
+    protected function loadIndicatorNarrative(string|int $projectId, string $indicatorId): ?array
+    {
+        if ($this->akreditasiService === null || filter_var($indicatorId, FILTER_VALIDATE_INT) === false) {
+            return null;
+        }
+
+        try {
+            $response = $this->akreditasiService->getIndikatorNarrativeTemplate($projectId, (int) $indicatorId);
+        } catch (\Throwable $e) {
+            Log::warning('Gagal memuat narasi indikator reviewer: '.$e->getMessage());
+
+            return null;
+        }
+
+        if (! $response->successful() || ! is_array($response->json('data'))) {
+            return null;
+        }
+
+        $data = $response->json('data');
+        $narrative = trim((string) ($data['narasi_lengkap'] ?? ''));
+
+        $evidence = [];
+        $payload = is_array($data['evidence'] ?? null) ? $data['evidence'] : [];
+        foreach (['api', 'pic'] as $sumber) {
+            foreach ((array) ($payload[$sumber] ?? []) as $item) {
+                if (! is_array($item)) {
+                    continue;
+                }
+
+                $link = trim((string) ($item['link_evidence'] ?? ''));
+                $path = $link !== '' ? (parse_url($link, PHP_URL_PATH) ?: '') : '';
+                $evidence[] = [
+                    'type' => $sumber === 'api' ? 'Bukti otomatis (API)' : 'Bukti PIC',
+                    'name' => $path !== '' ? basename($path) : 'Dokumen bukti',
+                    'date' => (string) ($item['created_at'] ?? ($item['tanggal_upload'] ?? '—')),
+                    'status' => 'Pending',
+                    'url' => $link,
+                ];
+            }
+        }
+
+        return ['narrative' => $narrative, 'evidence' => $evidence];
+    }
+
+    /**
+     * Memuat penilaian tersimpan dari API database backend (tanpa session fallback).
      *
      * @param  array<int, array<string, mixed>>  $indicators
      * @return array<string, array<string, mixed>>
@@ -445,38 +515,41 @@ class ReviewerController extends Controller
     {
         $savedAssessments = [];
 
-        // 1. Ambil dari API self-assessment
         try {
             $res = $this->reviewerService->getSelfAssessments(['id_project' => $projectId]);
             if ($res->successful()) {
                 $apiAssessments = $res->json('data') ?? [];
                 foreach ($apiAssessments as $s) {
-                    $indId = (string) ($s['id_indikator'] ?? '');
-                    if ($indId !== '') {
-                        $savedAssessments[$indId] = [
-                            'id' => $s['id'] ?? $s['id_self_assessment'] ?? null,
-                            'score' => (int) ($s['rubrik']['skor'] ?? 4),
-                            'bobot' => $s['bobot'] ?? $s['indikator']['bobot'] ?? null,
-                            'skor_terbobot' => $s['skor_terbobot'] ?? $s['nilai_terbobot'] ?? null,
-                            'notes' => $s['catatan_reviewer'] ?? '',
-                            'penjelasan_prodi' => $s['penjelasan_prodi'] ?? '',
-                            'rubrik_id' => $s['id_rubrik'] ?? null,
-                            'evidence_status' => session("reviewer_assessments.{$projectId}.{$indId}.evidence_status", []),
-                        ];
+                    if (! is_array($s)) {
+                        continue;
                     }
+
+                    $indId = (string) ($s['id_indikator'] ?? '');
+                    if ($indId === '') {
+                        continue;
+                    }
+
+                    $verifikasi = strtolower((string) ($s['status_verifikasi_bukti'] ?? ''));
+                    $evidenceStatus = match ($verifikasi) {
+                        'disetujui' => 'Disetujui',
+                        'perlu_revisi' => 'Perlu revisi',
+                        default => 'Pending',
+                    };
+
+                    $savedAssessments[$indId] = [
+                        'id' => $s['id'] ?? $s['id_self_assessment'] ?? null,
+                        'score' => isset($s['rubrik']['skor']) ? (int) $s['rubrik']['skor'] : null,
+                        'bobot' => $s['bobot'] ?? $s['indikator']['bobot'] ?? null,
+                        'skor_terbobot' => $s['skor_terbobot'] ?? $s['nilai_terbobot'] ?? null,
+                        'notes' => $s['catatan_reviewer'] ?? '',
+                        'penjelasan_prodi' => $s['tanggapan_kaprodi'] ?? $s['penjelasan_prodi'] ?? '',
+                        'rubrik_id' => $s['id_rubrik'] ?? null,
+                        'evidence_status' => $evidenceStatus,
+                    ];
                 }
             }
         } catch (\Throwable $e) {
             Log::warning('Gagal memuat self assessment dari API: '.$e->getMessage());
-        }
-
-        // 2. Gabungkan dengan session untuk indikator
-        foreach ($indicators as $item) {
-            $itemId = (string) ($item['id'] ?? '');
-            $sessionSaved = session("reviewer_assessments.{$projectId}.{$itemId}", []);
-            if (is_array($sessionSaved) && ! empty($sessionSaved)) {
-                $savedAssessments[$itemId] = array_merge($savedAssessments[$itemId] ?? [], $sessionSaved);
-            }
         }
 
         return $savedAssessments;
@@ -600,15 +673,13 @@ class ReviewerController extends Controller
                         : null,
                     $assessmentsByProject[(string) $id] ?? [],
                 ));
-                $sessionAssessments = session("reviewer_assessments.{$id}", []);
-                $sessionAssessmentIds = is_array($sessionAssessments) ? array_keys($sessionAssessments) : [];
-                $completed = count(array_unique(array_merge($apiAssessmentIds, $sessionAssessmentIds)));
+                $completed = count(array_unique($apiAssessmentIds));
                 if ($completed === 0) {
                     $completed = count($assessmentsByProject[(string) $id] ?? []);
                 }
                 $total = (int) ($project['total_indicators'] ?? 0);
                 if ($total < 1) {
-                    $total = count($project['indicators'] ?? []) ?: 31;
+                    $total = count($project['indicators'] ?? []);
                 }
 
                 $project['completed_indicators'] = $completed;
@@ -762,13 +833,18 @@ class ReviewerController extends Controller
             ?? ($indicator['subkriteria']['nama_subkriteria'] ?? null)
             ?? $titleFromCode
             ?? 'Indikator penilaian';
-        $indicator['criterion'] = $indicator['criterion']
-            ?? (is_array($criterion) ? ($criterion['nama_kriteria'] ?? $criterion['nama'] ?? $criterion['name'] ?? null) : null)
-            ?? $indicator['nama_kriteria']
-            ?? 'Kriteria';
-        $indicator['criterion_title'] = $indicator['criterion_title']
-            ?? (is_array($criterion) ? ($criterion['nama_kriteria'] ?? $criterion['nama'] ?? $criterion['name'] ?? null) : null)
-            ?? $indicator['nama_kriteria']
+
+        $criterionKode = is_array($criterion) ? ($criterion['kode_kriteria'] ?? $criterion['kode'] ?? null) : null;
+        $criterionNama = is_array($criterion)
+            ? ($criterion['nama_kriteria'] ?? $criterion['nama'] ?? $criterion['name'] ?? null)
+            : (is_scalar($criterion) ? (string) $criterion : null);
+        $existingCriterionLabel = is_scalar($indicator['criterion'] ?? null) ? (string) $indicator['criterion'] : null;
+
+        $indicator['criterion'] = KriteriaLabel::format(
+            $criterionKode ?? $indicator['kode_kriteria'] ?? null,
+            $criterionNama ?? $indicator['nama_kriteria'] ?? $existingCriterionLabel
+        );
+        $indicator['criterion_title'] = KriteriaLabel::name($criterionNama ?? $indicator['nama_kriteria'] ?? null)
             ?? $indicator['criterion'];
         $indicator['parameter'] = $indicator['parameter_penilaian']
             ?? $indicator['parameter']
@@ -792,61 +868,19 @@ class ReviewerController extends Controller
     }
 
     /**
-     * Fallback judul/nama indikator akreditasi berdasarkan kode indikator LAM INFOKOM / BAN-PT.
+     * Tidak ada judul rekaan: bila API tidak mengembalikan deskripsi, empty state yang dipakai.
      */
     protected function indicatorTitleFromCode(string $code): ?string
     {
-        $clean = strtoupper(trim(str_replace([' ', '_'], '', $code)));
-
-        $titles = [
-            'IND-A.1.1' => 'Kesesuaian Visi, Misi, Tujuan, dan Strategi (VMTS)',
-            'A.1.1' => 'Kesesuaian Visi, Misi, Tujuan, dan Strategi (VMTS)',
-            'IND-B.1.1' => 'Tata Pamong, Tata Kelola, dan Kerjasama',
-            'B.1.1' => 'Tata Pamong, Tata Kelola, dan Kerjasama',
-            'IND-B.2.1' => 'Pelaksanaan Sistem Penjaminan Mutu Internal (SPMI)',
-            'B.2.1' => 'Pelaksanaan Sistem Penjaminan Mutu Internal (SPMI)',
-            'IND-C.1.1.1' => 'Kepemimpinan dan Tata Kelola Program Studi',
-            'C.1.1.1' => 'Kepemimpinan dan Tata Kelola Program Studi',
-            'IND-C.1.2.1' => 'Kerjasama dan Kemitraan Tridharma Perguruan Tinggi',
-            'C.1.2.1' => 'Kerjasama dan Kemitraan Tridharma Perguruan Tinggi',
-            'IND-C.2.1.1' => 'Sistem Rekrutmen dan Layanan Kemahasiswaan',
-            'C.2.1.1' => 'Sistem Rekrutmen dan Layanan Kemahasiswaan',
-            'IND-C.2.2.1' => 'Profil dan Daya Saing Mahasiswa Baru',
-            'C.2.2.1' => 'Profil dan Daya Saing Mahasiswa Baru',
-            'IND-C.2.3.1' => 'Keterlibatan, Prestasi, dan Kesejahteraan Mahasiswa',
-            'C.2.3.1' => 'Keterlibatan, Prestasi, dan Kesejahteraan Mahasiswa',
-        ];
-
-        return $titles[$clean] ?? null;
+        return null;
     }
 
     /**
-     * Fallback parameter penilaian berdasarkan kode indikator.
+     * Tidak ada parameter rekaan: bila API tidak mengembalikan parameter, empty state yang dipakai.
      */
     protected function indicatorParameterFromCode(string $code): ?string
     {
-        $clean = strtoupper(trim(str_replace([' ', '_'], '', $code)));
-
-        $params = [
-            'IND-A.1.1' => 'Kelengkapan dokumen renstra, kejelasan mekanisme perumusan VMTS, keterlibatan pemangku kepentingan (stakeholder), dan tingkat pemahaman civitas akademika.',
-            'A.1.1' => 'Kelengkapan dokumen renstra, kejelasan mekanisme perumusan VMTS, keterlibatan pemangku kepentingan (stakeholder), dan tingkat pemahaman civitas akademika.',
-            'IND-B.1.1' => 'Struktur organisasi UPPS/PS, kelengkapan SOP tata pamong, bukti pelaksanaan prinsip akuntabilitas dan transparansi kepemimpinan.',
-            'B.1.1' => 'Struktur organisasi UPPS/PS, kelengkapan SOP tata pamong, bukti pelaksanaan prinsip akuntabilitas dan transparansi kepemimpinan.',
-            'IND-B.2.1' => 'Ketersediaan dokumen SPMI (kebijakan, manual, standar, formulir), laporan pelaksanaan AMI, serta bukti RTM dan siklus PPEPP.',
-            'B.2.1' => 'Ketersediaan dokumen SPMI (kebijakan, manual, standar, formulir), laporan pelaksanaan AMI, serta bukti RTM dan siklus PPEPP.',
-            'IND-C.1.1.1' => 'Efektivitas kepemimpinan operasional, organisasional, dan publik dalam mengarahkan pencapaian visi keilmuan program studi.',
-            'C.1.1.1' => 'Efektivitas kepemimpinan operasional, organisasional, dan publik dalam mengarahkan pencapaian visi keilmuan program studi.',
-            'IND-C.1.2.1' => 'Jumlah, relevansi, dan kebermanfaatan MoU/MoA dengan mitra industri atau perguruan tinggi lain dalam mendukung tridharma.',
-            'C.1.2.1' => 'Jumlah, relevansi, dan kebermanfaatan MoU/MoA dengan mitra industri atau perguruan tinggi lain dalam mendukung tridharma.',
-            'IND-C.2.1.1' => 'Kualitas sistem seleksi mahasiswa baru, ketercapaian rasio pendaftar, dan ketersediaan layanan bimbingan karir serta penalaran.',
-            'C.2.1.1' => 'Kualitas sistem seleksi mahasiswa baru, ketercapaian rasio pendaftar, dan ketersediaan layanan bimbingan karir serta penalaran.',
-            'IND-C.2.2.1' => 'Rata-rata IPK mahasiswa, persentase kelulusan tepat waktu, dan tingkat retensi keberhasilan studi mahasiswa.',
-            'C.2.2.1' => 'Rata-rata IPK mahasiswa, persentase kelulusan tepat waktu, dan tingkat retensi keberhasilan studi mahasiswa.',
-            'IND-C.2.3.1' => 'Capaian prestasi akademik dan non-akademik mahasiswa di tingkat wilayah, nasional, maupun internasional dalam 3 tahun terakhir.',
-            'C.2.3.1' => 'Capaian prestasi akademik dan non-akademik mahasiswa di tingkat wilayah, nasional, maupun internasional dalam 3 tahun terakhir.',
-        ];
-
-        return $params[$clean] ?? null;
+        return null;
     }
 
     protected function nestedName(mixed $value): ?string

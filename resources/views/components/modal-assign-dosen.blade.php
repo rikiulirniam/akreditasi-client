@@ -45,7 +45,7 @@
                         Penugasan Batch Tim Akreditasi
                     </h3>
                     <p class="text-xs text-gray-500 mt-0.5">
-                        Tetapkan dosen sebagai <strong>PJ</strong> atau <strong>PIC</strong> untuk butir indikator borang terpilih.
+                        Tetapkan user berrole DOSEN sebagai <strong>PJ</strong> atau <strong>PIC</strong> untuk butir indikator borang terpilih.
                     </p>
                 </div>
             </div>
@@ -117,13 +117,13 @@
                 </div>
             </div>
 
-            <!-- 3. Pencarian Cepat & Pemilihan Dosen (Integrasi Kelompok 2 Tridharma) -->
+            <!-- 3. Pencarian Cepat & Pemilihan User Berrole DOSEN -->
             <div class="space-y-2">
                 <div class="flex items-center justify-between">
                     <label class="block text-xs font-bold text-gray-700">
-                        Pilih Dosen Pengampu <span class="text-red-500">*</span>
+                        Pilih User DOSEN <span class="text-red-500">*</span>
                     </label>
-                    <span class="text-[10px] text-gray-400 font-semibold">Data Dosen Kelompok 2 (Tridharma)</span>
+                    <span class="text-[10px] text-gray-400 font-semibold">Data user role DOSEN dari API Akademik</span>
                 </div>
 
                 <!-- Input Pencarian Cepat (Searchable Select) -->
@@ -137,20 +137,20 @@
                         type="text" 
                         id="{{ $id }}-search-input" 
                         oninput="filterModalDosenList('{{ $id }}')" 
-                        placeholder="Ketik Nama Dosen, NIDN, atau Bidang Keahlian..." 
+                        placeholder="Cari nama user DOSEN, NIDN, atau bidang keahlian..."
                         class="w-full pl-10 pr-3.5 py-2.5 bg-gray-50/80 hover:bg-gray-100/50 focus:bg-white text-xs sm:text-sm font-semibold rounded-xl border border-gray-200 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all placeholder:text-gray-400"
                     >
                 </div>
 
-                <!-- Daftar Dosen (Cards with Radio) -->
+                <!-- Daftar user berrole DOSEN (Cards with Radio) -->
                 <div id="{{ $id }}-dosen-cards-container" class="space-y-2 max-h-56 overflow-y-auto pr-1">
                     @forelse($dosenList as $dosen)
                         @php
                             $dosenId = $dosen['id'] ?? $loop->iteration;
-                            $dosenNama = $extractSafeStr($dosen['nama'] ?? ($dosen['nama_dosen'] ?? 'Dosen'), 'Dosen');
+                            $dosenNama = $extractSafeStr($dosen['nama'] ?? ($dosen['nama_dosen'] ?? 'User DOSEN'), 'User DOSEN');
                             $dosenNidn = $extractSafeStr($dosen['nidn'] ?? ($dosen['nip'] ?? '-'), '-');
-                            $dosenKeahlian = $extractSafeStr($dosen['bidang_keahlian'] ?? 'Teknologi Rekayasa Komputer', 'Teknologi Rekayasa Komputer');
-                            $dosenJabatan = $extractSafeStr($dosen['jabatan'] ?? 'Dosen Tetap', 'Dosen Tetap');
+                            $dosenKeahlian = $extractSafeStr($dosen['bidang_keahlian'] ?? '-', '-');
+                            $dosenJabatan = $extractSafeStr($dosen['jabatan'] ?? 'User DOSEN', 'User DOSEN');
                             $cleanName = preg_replace('/^(prof\.|dr\.|ir\.|drs\.|dra\.|eng\.)\s*/i', '', trim($dosenNama));
                             $cleanName = preg_replace('/^(prof\.|dr\.|ir\.|drs\.|dra\.|eng\.)\s*/i', '', $cleanName);
                             $cleanName = preg_replace('/^(prof\.|dr\.|ir\.|drs\.|dra\.|eng\.)\s*/i', '', $cleanName);
@@ -190,7 +190,7 @@
                         </label>
                     @empty
                         <div class="text-center py-6 text-gray-400 text-xs">
-                            Tidak ada data dosen tersedia.
+                            Tidak ada user dengan role DOSEN tersedia.
                         </div>
                     @endforelse
                 </div>
@@ -202,7 +202,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                 </svg>
                 <div class="leading-relaxed text-[11px]">
-                    <strong>Fleksibilitas Penugasan:</strong> 1 Dosen dapat memegang beberapa butir indikator, dan 1 indikator dapat ditugaskan secara kolaboratif (PJ untuk penjaminan mutu substantif &amp; PIC untuk pengumpulan bukti).
+                    <strong>Fleksibilitas Penugasan:</strong> 1 User DOSEN dapat memegang beberapa butir indikator, dan 1 indikator dapat ditugaskan secara kolaboratif (PJ untuk penjaminan mutu substantif &amp; PIC untuk pengumpulan bukti).
                 </div>
             </div>
 
@@ -345,9 +345,9 @@
         const dosenRadio = modal.querySelector('input[name="modal_dosen"]:checked');
         if (!dosenRadio) {
             if (typeof window.showToast === 'function') {
-                window.showToast('Silakan pilih salah satu dosen untuk ditugaskan!', 'warning');
+                window.showToast('Silakan pilih salah satu user berrole DOSEN untuk ditugaskan!', 'warning');
             } else {
-                alert('Silakan pilih salah satu dosen untuk ditugaskan!');
+                alert('Silakan pilih salah satu user berrole DOSEN untuk ditugaskan!');
             }
             return;
         }
@@ -450,21 +450,24 @@
                 assignments: assignmentsPayload
             })
         })
-        .then(res => res.json())
-        .then(data => {
+        .then(async response => {
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || result.success === false) {
+                throw new Error(result.message || 'Penugasan gagal disimpan ke database.');
+            }
+
             const roleLabel = role === 'pj' ? 'Penanggung Jawab (PJ)' : 'Pelaksana (PIC)';
             if (typeof window.showToast === 'function') {
-                window.showToast(`Berhasil menetapkan ${shortName} sebagai ${roleLabel} untuk ${codes.length} butir indikator.`, 'success');
+                window.showToast(`Penugasan ${shortName} sebagai ${roleLabel} tersimpan di database.`, 'success');
             }
             closeAssignDosenModal(modalId);
         })
         .catch(err => {
-            console.warn('Backend sync warning:', err);
-            const roleLabel = role === 'pj' ? 'Penanggung Jawab (PJ)' : 'Pelaksana (PIC)';
+            console.error('Backend sync error:', err);
             if (typeof window.showToast === 'function') {
-                window.showToast(`Penugasan ${shortName} sebagai ${roleLabel} disimpan ke sesi lokal.`, 'success');
+                window.showToast(err.message || 'Penugasan gagal disimpan. Muat ulang halaman.', 'error');
             }
-            closeAssignDosenModal(modalId);
+            setTimeout(() => window.location.reload(), 1200);
         })
         .finally(() => {
             if (submitBtn) {

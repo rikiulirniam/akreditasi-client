@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\AkademikService;
 use App\Services\AkreditasiService;
 use App\Services\TridharmaService;
+use App\Support\KriteriaLabel;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -97,83 +98,136 @@ class KaprodiController extends Controller
      */
     public function dashboard(Request $request): View
     {
-        // 1. Ambil data kriteria dari API
-        $rawKriteria = $this->extractData($this->akreditasiService->getKriteria());
-        $rawIndikator = $this->extractData($this->akreditasiService->getIndikator());
+        $dataErrors = [];
 
-        // Siapkan monitoring pengisian kriteria
-        $kriteriaProgress = [];
-        if (! empty($rawKriteria)) {
-            foreach ($rawKriteria as $k) {
-                $subCount = count($k['subkriteria'] ?? []);
-                // Estimasi atau perhitungan indikator per kriteria
-                $kriteriaProgress[] = [
-                    'kriteria' => $k['nama_kriteria'] ?? 'Kriteria',
-                    'kode' => $k['kode_kriteria'] ?? '',
-                    'persen' => $subCount > 0 ? min(100, $subCount * 25) : 0,
-                    'bar_color' => 'bg-additional',
-                    'terisi' => "{$subCount}/".max(4, $subCount),
-                    'status' => $subCount > 0 ? 'Berjalan' : 'Tertinggal',
-                    'badge' => $subCount > 0 ? 'bg-sky-50 text-additional border-sky-100' : 'bg-amber-50 text-amber-600 border-amber-100',
-                ];
+        $projectsResponse = $this->akreditasiService->getProjects();
+        $projects = $this->extractData($projectsResponse);
+        if (! $projectsResponse->successful() || ! is_array($projects)) {
+            $projects = [];
+            $dataErrors[] = 'Daftar project akreditasi tidak dapat dimuat dari server.';
+        }
+
+        $projectId = (string) $request->query('project_id', (string) ($projects[0]['id'] ?? ''));
+        $projectName = '';
+        foreach ($projects as $project) {
+            if (is_array($project) && (string) ($project['id'] ?? '') === $projectId) {
+                $projectName = (string) ($project['nama_project'] ?? '');
+                break;
+            }
+        }
+
+        // Progres keterisian bukti dan skor berasal dari agregasi database backend.
+        $progress = [];
+        $scoring = [];
+        if ($projectId !== '') {
+            try {
+                $progressResponse = $this->akreditasiService->getDashboardProgress($projectId);
+                if ($progressResponse->successful()) {
+                    $progress = $this->extractData($progressResponse);
+                } else {
+                    $dataErrors[] = 'Progres pengisian borang tidak dapat dimuat dari server.';
+                }
+            } catch (\Throwable) {
+                $dataErrors[] = 'Koneksi ke server progres pengisian gagal.';
+            }
+
+            $scoringResult = $this->akreditasiService->getScoringResult($projectId);
+            if (! empty($scoringResult['success']) && is_array($scoringResult['data'] ?? null)) {
+                $scoring = $scoringResult['data'];
+            } else {
+                $dataErrors[] = 'Rekap skor sementara tidak dapat dimuat dari server.';
             }
         } else {
-            // Fallback default jika master kriteria di API masih belum lengkap
-            $kriteriaProgress = [
-                [
-                    'kriteria' => 'Tata Pamong dan Kerja Sama',
-                    'persen' => 80,
-                    'bar_color' => 'bg-emerald-600',
-                    'terisi' => '16/20',
-                    'status' => 'Lengkap',
-                    'badge' => 'bg-emerald-50 text-emerald-600 border-emerald-100',
-                ],
-                [
-                    'kriteria' => 'Mahasiswa',
-                    'persen' => 62,
-                    'bar_color' => 'bg-additional',
-                    'terisi' => '31/50',
-                    'status' => 'Berjalan',
-                    'badge' => 'bg-sky-50 text-additional border-sky-100',
-                ],
-                [
-                    'kriteria' => 'Sumber Daya Manusia',
-                    'persen' => 70,
-                    'bar_color' => 'bg-additional',
-                    'terisi' => '28/40',
-                    'status' => 'Berjalan',
-                    'badge' => 'bg-sky-50 text-additional border-sky-100',
-                ],
-                [
-                    'kriteria' => 'Keuangan, Sarana dan Prasarana',
-                    'persen' => 45,
-                    'bar_color' => 'bg-amber-400',
-                    'terisi' => '18/40',
-                    'status' => 'Tertinggal',
-                    'badge' => 'bg-amber-50 text-amber-600 border-amber-100',
-                ],
-                [
-                    'kriteria' => 'Pendidikan',
-                    'persen' => 58,
-                    'bar_color' => 'bg-additional',
-                    'terisi' => '29/50',
-                    'status' => 'Berjalan',
-                    'badge' => 'bg-sky-50 text-additional border-sky-100',
-                ],
+            $dataErrors[] = 'Project akreditasi belum tersedia.';
+        }
+
+        $progress = is_array($progress) ? $progress : [];
+        $kriteriaProgress = [];
+        foreach ((array) ($progress['kriteria'] ?? []) as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $persen = round((float) ($row['progres_persen'] ?? 0));
+            [$status, $badge, $barColor] = match (true) {
+                $persen >= 100 => ['Lengkap', 'bg-emerald-50 text-emerald-600 border-emerald-100', 'bg-emerald-600'],
+                $persen >= 50 => ['Berjalan', 'bg-sky-50 text-additional border-sky-100', 'bg-additional'],
+                default => ['Tertinggal', 'bg-amber-50 text-amber-600 border-amber-100', 'bg-amber-400'],
+            };
+
+            $kriteriaProgress[] = [
+                'kode' => (string) ($row['kode_kriteria'] ?? ''),
+                'kriteria' => KriteriaLabel::format($row['kode_kriteria'] ?? null, $row['nama_kriteria'] ?? null),
+                'persen' => $persen,
+                'bar_color' => $barColor,
+                'terisi' => ((int) ($row['indikator_terisi_bukti'] ?? 0)).'/'.((int) ($row['total_indikator'] ?? 0)),
+                'status' => $status,
+                'badge' => $badge,
             ];
         }
 
-        // 2. Ambil data Audit SPMI dari API
-        $spmiAuditList = $this->extractData($this->akreditasiService->getSpmiAudit());
+        $totalIndikator = (int) ($progress['total_indikator'] ?? 0);
+        $indikatorTerisi = (int) ($progress['indikator_terisi_bukti'] ?? 0);
+        $persentase = (int) round((float) ($progress['progres_total_persen'] ?? 0));
 
-        // 3. Ambil data Self Assessment dari API
+        // Skala resmi 400 = bobot × (skorRubrik/4); threshold 361/301/200.
+        $nilaiAkhir = isset($scoring['total_skor']) ? (float) $scoring['total_skor'] : null;
+        $predikat = isset($scoring['predikat']) ? (string) $scoring['predikat'] : null;
+        $skorList = [];
+        foreach ((array) ($scoring['rincian_kriteria'] ?? []) as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $totalBobot = (float) ($row['total_bobot'] ?? 0);
+            $skorTerbobot = (float) ($row['total_skor_terbobot'] ?? 0);
+            $persenSkor = $totalBobot > 0 ? min(100, round(($skorTerbobot / $totalBobot) * 100)) : 0;
+
+            $skorList[] = [
+                'nama' => KriteriaLabel::format($row['kode_kriteria'] ?? null, $row['nama_kriteria'] ?? null),
+                'skor' => number_format($skorTerbobot, 2, ',', '.'),
+                'bobot' => number_format($totalBobot, 2, ',', '.'),
+                'persen' => $persenSkor,
+                'capai' => $persenSkor >= 75,
+            ];
+        }
+
+        $spmiAuditResponse = $this->akreditasiService->getSpmiAudit();
+        $spmiAuditList = $this->extractData($spmiAuditResponse);
+        $spmiAuditList = is_array($spmiAuditList) ? array_values(array_filter($spmiAuditList, 'is_array')) : [];
+        if (! $spmiAuditResponse->successful()) {
+            $dataErrors[] = 'Status audit SPMI tidak dapat dimuat dari server.';
+        }
+
+        $auditStats = ['terbuka' => 0, 'menunggu' => 0, 'selesai' => 0];
+        foreach ($spmiAuditList as $audit) {
+            $statusAudit = strtolower((string) ($audit['status'] ?? $audit['status_tindak_lanjut'] ?? ''));
+            if (str_contains($statusAudit, 'selesai') || str_contains($statusAudit, 'closed')) {
+                $auditStats['selesai']++;
+            } elseif (str_contains($statusAudit, 'menunggu') || str_contains($statusAudit, 'pending')) {
+                $auditStats['menunggu']++;
+            } else {
+                $auditStats['terbuka']++;
+            }
+        }
+
         $selfAssessment = $this->extractData($this->akreditasiService->getSelfAssessment());
 
         return view('pages.kaprodi.dashboard', [
+            'projectId' => $projectId,
+            'projectName' => $projectName,
+            'projects' => is_array($projects) ? $projects : [],
             'kriteriaProgress' => $kriteriaProgress,
             'spmiAuditList' => $spmiAuditList,
+            'auditStats' => $auditStats,
             'selfAssessment' => $selfAssessment,
-            'totalIndikator' => count($rawIndikator),
+            'totalIndikator' => $totalIndikator,
+            'indikatorTerisi' => $indikatorTerisi,
+            'persentase' => $persentase,
+            'skorList' => $skorList,
+            'nilaiAkhir' => $nilaiAkhir,
+            'predikat' => $predikat,
+            'dataError' => $dataErrors === [] ? null : implode(' ', array_unique($dataErrors)),
         ]);
     }
 
@@ -278,7 +332,7 @@ class KaprodiController extends Controller
                     'id_jenis_instrumen' => 1,
                     'nama_lembaga' => 'LAM INFOKOM',
                     'nomor_versi' => $firstVersi['nomor_versi'] ?? '2.1',
-                    'nama_jenjang' => 'Sarjana Terapan',
+                    'nama_jenjang' => 'Sarjana',
                     'nama_jenis' => 'APS',
                 ],
                 [
@@ -307,7 +361,7 @@ class KaprodiController extends Controller
             }
 
             $jenjang = $item['jenjang']['nama_jenjang']
-                ?? ($item['nama_jenjang'] ?? ($item['jenjang'] ?? ($useFallback ? 'Sarjana Terapan' : '-')));
+                ?? ($item['nama_jenjang'] ?? ($item['jenjang'] ?? ($useFallback ? 'Sarjana' : '-')));
 
             $jenis = $item['jenis_instrumen']['nama_jenis']
                 ?? ($item['nama_jenis'] ?? ($item['jenis'] ?? ($useFallback ? 'APS' : '-')));
@@ -417,8 +471,6 @@ class KaprodiController extends Controller
             'id_jenjang' => 'nullable|integer',
             'id_jenis_instrumen' => 'nullable|integer',
             'status_project' => 'nullable|string',
-            'nomor_sk_akreditasi' => 'nullable|string|max:255',
-            'tanggal_verifikasi_akreditasi' => 'nullable|date',
         ]);
 
         $idInstrumen = $request->input('id_instrumen');
@@ -466,15 +518,6 @@ class KaprodiController extends Controller
             $payload['status_project'] = $statusMap[strtolower(trim((string) $rawStatus))] ?? $rawStatus;
         }
 
-        if ($request->filled('nomor_sk_akreditasi')) {
-            $payload['nomor_sk_akreditasi'] = $request->input('nomor_sk_akreditasi');
-            $payload['nomor_sk'] = $request->input('nomor_sk_akreditasi');
-        }
-        if ($request->filled('tanggal_verifikasi_akreditasi')) {
-            $payload['tanggal_verifikasi_akreditasi'] = $request->input('tanggal_verifikasi_akreditasi');
-            $payload['tanggal_sk'] = $request->input('tanggal_verifikasi_akreditasi');
-        }
-
         try {
             $response = $this->akreditasiService->updateProject($id, $payload);
             if ($response->successful()) {
@@ -496,55 +539,386 @@ class KaprodiController extends Controller
     }
 
     /**
-     * Buat Cepat Project TRK 2026 dengan id_prodi: 101.
+     * Buat Cepat Project Sarjana 2.1 dengan id_prodi: 101.
+     *
+     * Ringkasan hasil API dinormalisasi sebelum ditampilkan: project_id,
+     * snapshot_kalimat, auto_evidence, completion_percent, dan auto_attach.
      */
     public function quickCreateProject(Request $request): RedirectResponse|JsonResponse
     {
+        if (! $this->canManageAutoEvidence()) {
+            $message = 'Hanya Kaprodi atau Administrator yang dapat membuat project secara cepat.';
+
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $message], 403);
+            }
+
+            return redirect()->route('kaprodi.project')->with('error', $message);
+        }
+
         try {
             $payload = [
                 'id_prodi' => (int) $request->input('id_prodi', 101),
             ];
 
             $response = $this->akreditasiService->quickCreateProject($payload);
+            $body = $response->json();
+            $apiData = is_array($body) ? ($body['data'] ?? $body) : [];
+            $apiData = is_array($apiData) ? $apiData : [];
+            $summary = $this->normalizeQuickCreateSummary($apiData);
+            $successMessage = is_array($body) && ! empty($body['message'])
+                ? (string) $body['message']
+                : 'Project Sarjana 2.1 berhasil dibuat secara otomatis!';
 
             if ($request->wantsJson() || $request->ajax()) {
                 if ($response->successful()) {
                     return response()->json([
                         'success' => true,
-                        'message' => 'Project TRK 2026 berhasil dibuat secara otomatis!',
-                        'data' => $response->json('data') ?? $response->json(),
+                        'message' => $successMessage,
+                        'data' => $apiData,
+                        'summary' => $summary,
                     ]);
                 }
 
                 return response()->json([
                     'success' => false,
-                    'message' => $response->json('message') ?? 'Gagal membuat Project TRK 2026 di server API.',
+                    'message' => is_array($body) ? ($body['message'] ?? 'Gagal membuat Project Sarjana 2.1 di server API.') : 'Gagal membuat Project Sarjana 2.1 di server API.',
+                    'errors' => is_array($body) ? ($body['errors'] ?? null) : null,
                 ], $response->status() ?: 400);
             }
 
             if ($response->successful()) {
-                return redirect()->route('kaprodi.project')->with('success', 'Project TRK 2026 berhasil dibuat secara otomatis!');
+                return redirect()->route('kaprodi.project')
+                    ->with('success', $successMessage)
+                    ->with('quick_create_summary', $summary);
             }
 
-            $errMsg = $response->json('message') ?? 'Gagal membuat Project TRK 2026.';
-            if (! empty($response->json('errors'))) {
-                $firstErr = collect($response->json('errors'))->flatten()->first();
-                if ($firstErr) {
-                    $errMsg .= " ({$firstErr})";
-                }
-            }
-
-            return redirect()->route('kaprodi.project')->with('error', $errMsg);
+            return redirect()->route('kaprodi.project')->with('error', $this->apiErrorMessage($response->status(), $body, 'Gagal membuat Project Sarjana 2.1.'));
         } catch (\Throwable $e) {
+            $message = 'Terjadi kesalahan sistem: '.$e->getMessage();
+
             if ($request->wantsJson() || $request->ajax()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Terjadi kesalahan sistem: '.$e->getMessage(),
-                ], 500);
+                return response()->json(['success' => false, 'message' => $message], 500);
             }
 
-            return redirect()->route('kaprodi.project')->with('error', 'Terjadi kesalahan sistem: '.$e->getMessage());
+            return redirect()->route('kaprodi.project')->with('error', $message);
         }
+    }
+
+    /**
+     * Normalisasi ringkasan quick-create agar UI tidak bergantung pada banyak alias field API.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function normalizeQuickCreateSummary(array $data): array
+    {
+        $project = is_array($data['project'] ?? null) ? $data['project'] : [];
+        $projectId = $data['project_id']
+            ?? $data['id_project']
+            ?? $project['id']
+            ?? $project['id_project']
+            ?? null;
+
+        $snapshot = $this->quickCreateList([
+            $data['snapshot_kalimat'] ?? null,
+            $data['snapshot_kalimats'] ?? null,
+            $data['ringkasan_kalimat'] ?? null,
+            $data['kalimat_otomatis'] ?? null,
+        ]);
+
+        $evidence = $this->quickCreateList([
+            $data['auto_evidence'] ?? null,
+            $data['evidence_auto'] ?? null,
+            $data['auto_evidence_attached'] ?? null,
+        ]);
+
+        $progress = is_array($data['progress'] ?? null) ? $data['progress'] : [];
+        $completionPercent = $data['completion_percent']
+            ?? $data['persentase_kelengkapan']
+            ?? $data['completion']
+            ?? $progress['completion_percent']
+            ?? $progress['progres_total_persen']
+            ?? null;
+
+        $autoAttachSource = $data['auto_attach']
+            ?? $data['ringkasan_auto_attach']
+            ?? $data['auto_attach_log']
+            ?? null;
+        $autoAttach = is_array($autoAttachSource) ? $autoAttachSource : [];
+        $autoAttach['attached'] = $this->quickCreateCount($autoAttach['attached'] ?? $autoAttach['berhasil'] ?? $evidence);
+        $autoAttach['failed'] = $this->quickCreateCount($autoAttach['failed'] ?? $autoAttach['gagal'] ?? ($data['auto_attach_failed'] ?? null));
+
+        $byIndicator = $this->quickCreateList([
+            $data['completion_by_indicator'] ?? null,
+            $data['kelengkapan_per_indikator'] ?? null,
+            $data['progress_per_indikator'] ?? null,
+        ]);
+        if ($byIndicator === []) {
+            $byIndicator = $this->quickCreateCompletionFromSnapshots($snapshot);
+        }
+
+        return [
+            'project_id' => is_scalar($projectId) ? (string) $projectId : null,
+            'snapshot_kalimat' => $snapshot,
+            'auto_evidence' => $evidence,
+            'completion_percent' => is_numeric($completionPercent) ? round((float) $completionPercent, 2) : null,
+            'completion_by_indicator' => $byIndicator,
+            'auto_attach' => $autoAttach,
+            'is_simulation' => (bool) ($data['is_simulation'] ?? $data['is_simulated'] ?? false),
+        ];
+    }
+
+    /**
+     * @param  array<int, mixed>  $candidates
+     * @return array<int, mixed>
+     */
+    protected function quickCreateList(array $candidates): array
+    {
+        foreach ($candidates as $candidate) {
+            if (is_array($candidate)) {
+                if (array_is_list($candidate)) {
+                    return $candidate;
+                }
+
+                foreach (['items', 'data', 'rows', 'list'] as $key) {
+                    if (is_array($candidate[$key] ?? null)) {
+                        return array_is_list($candidate[$key]) ? $candidate[$key] : array_values($candidate[$key]);
+                    }
+                }
+
+                return [$candidate];
+            }
+        }
+
+        return [];
+    }
+
+    protected function quickCreateCount(mixed $value): int
+    {
+        if (is_array($value)) {
+            return count($value);
+        }
+
+        return is_numeric($value) ? (int) $value : 0;
+    }
+
+    /**
+     * @param  array<int, mixed>  $snapshots
+     * @return array<int, array<string, mixed>>
+     */
+    protected function quickCreateCompletionFromSnapshots(array $snapshots): array
+    {
+        $result = [];
+        foreach ($snapshots as $snapshot) {
+            if (! is_array($snapshot)) {
+                continue;
+            }
+
+            $result[] = [
+                'kode_butir' => $snapshot['kode_butir'] ?? $snapshot['kode_indikator'] ?? null,
+                'nama' => $snapshot['nama_indikator'] ?? $snapshot['deskripsi'] ?? null,
+                'terpenuhi' => $snapshot['aspek_terpenuhi'] ?? $snapshot['terpenuhi'] ?? null,
+                'total' => $snapshot['total_aspek'] ?? $snapshot['total'] ?? null,
+                'persentase' => $snapshot['completion_percent'] ?? $snapshot['persentase_kelengkapan'] ?? $snapshot['kelengkapan_persen'] ?? null,
+                'is_simulation' => (bool) ($snapshot['is_simulation'] ?? false),
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Peran pengguna saat ini dari session (tanpa menyimpan credential baru).
+     */
+    protected function currentRole(): string
+    {
+        $user = session('user', []);
+        $role = is_array($user) ? ($user['role'] ?? $user['role_name'] ?? '') : '';
+
+        return strtolower(trim((string) $role));
+    }
+
+    /**
+     * Cek apakah sebuah record user memiliki peran DOSEN.
+     *
+     * API akademik dapat mengirim peran sebagai string tunggal maupun array
+     * role, jadi keduanya dibaca di sini.
+     */
+    protected function userHasDosenRole(mixed $user): bool
+    {
+        if (! is_array($user)) {
+            return false;
+        }
+
+        $roles = [];
+        foreach (['role', 'role_name', 'nama_role'] as $key) {
+            $rawRole = $user[$key] ?? null;
+            if (is_array($rawRole)) {
+                foreach ($rawRole as $role) {
+                    $roles[] = is_array($role)
+                        ? ($role['name'] ?? $role['role'] ?? $role['nama'] ?? null)
+                        : $role;
+                }
+            } elseif ($rawRole !== null) {
+                $roles[] = $rawRole;
+            }
+        }
+
+        foreach (['roles', 'role_names'] as $key) {
+            $rawRoles = $user[$key] ?? null;
+            if (is_array($rawRoles)) {
+                foreach ($rawRoles as $role) {
+                    $roles[] = is_array($role)
+                        ? ($role['name'] ?? $role['role'] ?? $role['nama'] ?? null)
+                        : $role;
+                }
+            } elseif (is_string($rawRoles)) {
+                $roles[] = $rawRoles;
+            }
+        }
+
+        foreach ($roles as $role) {
+            if (is_array($role)) {
+                continue;
+            }
+
+            if (strtolower(trim((string) $role)) === 'dosen') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Ambil user berrole DOSEN dari endpoint akademik /api/users.
+     *
+     * Dokumentasi endpoint belum mencantumkan filter `role` atau `per_page`,
+     * jadi filter DOSEN dan pagination ditangani di sini.
+     *
+     * @return array{users: array<int, array<string, mixed>>, error: string|null}
+     */
+    protected function fetchDosenUsersFromAkademikApi(): array
+    {
+        $token = (string) session('access_token');
+        if ($token === '' || $token === 'local-dev-token') {
+            return [
+                'users' => [],
+                'error' => 'Sesi login akademik belum tersedia atau tidak valid. Silakan login kembali.',
+            ];
+        }
+
+        $users = [];
+        $seenIds = [];
+        $error = null;
+        $page = 1;
+        $lastPage = 1;
+        $maxPages = 20;
+
+        do {
+            try {
+                $response = $this->akademikService->getUserList($page > 1 ? ['page' => $page] : []);
+            } catch (\Throwable) {
+                $error = 'Daftar pengguna dosen tidak dapat dimuat dari API akademik.';
+                break;
+            }
+
+            if (! $response->successful()) {
+                $error = match ($response->status()) {
+                    401 => 'Sesi login akademik tidak valid atau telah berakhir. Silakan login kembali.',
+                    403 => 'Akses daftar pengguna akademik ditolak.',
+                    default => 'Daftar pengguna dosen tidak dapat dimuat dari API akademik.',
+                };
+                break;
+            }
+
+            $payload = $response->json();
+            $payload = is_array($payload) ? $payload : [];
+            $container = $payload['data'] ?? [];
+            $isPaginator = is_array($container) && isset($container['data']) && is_array($container['data']);
+            $pagination = $isPaginator ? $container : $payload;
+            $rawUsers = $isPaginator
+                ? $container['data']
+                : (is_array($container) ? $container : []);
+
+            foreach ($rawUsers as $user) {
+                if (! $this->userHasDosenRole($user)) {
+                    continue;
+                }
+
+                $userId = filter_var($user['id'] ?? null, FILTER_VALIDATE_INT);
+                $nama = $this->extractString($user['nama'] ?? ($user['name'] ?? null), '');
+                if ($userId === false || $userId < 1 || $nama === '' || isset($seenIds[$userId])) {
+                    continue;
+                }
+                $seenIds[$userId] = true;
+
+                $users[] = [
+                    'id' => (int) $userId,
+                    'nama' => $nama,
+                    'email' => $this->extractString($user['email'] ?? null, ''),
+                    'nidn' => $this->extractString($user['nidn'] ?? null, '-'),
+                    'bidang_keahlian' => $this->extractString($user['bidang_keahlian'] ?? null, '-'),
+                    'jabatan' => $this->extractString($user['jabatan_akademik'] ?? ($user['jabatan'] ?? null), '-'),
+                ];
+            }
+
+            $meta = is_array($payload['meta'] ?? null) ? $payload['meta'] : [];
+            $detectedLastPage = (int) ($pagination['last_page'] ?? ($meta['last_page'] ?? 1));
+            $lastPage = $detectedLastPage > 1 ? min($detectedLastPage, $maxPages) : 1;
+            $page++;
+        } while ($page <= $lastPage && $rawUsers !== []);
+
+        if ($users === [] && $error === null) {
+            $error = 'API akademik tidak mengembalikan pengguna berrole DOSEN; penugasan PJ/PIC tidak dapat dibuat.';
+        }
+
+        return ['users' => $users, 'error' => $error];
+    }
+
+    protected function canManageAutoEvidence(): bool
+    {
+        $role = $this->currentRole();
+
+        return str_contains($role, 'admin') || str_contains($role, 'kaprodi');
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $body
+     */
+    protected function apiErrorMessage(int $status, ?array $body, string $fallback): string
+    {
+        $message = is_array($body) ? ($body['message'] ?? null) : null;
+
+        if ($status === 409) {
+            return 'Kalimat otomatis tidak dapat diubah setelah dibuat';
+        }
+
+        if ($status === 401) {
+            return 'Sesi Anda telah berakhir. Silakan masuk kembali.';
+        }
+
+        if ($status === 403) {
+            return 'Anda tidak memiliki izin untuk melakukan aksi ini.';
+        }
+
+        if ($status === 404) {
+            return 'Data indikator atau narasi tidak ditemukan.';
+        }
+
+        if ($status >= 500) {
+            return 'Server akreditasi sedang bermasalah. Silakan coba kembali.';
+        }
+
+        if ($status === 422 && is_array($body) && ! empty($body['errors'])) {
+            $first = collect($body['errors'])->flatten()->first();
+            if (is_string($first) && $first !== '') {
+                return 'Data tidak valid: '.$first;
+            }
+        }
+
+        return is_string($message) && $message !== '' ? $message : $fallback;
     }
 
     /**
@@ -576,25 +950,10 @@ class KaprodiController extends Controller
         $request->merge(['status_project' => $targetStatus]);
 
         $validated = $request->validate([
-            'status_project' => 'required|string|in:Draft,On Progress,Pending,Cancel,Selesai',
-            'nomor_sk_akreditasi' => 'nullable|string|max:255',
-            'tanggal_verifikasi_akreditasi' => 'nullable|date',
+            'status_project' => 'required|string|in:Draft,On Progress,Pending,Cancel,Pengisian,Review,Selesai',
         ]);
 
         $statusProject = $validated['status_project'];
-
-        if ($statusProject === 'Selesai') {
-            if (empty($validated['nomor_sk_akreditasi']) || empty($validated['tanggal_verifikasi_akreditasi'])) {
-                if ($request->wantsJson() || $request->ajax()) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Nomor SK Akreditasi dan Tanggal Verifikasi Akreditasi wajib diisi untuk status Selesai.',
-                    ], 422);
-                }
-
-                return redirect()->back()->with('error', 'Nomor SK Akreditasi dan Tanggal Verifikasi Akreditasi wajib diisi untuk status Selesai.');
-            }
-        }
 
         try {
             $currentData = [];
@@ -626,15 +985,6 @@ class KaprodiController extends Controller
                 'tahun_target_submit' => (int) ($currentData['tahun_target_submit'] ?? date('Y')),
                 'status_project' => $statusProject,
             ];
-
-            if (! empty($validated['nomor_sk_akreditasi'])) {
-                $payload['nomor_sk_akreditasi'] = $validated['nomor_sk_akreditasi'];
-                $payload['nomor_sk'] = $validated['nomor_sk_akreditasi'];
-            }
-            if (! empty($validated['tanggal_verifikasi_akreditasi'])) {
-                $payload['tanggal_verifikasi_akreditasi'] = $validated['tanggal_verifikasi_akreditasi'];
-                $payload['tanggal_sk'] = $validated['tanggal_verifikasi_akreditasi'];
-            }
 
             $response = $this->akreditasiService->updateProjectStatus($id, $payload);
 
@@ -1386,101 +1736,6 @@ class KaprodiController extends Controller
 
         $instrumenList = $apiError === null ? $this->getFormattedInstrumenList(false) : [];
         $picSummary = null;
-        $narrativeSubkriteria = [];
-        $narrativeSubkriteriaError = $apiError;
-
-        $appendSubkriteria = static function (mixed $items) use (&$narrativeSubkriteria): void {
-            if (! is_array($items)) {
-                return;
-            }
-
-            if (isset($items['id'])) {
-                $items = [$items];
-            }
-
-            foreach ($items as $item) {
-                if (is_array($item) && isset($item['id'])) {
-                    $narrativeSubkriteria[(string) $item['id']] = $item;
-                }
-            }
-        };
-
-        foreach (['subkriteria', 'subkriterias'] as $key) {
-            $appendSubkriteria($compositeOverview[$key] ?? []);
-        }
-
-        if ($narrativeSubkriteria === []) {
-            foreach (['kriteria', 'kriterias'] as $key) {
-                $kriteriaItems = $compositeOverview[$key] ?? [];
-                if (! is_array($kriteriaItems)) {
-                    continue;
-                }
-
-                foreach ($kriteriaItems as $kriteria) {
-                    if (is_array($kriteria)) {
-                        $appendSubkriteria($kriteria['subkriteria'] ?? $kriteria['subkriterias'] ?? []);
-                    }
-                }
-            }
-        }
-
-        if ($narrativeSubkriteria === [] && $apiError === null) {
-            $projectInstrumen = $project['instrumen'] ?? null;
-            $instrumentId = $project['id_instrumen']
-                ?? $project['instrumen_id']
-                ?? (is_array($projectInstrumen) ? ($projectInstrumen['id'] ?? null) : null);
-
-            if (is_scalar($instrumentId) && (string) $instrumentId !== '') {
-                try {
-                    $criteriaResponse = $this->akreditasiService->getKriteria([
-                        'id_instrumen' => $instrumentId,
-                    ]);
-
-                    if ($criteriaResponse->successful()) {
-                        $kriteriaItems = $this->extractData($criteriaResponse);
-                        if (is_array($kriteriaItems)) {
-                            foreach ($kriteriaItems as $kriteria) {
-                                if (! is_array($kriteria)) {
-                                    continue;
-                                }
-
-                                $subkriteriaItems = $kriteria['subkriteria'] ?? $kriteria['subkriterias'] ?? [];
-                                if ($subkriteriaItems === [] && isset($kriteria['id'])) {
-                                    try {
-                                        $subkriteriaResponse = $this->akreditasiService->getSubkriterias([
-                                            'id_kriteria' => $kriteria['id'],
-                                        ]);
-
-                                        if ($subkriteriaResponse->successful()) {
-                                            $subkriteriaItems = $this->extractData($subkriteriaResponse);
-                                        } else {
-                                            $narrativeSubkriteriaError = 'Daftar subkriteria gagal dimuat (HTTP '.$subkriteriaResponse->status().').';
-                                        }
-                                    } catch (\Throwable) {
-                                        $narrativeSubkriteriaError = 'Daftar subkriteria tidak dapat dimuat dari server.';
-                                    }
-                                }
-
-                                $appendSubkriteria($subkriteriaItems);
-                            }
-                        }
-
-                        if ($narrativeSubkriteria === [] && $narrativeSubkriteriaError === null) {
-                            $narrativeSubkriteriaError = 'Data subkriteria untuk instrumen project ini belum tersedia.';
-                        }
-                    } else {
-                        $narrativeSubkriteriaError = 'Daftar subkriteria gagal dimuat (HTTP '.$criteriaResponse->status().').';
-                    }
-                } catch (\Throwable) {
-                    $narrativeSubkriteriaError = 'Daftar subkriteria tidak dapat dimuat dari server.';
-                }
-            } else {
-                $narrativeSubkriteriaError = 'Project ini belum memiliki data instrumen untuk memuat subkriteria.';
-            }
-        }
-
-        $narrativeSubkriteria = array_values($narrativeSubkriteria);
-        $narrativeSubkriteriaError ??= 'Daftar subkriteria untuk project ini belum tersedia.';
 
         if ($apiError === null && is_array($compositeOverview['progress'] ?? null)) {
             $picAssignments = $this->loadProjectPicAssignments($id);
@@ -1509,9 +1764,366 @@ class KaprodiController extends Controller
             'instrumenList' => $instrumenList,
             'dashboardProgress' => $dashboardProgress,
             'readiness' => $readiness,
-            'narrativeSubkriteria' => $narrativeSubkriteria,
-            'narrativeSubkriteriaError' => $narrativeSubkriteriaError,
         ]);
+    }
+
+    /**
+     * Daftar indikator satu kriteria untuk kartu progres di detail project.
+     *
+     * Sumber data tetap endpoint /projects/{id}/indicators. Jumlah bukti diambil
+     * sekali dari ringkasan validasi project; bila ringkasan itu gagal, nilai
+     * dikembalikan null dan UI menampilkan "Belum tersedia" (bukan angka karangan).
+     */
+    public function projectIndicators(Request $request, int|string $id): JsonResponse
+    {
+        $filter = $request->query('kriteria');
+        $kriteriaFilter = is_scalar($filter) ? trim((string) $filter) : '';
+
+        try {
+            $response = $this->akreditasiService->getProjectIndicators($id);
+        } catch (\Throwable) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Daftar indikator tidak dapat dimuat. Periksa koneksi lalu coba lagi.',
+            ], 503);
+        }
+
+        if (! $response->successful()) {
+            return response()->json([
+                'success' => false,
+                'message' => $this->apiErrorMessage(
+                    $response->status(),
+                    is_array($response->json()) ? $response->json() : null,
+                    'Daftar indikator project tidak dapat dimuat.',
+                ),
+            ], $response->status() >= 500 ? 502 : $response->status());
+        }
+
+        $payload = $response->json();
+        $items = is_array($payload) ? ($payload['data']['indikator'] ?? null) : null;
+        if (! is_array($items)) {
+            $data = is_array($payload) ? ($payload['data'] ?? null) : null;
+            $items = is_array($data) && array_is_list($data) ? $data : [];
+        }
+
+        $rows = [];
+        $normalizeKode = static function (mixed $value): string {
+            $text = KriteriaLabel::scalar($value) ?? '';
+
+            return mb_strtolower(trim(preg_replace('/^kriteria\s+/i', '', $text) ?? $text));
+        };
+        $kriteriaFilterCore = $normalizeKode($kriteriaFilter);
+        foreach ($items as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+
+            $indicatorId = $item['id'] ?? $item['id_indikator'] ?? null;
+            if (! is_scalar($indicatorId) || (string) $indicatorId === '') {
+                continue;
+            }
+
+            $nestedKriteria = is_array($item['subkriteria']['kriteria'] ?? null)
+                ? $item['subkriteria']['kriteria']
+                : [];
+            $kodeKriteria = KriteriaLabel::scalar($item['kode_kriteria'] ?? ($nestedKriteria['kode_kriteria'] ?? null));
+            $namaKriteria = KriteriaLabel::scalar($item['nama_kriteria'] ?? ($nestedKriteria['nama_kriteria'] ?? null));
+
+            if ($kriteriaFilterCore !== '' && $normalizeKode($kodeKriteria) !== $kriteriaFilterCore) {
+                continue;
+            }
+
+            $kode = KriteriaLabel::scalar($item['kode_butir'] ?? $item['kode_indikator'] ?? null);
+            $judul = KriteriaLabel::scalar(
+                $item['elemen_penilaian']
+                    ?? $item['deskripsi_indikator']
+                    ?? $item['nama_indikator']
+                    ?? $item['label']
+                    ?? null
+            );
+            $jumlahDariApi = $item['jumlah_bukti'] ?? $item['jumlah_evidence'] ?? $item['total_evidence'] ?? null;
+
+            $rows[] = [
+                'id' => (string) $indicatorId,
+                'kode' => $kode ?? '-',
+                'judul' => $judul ?? 'Judul indikator belum tersedia dari API.',
+                'kode_kriteria' => $kodeKriteria,
+                'nama_kriteria' => $namaKriteria,
+                'kriteria_label' => KriteriaLabel::format($kodeKriteria, $namaKriteria),
+                'jumlah_bukti' => is_numeric($jumlahDariApi) ? (int) $jumlahDariApi : null,
+                'status_terisi' => is_numeric($jumlahDariApi) ? ((int) $jumlahDariApi > 0) : null,
+                'narasi_url' => route('kaprodi.narasi', ['project_id' => $id, 'indikator' => $indicatorId]),
+                'penilaian_url' => route('kaprodi.assessment-detail', ['projectId' => $id, 'indikator' => $indicatorId]),
+            ];
+        }
+
+        $evidenceError = false;
+        if ($rows !== []) {
+            $counts = [];
+            $validation = null;
+
+            try {
+                $validation = $this->akreditasiService->getValidationOverview($id);
+            } catch (\Throwable) {
+                $validation = null;
+            }
+
+            if ($validation === null || ! $validation->successful()) {
+                $evidenceError = true;
+            } else {
+                $validationItems = $validation->json('data.items');
+                foreach (is_array($validationItems) ? $validationItems : [] as $validationItem) {
+                    if (! is_array($validationItem)) {
+                        continue;
+                    }
+
+                    $validationId = $validationItem['id_indikator'] ?? $validationItem['id'] ?? null;
+                    if (! is_scalar($validationId) || (string) $validationId === '') {
+                        continue;
+                    }
+
+                    $bukti = is_array($validationItem['bukti'] ?? null) ? $validationItem['bukti'] : [];
+                    $counts[(string) $validationId] = count($bukti);
+                }
+            }
+
+            foreach ($rows as &$row) {
+                if ($evidenceError || ! array_key_exists((string) $row['id'], $counts)) {
+                    $row['jumlah_bukti'] = null;
+                    $row['status_terisi'] = null;
+
+                    continue;
+                }
+
+                $jumlah = (int) $counts[(string) $row['id']];
+                $row['jumlah_bukti'] = $jumlah;
+                $row['status_terisi'] = $jumlah > 0;
+            }
+            unset($row);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'project_id' => (string) $id,
+                'kriteria' => $kriteriaFilter,
+                'total' => count($rows),
+                'indikator' => $rows,
+                'evidence_error' => $evidenceError,
+            ],
+        ]);
+    }
+
+    /**
+     * Halaman pengaturan narasi per indikator untuk Kaprodi.
+     *
+     * Daftar butir diambil dari endpoint indikator milik project. Bila endpoint
+     * tersebut belum tersedia, hierarki instrumen project dipakai sebagai
+     * fallback agar halaman tetap bisa memuat narasi tanpa data rekaan.
+     */
+    public function narasi(Request $request): View
+    {
+        $projects = [];
+        try {
+            $projects = $this->extractData($this->akreditasiService->getProjects());
+        } catch (\Throwable) {
+            // Daftar project kosong ditampilkan lewat empty state di view.
+        }
+
+        $requestedProjectId = $request->query('project_id');
+        $projectId = is_scalar($requestedProjectId) && trim((string) $requestedProjectId) !== ''
+            ? trim((string) $requestedProjectId)
+            : (is_scalar($projects[0]['id'] ?? null) ? (string) $projects[0]['id'] : null);
+
+        $project = [];
+        foreach ($projects as $candidate) {
+            if ((string) ($candidate['id'] ?? '') === (string) $projectId) {
+                $project = $candidate;
+                break;
+            }
+        }
+
+        $scalarText = static function (mixed $value): string {
+            if (is_array($value)) {
+                foreach (['nama', 'nama_prodi', 'nama_program_studi', 'label', 'value'] as $key) {
+                    if (isset($value[$key]) && is_scalar($value[$key])) {
+                        return trim((string) $value[$key]);
+                    }
+                }
+
+                return '';
+            }
+
+            return is_scalar($value) ? trim((string) $value) : '';
+        };
+
+        $indicators = [];
+        $apiError = null;
+
+        if ($projectId !== null && $projectId !== '') {
+            try {
+                $response = $this->akreditasiService->getProjectIndicators($projectId);
+                if ($response->successful()) {
+                    $payload = $response->json();
+                    $items = is_array($payload['data']['indikator'] ?? null) ? $payload['data']['indikator'] : [];
+                    foreach ($items as $item) {
+                        if (! is_array($item)) {
+                            continue;
+                        }
+                        $id = $item['id_indikator'] ?? $item['id'] ?? null;
+                        if (! is_scalar($id) || (string) $id === '') {
+                            continue;
+                        }
+                        $kode = $scalarText($item['kode_butir'] ?? $item['kode_indikator'] ?? null);
+                        $nama = $scalarText($item['label'] ?? $item['elemen_penilaian'] ?? $item['deskripsi_indikator'] ?? null);
+                        $indicators[(string) $id] = [
+                            'id' => (string) $id,
+                            'kode' => $kode !== '' ? $kode : '-',
+                            'nama' => $nama !== '' ? $nama : 'Indikator',
+                            'nama_subkriteria' => $scalarText($item['nama_subkriteria'] ?? null),
+                            'nama_kriteria' => $scalarText($item['nama_kriteria'] ?? null),
+                            'perhitungan' => $this->normalizeNarrativePerhitungan($item['perhitungan'] ?? null) ?? [],
+                        ];
+                    }
+                    $indicators = array_values($indicators);
+                } else {
+                    $apiError = 'Daftar indikator project tidak dapat dimuat (HTTP '.$response->status().').';
+                }
+            } catch (\Throwable) {
+                $apiError = 'Daftar indikator project tidak dapat dimuat. Periksa koneksi lalu coba lagi.';
+            }
+
+            if ($apiError !== null) {
+                try {
+                    $overviewResponse = $this->akreditasiService->getProjectCompositeOverview($projectId);
+                    $overview = $overviewResponse->successful()
+                        ? (array) ($overviewResponse->json()['data'] ?? [])
+                        : [];
+                    $fallback = $this->collectNarrativeIndicators($overview);
+                    $instrumentId = $overview['profil_project']['id_instrumen'] ?? ($project['id_instrumen'] ?? null);
+                    if ($fallback === [] && is_scalar($instrumentId) && (string) $instrumentId !== '') {
+                        $hierarchyResponse = $this->akreditasiService->getInstrumenHierarchy($instrumentId);
+                        if ($hierarchyResponse->successful()) {
+                            $fallback = $this->collectNarrativeIndicators($this->extractData($hierarchyResponse, null));
+                        }
+                    }
+                    if ($fallback !== []) {
+                        $indicators = array_map(
+                            static fn (array $item): array => [
+                                'id' => (string) $item['id'],
+                                'kode' => $scalarText($item['kode'] ?? null) !== '' ? $scalarText($item['kode']) : '-',
+                                'nama' => $scalarText($item['nama'] ?? null) !== '' ? $scalarText($item['nama']) : 'Indikator',
+                                'nama_subkriteria' => '',
+                                'nama_kriteria' => '',
+                                'perhitungan' => [],
+                            ],
+                            $fallback
+                        );
+                        $apiError = null;
+                    }
+                } catch (\Throwable) {
+                    // Empty state di view memakai pesan error endpoint indikator.
+                }
+            }
+        } else {
+            $apiError = 'Project akreditasi belum tersedia.';
+        }
+
+        $narrativeIndicatorsError = $apiError
+            ?? ($indicators === [] ? 'Butir indikator pada project ini belum tersedia dari API.' : null);
+
+        $narrativePerhitungan = [];
+        foreach ($indicators as $indicator) {
+            if (($indicator['perhitungan'] ?? []) === []) {
+                continue;
+            }
+            $narrativePerhitungan[(string) $indicator['id']] = $indicator['perhitungan'];
+        }
+
+        return view('pages.kaprodi.narasi', [
+            'projects' => $projects,
+            'projectId' => $projectId,
+            'project' => $project,
+            'namaProject' => $scalarText($project['nama_project'] ?? null) !== ''
+                ? $scalarText($project['nama_project'])
+                : 'Project Akreditasi',
+            'namaProgramStudi' => $scalarText($project['program_studi'] ?? null),
+            'narrativeIndicators' => $indicators,
+            'narrativeIndicatorsError' => $narrativeIndicatorsError,
+            'narrativePerhitungan' => $narrativePerhitungan,
+            'canManageAutoEvidence' => $this->canManageAutoEvidence(),
+        ]);
+    }
+
+    /**
+     * Kumpulkan daftar indikator dari struktur composite overview project.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected function collectNarrativeIndicators(mixed $source): array
+    {
+        $found = [];
+        $stack = [];
+        if (is_array($source)) {
+            if (array_is_list($source)) {
+                foreach ($source as $entry) {
+                    if (is_array($entry)) {
+                        $stack[] = $entry;
+                    }
+                }
+            } else {
+                $stack[] = $source;
+            }
+        }
+        $descendKeys = [
+            'indikator', 'indikators', 'indicators', 'butir', 'butirs',
+            'kriterias', 'kriteria', 'subkriteria', 'subkriterias',
+            'items', 'data', 'rows', 'list',
+        ];
+
+        while ($stack !== []) {
+            $node = array_pop($stack);
+            if (! is_array($node)) {
+                continue;
+            }
+
+            $id = $node['id'] ?? $node['id_indikator'] ?? null;
+            $hasIndicatorFields = isset($node['kode_butir'])
+                || isset($node['kode_indikator'])
+                || isset($node['nama_indikator'])
+                || isset($node['deskripsi_indikator'])
+                || isset($node['kode'])
+                || isset($node['nama']);
+
+            if (is_scalar($id) && $hasIndicatorFields) {
+                $key = (string) $id;
+                $found[$key] = [
+                    'id' => $key,
+                    'kode' => $node['kode_butir'] ?? $node['kode_indikator'] ?? ($node['kode'] ?? null),
+                    'nama' => $node['nama_indikator']
+                        ?? $node['deskripsi_indikator']
+                        ?? $node['nama']
+                        ?? ($node['deskripsi'] ?? null),
+                ];
+            }
+
+            foreach ($descendKeys as $key) {
+                $child = $node[$key] ?? null;
+                if (is_array($child)) {
+                    if (array_is_list($child)) {
+                        foreach ($child as $entry) {
+                            if (is_array($entry)) {
+                                $stack[] = $entry;
+                            }
+                        }
+                    } else {
+                        $stack[] = $child;
+                    }
+                }
+            }
+        }
+
+        return array_values($found);
     }
 
     protected function projectOverviewErrorMessage(int $status): string
@@ -1523,6 +2135,96 @@ class KaprodiController extends Controller
             408, 504 => 'Server terlalu lama merespons. Silakan coba kembali.',
             default => 'Ringkasan project tidak dapat dimuat (HTTP '.$status.'). Silakan coba kembali.',
         };
+    }
+
+    /**
+     * Proxy ringkasan data akreditasi untuk komponen Data Summary.
+     *
+     * Contract frontend memakai data.pending dan data.meta.is_simulation.
+     * Backend saat ini mengirim pending di dalam data.meta, jadi proxy
+     * menormalisasikannya tanpa mengubah angka yang diterima dari API.
+     */
+    public function dataSummary(int|string $project_id): JsonResponse
+    {
+        $role = strtolower((string) (session('user.role') ?? session('user.role_name') ?? ''));
+        if (! str_contains($role, 'kaprodi') && ! str_contains($role, 'admin')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hanya Kaprodi yang dapat melihat ringkasan data ini.',
+                'data' => null,
+            ], 403);
+        }
+
+        try {
+            $response = $this->akreditasiService->getDataSummary($project_id);
+        } catch (\Throwable $e) {
+            Log::warning('Kaprodi data summary request failed', [
+                'project_id' => (string) $project_id,
+                'error_type' => get_debug_type($e),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Ringkasan data tidak dapat dimuat.',
+                'data' => null,
+            ], 502);
+        }
+
+        $payload = $response->json();
+        $backendMessage = is_array($payload) && is_string($payload['message'] ?? null)
+            ? trim($payload['message'])
+            : '';
+        $message = $backendMessage !== '' ? $backendMessage : 'Ringkasan data tidak dapat dimuat.';
+
+        if (! $response->successful() || ! is_array($payload)) {
+            return response()->json([
+                'success' => false,
+                'message' => $message,
+                'data' => null,
+            ], $response->status());
+        }
+
+        $data = is_array($payload['data'] ?? null) ? $payload['data'] : null;
+        if (($payload['success'] ?? false) !== true || $data === null) {
+            return response()->json([
+                'success' => false,
+                'message' => $message,
+                'data' => null,
+            ], 502);
+        }
+
+        $pending = $data['pending'] ?? (is_array($data['meta'] ?? null) ? ($data['meta']['pending'] ?? null) : null);
+        if (is_array($pending)) {
+            $pending = array_values(array_filter(
+                $pending,
+                static fn (mixed $item): bool => is_string($item) && trim($item) !== '',
+            ));
+        } elseif (is_string($pending)) {
+            $pending = trim($pending);
+            if ($pending === '') {
+                $pending = null;
+            }
+        } else {
+            $pending = null;
+        }
+        $data['pending'] = $pending;
+
+        if (! is_array($data['meta'] ?? null)) {
+            $data['meta'] = [];
+        }
+        if (is_array($payload['meta'] ?? null)) {
+            foreach (['is_simulation', 'pending'] as $metaKey) {
+                if (! array_key_exists($metaKey, $data['meta']) && array_key_exists($metaKey, $payload['meta'])) {
+                    $data['meta'][$metaKey] = $payload['meta'][$metaKey];
+                }
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $backendMessage !== '' ? $backendMessage : 'Ringkasan data akreditasi berhasil diambil',
+            'data' => $data,
+        ]);
     }
 
     public function compositeOverview(Request $request, int|string $id): JsonResponse
@@ -1551,6 +2253,9 @@ class KaprodiController extends Controller
         }
     }
 
+    /**
+     * @deprecated: gunakan indikatorNarrativeTemplate().
+     */
     public function subkriteriaNarrativeTemplate(int|string $projectId, int|string $subkriteriaId): JsonResponse
     {
         try {
@@ -1569,6 +2274,9 @@ class KaprodiController extends Controller
         }
     }
 
+    /**
+     * @deprecated: gunakan updateIndikatorNarrative().
+     */
     public function updateSubkriteriaNarrative(Request $request, int|string $projectId, int|string $subkriteriaId): JsonResponse
     {
         $payload = $request->except(['_token', '_method']);
@@ -1590,21 +2298,472 @@ class KaprodiController extends Controller
     }
 
     /**
+     * Template narasi per indikator: kalimat otomatis read-only, aspek bernomor, syarat unggul.
+     */
+    public function indikatorNarrativeTemplate(int|string $projectId, int|string $indicatorId): JsonResponse
+    {
+        try {
+            $response = $this->akreditasiService->getIndikatorNarrativeTemplate($projectId, $indicatorId);
+            $body = $response->json();
+
+            if (! $response->successful()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $this->apiErrorMessage($response->status(), is_array($body) ? $body : null, 'Template narasi tidak dapat dimuat.'),
+                ], $response->status());
+            }
+
+            $data = is_array($body) ? ($body['data'] ?? $body) : [];
+
+            return response()->json([
+                'success' => true,
+                'message' => is_array($body) ? ($body['message'] ?? null) : null,
+                'data' => $this->normalizeNarrativeTemplate(is_array($data) ? $data : []),
+            ]);
+        } catch (\Throwable) {
+            return response()->json(['success' => false, 'message' => 'Tidak dapat terhubung ke server.'], 503);
+        }
+    }
+
+    /**
+     * Simpan narasi PIC dan kumpulan bukti PIC. Kalimat otomatis tidak pernah dikirim ke API.
+     * Field link_evidence lama tetap diterima untuk kompatibilitas data lama.
+     */
+    public function updateIndikatorNarrative(Request $request, int|string $projectId, int|string $indicatorId): JsonResponse
+    {
+        if ($request->has('kalimat_otomatis') || $request->has('kalimatOtomatis')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kalimat otomatis tidak dapat diubah setelah dibuat',
+            ], 409);
+        }
+
+        $payload = [];
+        foreach (['narasi_pic', 'link_evidence', 'catatan_revisi'] as $key) {
+            if ($request->exists($key)) {
+                $payload[$key] = $request->input($key);
+            }
+        }
+        if ($request->exists('link_evidence_pic')) {
+            $payload['link_evidence'] = $request->input('link_evidence_pic');
+        }
+        if ($request->exists('evidences') && ! is_array($request->input('evidences'))) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Field evidences harus berupa array tautan bukti.',
+                'errors' => ['evidences' => ['Field evidences harus berupa array.']],
+            ], 422);
+        }
+        if ($request->exists('evidences')) {
+            $evidences = $this->normalizeEvidenceLinkList($request->input('evidences'));
+            $payload['evidences'] = $evidences;
+            if (! array_key_exists('link_evidence', $payload)) {
+                $payload['link_evidence'] = $evidences[0] ?? '';
+            }
+        }
+
+        if (! array_key_exists('narasi_pic', $payload)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Narasi PIC wajib dikirim.',
+                'errors' => ['narasi_pic' => ['Field narasi_pic wajib diisi.']],
+            ], 422);
+        }
+
+        try {
+            $response = $this->akreditasiService->updateIndikatorNarrative($projectId, $indicatorId, $payload);
+            $body = $response->json();
+
+            if (! $response->successful()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $this->apiErrorMessage($response->status(), is_array($body) ? $body : null, 'Narasi PIC gagal disimpan.'),
+                    'errors' => is_array($body) ? ($body['errors'] ?? null) : null,
+                ], $response->status());
+            }
+
+            return response()->json(is_array($body) ? $body : [
+                'success' => true,
+                'message' => 'Narasi PIC berhasil disimpan.',
+            ]);
+        } catch (\Throwable) {
+            return response()->json(['success' => false, 'message' => 'Tidak dapat terhubung ke server.'], 503);
+        }
+    }
+
+    /**
+     * Bukti API dan bukti PIC untuk satu indikator.
+     */
+    public function autoEvidence(int|string $projectId, int|string $indicatorId): JsonResponse
+    {
+        try {
+            $response = $this->akreditasiService->getAutoEvidence($projectId, $indicatorId);
+            $body = $response->json();
+
+            if (! $response->successful()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $this->apiErrorMessage($response->status(), is_array($body) ? $body : null, 'Bukti otomatis tidak dapat dimuat.'),
+                ], $response->status());
+            }
+
+            return response()->json(is_array($body) ? $body : ['success' => true, 'data' => []]);
+        } catch (\Throwable) {
+            return response()->json(['success' => false, 'message' => 'Tidak dapat terhubung ke server.'], 503);
+        }
+    }
+
+    /**
+     * Auto-attach bukti API secara idempoten. Hanya Administrator/Kaprodi.
+     */
+    public function attachAutoEvidence(Request $request, int|string $projectId): JsonResponse
+    {
+        if (! $this->canManageAutoEvidence()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hanya Administrator atau Kaprodi yang dapat menjalankan auto-attach.',
+            ], 403);
+        }
+
+        return $this->sendAutoEvidenceAction(
+            fn (): Response => $this->akreditasiService->attachAutoEvidence(
+                $projectId,
+                $request->only(['id_indikator', 'indikator_ids', 'kode_butir'])
+            ),
+            'Auto-attach bukti berhasil dijalankan.'
+        );
+    }
+
+    /**
+     * Refresh snapshot bukti API (audit), tanpa menyentuh narasi PIC. Hanya Administrator/Kaprodi.
+     */
+    public function refreshAutoEvidence(Request $request, int|string $projectId): JsonResponse
+    {
+        if (! $this->canManageAutoEvidence()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hanya Administrator atau Kaprodi yang dapat menyegarkan bukti otomatis.',
+            ], 403);
+        }
+
+        return $this->sendAutoEvidenceAction(
+            fn (): Response => $this->akreditasiService->refreshAutoEvidence(
+                $projectId,
+                $request->only(['id_indikator', 'indikator_ids', 'kode_butir', 'alasan'])
+            ),
+            'Snapshot bukti otomatis berhasil disegarkan.'
+        );
+    }
+
+    /**
+     * @param  callable(): Response  $action
+     */
+    protected function sendAutoEvidenceAction(callable $action, string $fallbackMessage): JsonResponse
+    {
+        try {
+            $response = $action();
+            $body = $response->json();
+
+            if (! $response->successful()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $this->apiErrorMessage($response->status(), is_array($body) ? $body : null, $fallbackMessage),
+                    'errors' => is_array($body) ? ($body['errors'] ?? null) : null,
+                ], $response->status());
+            }
+
+            return response()->json(is_array($body) ? $body : [
+                'success' => true,
+                'message' => $fallbackMessage,
+            ]);
+        } catch (\Throwable) {
+            return response()->json(['success' => false, 'message' => 'Tidak dapat terhubung ke server.'], 503);
+        }
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function normalizeEvidenceLinkList(mixed $value): array
+    {
+        $items = is_array($value) ? (array_is_list($value) ? $value : [$value]) : [];
+        $links = [];
+
+        foreach ($items as $item) {
+            $link = is_string($item) ? trim($item) : '';
+            if ($link === '' || strlen($link) > 2048 || filter_var($link, FILTER_VALIDATE_URL) === false) {
+                continue;
+            }
+            if (! in_array($link, $links, true)) {
+                $links[] = $link;
+            }
+        }
+
+        return array_slice($links, 0, 20);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    protected function normalizeEvidenceRows(mixed $evidence): array
+    {
+        if (! is_array($evidence)) {
+            return [];
+        }
+
+        $rows = [];
+        $walk = function (mixed $value) use (&$walk, &$rows): void {
+            if (! is_array($value)) {
+                return;
+            }
+            if (! array_is_list($value)) {
+                foreach (['api', 'pic', 'auto', 'evidence', 'evidences'] as $key) {
+                    if (array_key_exists($key, $value)) {
+                        $walk($value[$key]);
+                    }
+                }
+            }
+            foreach (array_is_list($value) ? $value : [$value] as $candidate) {
+                if (is_string($candidate)) {
+                    $link = trim($candidate);
+                    if ($link !== '') {
+                        $rows[] = ['link_evidence' => $link];
+                    }
+
+                    continue;
+                }
+                if (! is_array($candidate)) {
+                    continue;
+                }
+                $link = $candidate['link_evidence'] ?? $candidate['link'] ?? $candidate['url'] ?? null;
+                if (is_string($link) && trim($link) !== '') {
+                    $rows[] = array_merge($candidate, ['link_evidence' => trim($link)]);
+                }
+            }
+        };
+        $walk($evidence);
+
+        $seen = [];
+        $result = [];
+        foreach ($rows as $row) {
+            $link = (string) ($row['link_evidence'] ?? '');
+            if (isset($seen[$link])) {
+                continue;
+            }
+            $seen[$link] = true;
+            $result[] = $row;
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function normalizeNarrativeTemplate(array $data): array
+    {
+        $kalimat = $data['kalimat_otomatis'] ?? $data['kalimatOtomatis'] ?? $data['kalimat'] ?? null;
+        if (is_array($kalimat)) {
+            $candidates = array_is_list($kalimat) ? $kalimat : [$kalimat];
+            $kalimat = null;
+            foreach ($candidates as $candidate) {
+                if (! is_array($candidate)) {
+                    continue;
+                }
+                $teks = $candidate['teks'] ?? $candidate['text'] ?? $candidate['narasi'] ?? null;
+                if (is_string($teks) && $teks !== '') {
+                    $kalimat = $teks;
+                    break;
+                }
+            }
+        }
+        $aspek = $data['aspek'] ?? $data['aspeks'] ?? $data['indikator_aspek'] ?? $data['kelengkapan_aspek'] ?? [];
+        $canEdit = is_array($data['can_edit'] ?? null) ? $data['can_edit'] : [];
+        $evidence = is_array($data['evidence'] ?? null) ? $data['evidence'] : [];
+        $picEvidence = is_array($evidence['pic'] ?? null) ? $evidence['pic'] : [];
+        $firstPic = array_is_list($picEvidence) ? ($picEvidence[0] ?? null) : null;
+        $firstPic = is_array($firstPic) ? $firstPic : [];
+        $allEvidences = $this->normalizeEvidenceRows($data['evidences'] ?? $evidence);
+        $picSource = is_array($evidence['pic'] ?? null) && $evidence['pic'] !== []
+            ? $evidence['pic']
+            : ($data['pic_evidences'] ?? []);
+        $picEvidences = $this->normalizeEvidenceRows($picSource);
+        if ($picEvidences === []) {
+            $picEvidences = array_values(array_filter(
+                $allEvidences,
+                fn (array $row): bool => strtolower((string) ($row['sumber'] ?? '')) === 'pic'
+            ));
+        }
+        $firstPicLink = $data['link_evidence_pic']
+            ?? $data['link_evidence']
+            ?? $firstPic['link_evidence']
+            ?? $firstPic['link']
+            ?? $firstPic['url']
+            ?? ($picEvidences[0]['link_evidence'] ?? null);
+        $template = is_array($data['template'] ?? null) ? $data['template'] : null;
+        $perhitungan = $this->normalizeNarrativePerhitungan(
+            $data['perhitungan'] ?? ($template['indikator']['perhitungan'] ?? null)
+        );
+        $fallback = $template === null;
+        if (array_key_exists('template_fallback', $data)) {
+            $fallback = (bool) $data['template_fallback'];
+        } elseif (array_key_exists('fallback', $data)) {
+            $fallback = (bool) $data['fallback'];
+        }
+
+        return [
+            'id_indikator' => $data['id_indikator'] ?? $data['id_indicator'] ?? $data['indicator_id'] ?? null,
+            'kode_butir' => $data['kode_butir'] ?? $data['kode_indikator'] ?? null,
+            'template' => $template === null ? null : $this->normalizeNarasiTemplateEntry($template),
+            'perhitungan' => $perhitungan,
+            'template_fallback' => $fallback,
+            'alasan_fallback' => $data['alasan_fallback'] ?? null,
+            'kalimat_otomatis' => is_string($kalimat) ? $kalimat : null,
+            'aspek' => is_array($aspek) ? array_values($aspek) : [],
+            'syarat_unggul' => $data['syarat_unggul'] ?? $data['syaratUnggul'] ?? null,
+            'status_kalimat' => $data['status_kalimat'] ?? $data['status'] ?? null,
+            'narasi_pic' => $data['narasi_pic'] ?? '',
+            'narasi_lengkap' => $data['narasi_lengkap'] ?? null,
+            'link_evidence_pic' => $firstPicLink,
+            'evidences' => $allEvidences,
+            'pic_evidences' => $picEvidences,
+            'evidence' => $evidence,
+            'can_edit' => [
+                'kalimat_otomatis' => (bool) ($canEdit['kalimat_otomatis'] ?? false),
+                'narasi_pic' => (bool) ($canEdit['narasi_pic'] ?? true),
+                'link_evidence_pic' => (bool) ($canEdit['link_evidence_pic'] ?? true),
+            ],
+            'is_simulation' => (bool) ($data['is_simulation'] ?? $data['is_simulated'] ?? false),
+        ];
+    }
+
+    /**
+     * Normalisasi kontrak perhitungan per indikator dari API.
+     *
+     * Nilai kosong sengaja dibiarkan null/kosong supaya frontend menampilkan
+     * empty state, bukan mengarang formula, angka, atau alasan.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function normalizeNarrativePerhitungan(mixed $value): ?array
+    {
+        if (! is_array($value) || $value === []) {
+            return null;
+        }
+
+        $normalized = [];
+        $textKeys = [
+            'mode', 'kategori', 'status', 'rule', 'kode_rule', 'kode_butir',
+            'sumber_kode', 'elemen_penilaian', 'formula', 'alasan', 'catatan',
+        ];
+        foreach ($textKeys as $key) {
+            if (! array_key_exists($key, $value)) {
+                continue;
+            }
+            $item = $value[$key];
+            if ($item === null) {
+                $normalized[$key] = null;
+            } elseif (is_scalar($item)) {
+                $normalized[$key] = trim((string) $item);
+            }
+        }
+
+        foreach (['sumber_data', 'field_input'] as $key) {
+            if (! array_key_exists($key, $value)) {
+                continue;
+            }
+            $item = $value[$key];
+            $normalized[$key] = match (true) {
+                is_array($item) => array_values($item),
+                $item === null => null,
+                default => [$item],
+            };
+        }
+
+        if (array_key_exists('threshold', $value)) {
+            $normalized['threshold'] = $value['threshold'];
+        }
+        foreach (['butuh_verifikasi_manual', 'dapat_disimulasi'] as $key) {
+            if (array_key_exists($key, $value)) {
+                $normalized[$key] = (bool) $value[$key];
+            }
+        }
+
+        return $normalized === [] ? null : $normalized;
+    }
+
+    /**
+     * Normalisasi satu template narasi per indikator tanpa mengarang nilai kosong.
+     *
+     * @param  array<string, mixed>  $template
+     * @return array<string, mixed>
+     */
+    protected function normalizeNarasiTemplateEntry(array $template): array
+    {
+        $asText = static function (mixed $value): ?string {
+            return is_scalar($value) ? (string) $value : null;
+        };
+        $asList = static function (mixed $value): array {
+            return is_array($value) ? array_values($value) : [];
+        };
+
+        return [
+            'id' => $template['id'] ?? null,
+            'id_indikator' => $template['id_indikator'] ?? $template['id_indicator'] ?? null,
+            'id_subkriteria' => $template['id_subkriteria'] ?? null,
+            'kode_butir' => $template['kode_butir'] ?? $template['kode_indikator'] ?? null,
+            'kategori_data' => $asText($template['kategori_data'] ?? null),
+            'nama_template' => $asText($template['nama_template'] ?? null),
+            'template_tersedia' => $asText($template['template_tersedia'] ?? null),
+            'template_tidak_tersedia' => $asText($template['template_tidak_tersedia'] ?? null),
+            'template_kalimat_otomatis' => $asText($template['template_kalimat_otomatis'] ?? null),
+            'field_mapping' => $asList($template['field_mapping'] ?? []),
+            'aspek_mapping' => $asList($template['aspek_mapping'] ?? []),
+            'sumber_data' => $asList($template['sumber_data'] ?? []),
+            'endpoint' => $asList($template['endpoint'] ?? []),
+            'prioritas' => $template['prioritas'] ?? null,
+            'is_active' => array_key_exists('is_active', $template) ? (bool) $template['is_active'] : null,
+            'indikator' => is_array($template['indikator'] ?? null) ? $template['indikator'] : null,
+        ];
+    }
+
+    /**
      * Tampilkan halaman Plotting Tim Akreditasi.
      */
     public function plotting(Request $request): View
     {
-        $projects = $this->extractData($this->akreditasiService->getProjects());
+        $dataErrors = [];
+
+        $projectsResponse = $this->akreditasiService->getProjects();
+        $projects = $this->extractData($projectsResponse);
+        if (! $projectsResponse->successful() || ! is_array($projects)) {
+            $projects = [];
+            $dataErrors[] = 'Daftar project akreditasi tidak dapat dimuat dari server.';
+        }
+
+        $projectId = (string) $request->query('project_id', (string) ($projects[0]['id'] ?? ''));
+
         $rawKriteria = $this->extractData($this->akreditasiService->getKriteria());
         $rawIndikator = $this->extractData($this->akreditasiService->getIndikator());
-
-        $projectId = (string) $request->query('project_id', $projects[0]['id'] ?? '1');
+        if (! is_array($rawKriteria) || ! is_array($rawIndikator)) {
+            $dataErrors[] = 'Master kriteria/indikator tidak dapat dimuat dari server.';
+            $rawKriteria = is_array($rawKriteria) ? $rawKriteria : [];
+            $rawIndikator = is_array($rawIndikator) ? $rawIndikator : [];
+        }
 
         $mappingTim = [];
-        try {
-            $mappingTim = $this->extractData($this->akreditasiService->getMappingTim(['project_id' => $projectId]));
-        } catch (\Throwable $e) {
-            $mappingTim = [];
+        if ($projectId !== '') {
+            try {
+                $mappingResponse = $this->akreditasiService->getMappingTim(['project_id' => $projectId]);
+                if ($mappingResponse->successful()) {
+                    $mappingTim = $this->extractData($mappingResponse);
+                } else {
+                    $dataErrors[] = 'Penugasan tim tidak dapat dimuat dari server.';
+                }
+            } catch (\Throwable) {
+                $dataErrors[] = 'Koneksi ke server penugasan tim gagal.';
+            }
         }
         if (is_array($mappingTim) && isset($mappingTim['data']) && is_array($mappingTim['data'])) {
             $mappingTim = $mappingTim['data'];
@@ -1616,230 +2775,161 @@ class KaprodiController extends Controller
                     || (string) ($mapping['id_project'] ?? $mapping['project_id'] ?? $mapping['project']['id']) === $projectId),
         )) : [];
 
-        // Ambil data dosen dari API Kelompok 2 Tridharma atau fallback ke GET /external/dosen
-        $dosenList = [];
-        try {
-            $resDosen = $this->tridharmaService->getDosenList(['per_page' => 100]);
-            if ($resDosen->successful()) {
-                $rawDosen = $resDosen->json('data') ?? [];
-                $dosenList = isset($rawDosen['data']) && is_array($rawDosen['data']) ? $rawDosen['data'] : (is_array($rawDosen) ? $rawDosen : []);
-            }
-        } catch (\Throwable $e) {
-            $dosenList = [];
+        // Penugasan PJ/PIC hanya boleh ditujukan ke user dengan role DOSEN.
+        // Sumber daftar dan validasi penugasan sama-sama /api/users dengan token login.
+        // Filter role dan pagination ditangani lokal karena /api/users belum
+        // mendokumentasikan query `role` maupun `per_page`.
+        $dosenResult = $this->fetchDosenUsersFromAkademikApi();
+        $dosenList = $dosenResult['users'];
+        if ($dosenResult['error'] !== null) {
+            $dataErrors[] = $dosenResult['error'];
         }
 
-        // Fallback ke GET /api/v1/external/dosen jika Tridharma kosong
-        if (empty($dosenList)) {
-            try {
-                $resExternal = $this->akreditasiService->getExternalDosen(['per_page' => 100]);
-                if ($resExternal->successful()) {
-                    $rawExternal = $resExternal->json('data') ?? [];
-                    $dosenList = isset($rawExternal['data']) && is_array($rawExternal['data'])
-                        ? $rawExternal['data']
-                        : (is_array($rawExternal) ? $rawExternal : []);
-                }
-            } catch (\Throwable $e) {
-                $dosenList = [];
+        $dosenNames = [];
+        foreach ($dosenList as $dosen) {
+            $dosenId = (int) ($dosen['id'] ?? 0);
+            if ($dosenId > 0 && ($dosen['nama'] ?? '') !== '') {
+                $dosenNames[$dosenId] = (string) $dosen['nama'];
             }
-        }
-
-        // Fallback ke API Akademik jika Tridharma belum mengembalikan data
-        if (empty($dosenList)) {
-            try {
-                $resAkademik = $this->akademikService->getDosenList(['per_page' => 100]);
-                if ($resAkademik->successful()) {
-                    $rawDosen = $resAkademik->json('data') ?? [];
-                    $dosenList = isset($rawDosen['data']) && is_array($rawDosen['data']) ? $rawDosen['data'] : (is_array($rawDosen) ? $rawDosen : []);
-                }
-            } catch (\Throwable $e) {
-                $dosenList = [];
-            }
-        }
-
-        if (empty($dosenList)) {
-            $dosenList = [
-                ['id' => 1, 'nama' => 'Prof. Dr. Ir. KURNIANINGSIH S.T., M.T.', 'nidn' => '0026047903', 'bidang_keahlian' => 'Artificial Intelligence & Machine Learning', 'jabatan' => 'Guru Besar'],
-                ['id' => 2, 'nama' => 'KUWAT SANTOSO M.Kom.', 'nidn' => '0419078404', 'bidang_keahlian' => 'Rekayasa Perangkat Lunak & Sistem Terdistribusi', 'jabatan' => 'Lektor'],
-                ['id' => 3, 'nama' => 'Dr. LILIEK TRIYONO S.T., M.Kom.', 'nidn' => '0620048402', 'bidang_keahlian' => 'Jaringan Komputer & Cyber Security', 'jabatan' => 'Lektor Kepala'],
-                ['id' => 4, 'nama' => 'MARDIYONO S.Kom., M.Sc.', 'nidn' => '0011037401', 'bidang_keahlian' => 'Data Science & Big Data Analytics', 'jabatan' => 'Lektor'],
-                ['id' => 5, 'nama' => 'SARNO S.T., M.T.', 'nidn' => '0028118705', 'bidang_keahlian' => 'Keamanan Siber & Kriptografi Terapan', 'jabatan' => 'Asisten Ahli'],
-                ['id' => 6, 'nama' => 'SLAMET HANDOKO S.T., M.Kom.', 'nidn' => '0031129001', 'bidang_keahlian' => 'Tata Kelola TI & Manajemen Proyek', 'jabatan' => 'Asisten Ahli'],
-                ['id' => 7, 'nama' => 'TRISNO CAHYO S.Pd., M.Cs.', 'nidn' => '0019048902', 'bidang_keahlian' => 'Web & Mobile Engineering', 'jabatan' => 'Asisten Ahli'],
-                ['id' => 8, 'nama' => 'SUROSO S.Kom., M.Kom.', 'nidn' => '0022068603', 'bidang_keahlian' => 'Sistem Informasi Enterprise & Basis Data', 'jabatan' => 'Lektor'],
-            ];
-        } else {
-            $dosenList = array_map(function ($d) {
-                return [
-                    'id' => $d['id_dosen'] ?? ($d['id'] ?? null),
-                    'nama' => $this->extractString($d['nama'] ?? ($d['nama_dosen'] ?? ($d['name'] ?? ($d['nama_lengkap'] ?? null))), 'Dosen'),
-                    'nidn' => $this->extractString($d['nidn'] ?? ($d['nip'] ?? ($d['nip_nidn'] ?? null)), '-'),
-                    'bidang_keahlian' => $this->extractString($d['bidang_keahlian'] ?? ($d['bidang_keahlian_name'] ?? ($d['keahlian'] ?? ($d['bidang_minat'] ?? null))), 'Teknologi Rekayasa Komputer'),
-                    'jabatan' => $this->extractString($d['jabatan_akademik'] ?? ($d['jabatan_fungsional'] ?? ($d['jabatan'] ?? null)), 'Dosen Tetap'),
-                ];
-            }, $dosenList);
         }
 
         $apiAssignments = [];
         foreach ($mappingTim as $mapping) {
-            $code = $mapping['indikator']['kode_indikator'] ?? null;
+            $code = $mapping['indikator']['kode_indikator'] ?? ($mapping['indikator']['kode_butir'] ?? null);
             $role = strtolower((string) ($mapping['role'] ?? ''));
-            $userName = $mapping['user']['nama'] ?? null;
-            if ($code && in_array($role, ['pj', 'pic'], true) && $userName) {
-                $apiAssignments[$code] ??= ['pj' => null, 'pic' => null];
-                $apiAssignments[$code][$role] = $userName;
+            $userId = (int) ($mapping['id_user'] ?? 0);
+            if (! $code || ! in_array($role, ['pj', 'pic'], true) || $userId < 1) {
+                continue;
             }
+            $apiAssignments[$code] ??= ['pj' => null, 'pic' => null];
+            $apiAssignments[$code][$role] = $dosenNames[$userId] ?? "User #{$userId}";
+            $apiAssignments[$code][$role.'_id'] = $userId;
+            $apiAssignments[$code][$role.'_mapping_id'] = $mapping['id'] ?? null;
         }
 
-        // ── Fitur Kaprodi Mandiri: Kaprodi dapat menugaskan dirinya sendiri sebagai PIC ──
-        // Tambahkan akun Kaprodi yang sedang login ke dalam daftar dosen jika belum ada
-        $currentUser = session('user', []);
-        $kaprodiName = $currentUser['nama'] ?? ($currentUser['name'] ?? null);
-        $kaprodiNidn = $currentUser['nidn'] ?? ($currentUser['nip'] ?? null);
-        $kaprodiRole = strtolower((string) ($currentUser['role'] ?? ($currentUser['role_name'] ?? '')));
+        $assignments = $apiAssignments;
 
-        if ($kaprodiName && str_contains($kaprodiRole, 'kaprodi')) {
-            $alreadyInList = false;
-            foreach ($dosenList as &$d) {
-                $existingName = strtolower(trim((string) ($d['nama'] ?? '')));
-                $cleanKaprodi = strtolower(trim($kaprodiName));
-                if ($existingName === $cleanKaprodi
-                    || str_contains($existingName, $cleanKaprodi)
-                    || str_contains($cleanKaprodi, $existingName)) {
-                    $alreadyInList = true;
-                    $d['jabatan'] = 'Kaprodi TRK';
-                    break;
+        // Susun struktur plotting dari master kriteria/indikator API (bukan daftar K1..K9 statis).
+        $subKriteriaToKriteria = [];
+        foreach ($rawKriteria as $kriteria) {
+            if (! is_array($kriteria)) {
+                continue;
+            }
+            $kodeKriteria = (string) ($kriteria['kode_kriteria'] ?? $kriteria['kode'] ?? '');
+            $namaKriteria = (string) ($kriteria['nama_kriteria'] ?? $kriteria['nama'] ?? $kodeKriteria);
+            $subs = $kriteria['subkriteria'] ?? $kriteria['subkriterias'] ?? [];
+            if (! is_array($subs)) {
+                continue;
+            }
+            foreach ($subs as $sub) {
+                if (! is_array($sub) || ! isset($sub['id'])) {
+                    continue;
                 }
-            }
-            unset($d);
-
-            if (! $alreadyInList) {
-                array_unshift($dosenList, [
-                    'id' => $currentUser['id'] ?? 0,
-                    'nama' => $kaprodiName.' (Kaprodi)',
-                    'nidn' => $kaprodiNidn ?? '-',
-                    'bidang_keahlian' => 'Kaprodi — Butir Strategis',
-                    'jabatan' => 'Ketua Program Studi',
-                ]);
-            }
-        }
-
-        // Ambil nama-nama dosen aktual untuk default assignment dinamis
-        $dosenNames = array_values(array_filter(array_map(fn ($d) => $d['nama'] ?? null, $dosenList)));
-        $d0 = $dosenNames[0] ?? 'Prof. Dr. Ir. KURNIANINGSIH S.T., M.T.';
-        $d1 = $dosenNames[1] ?? ($dosenNames[0] ?? 'KUWAT SANTOSO M.Kom.');
-        $d2 = $dosenNames[2] ?? ($dosenNames[0] ?? 'Dr. LILIEK TRIYONO S.T., M.Kom.');
-        $d3 = $dosenNames[3] ?? ($dosenNames[1] ?? 'MARDIYONO S.Kom., M.Sc.');
-        $d4 = $dosenNames[4] ?? ($dosenNames[2] ?? 'SARNO S.T., M.T.');
-        $d5 = $dosenNames[5] ?? ($dosenNames[3] ?? 'SLAMET HANDOKO S.T., M.Kom.');
-        $d6 = $dosenNames[6] ?? ($dosenNames[0] ?? 'TRISNO CAHYO S.Pd., M.Cs.');
-        $d7 = $dosenNames[7] ?? ($dosenNames[1] ?? 'SUROSO S.Kom., M.Kom.');
-
-        // Mapping default awal menggunakan dosen aktual Tridharma
-        $defaultAssignments = [
-            'K1.1' => ['pj' => $d0, 'pic' => $d1],
-            'K2.1' => ['pj' => $d0, 'pic' => $d2],
-            'K2.2' => ['pj' => $d0, 'pic' => null],
-            'K2.3' => ['pj' => null, 'pic' => $d3],
-            'K3.1' => ['pj' => $d1, 'pic' => $d4],
-            'K3.2' => ['pj' => $d1, 'pic' => $d1],
-            'K3.3' => ['pj' => null, 'pic' => null],
-            'K3.4' => ['pj' => $d0, 'pic' => $d0],
-            'K4.1' => ['pj' => $d2, 'pic' => $d3],
-            'K4.2' => ['pj' => $d2, 'pic' => $d5],
-            'K5.1' => ['pj' => $d0, 'pic' => $d6],
-            'K6.1' => ['pj' => $d3, 'pic' => $d4],
-            'K7.1' => ['pj' => $d2, 'pic' => $d5],
-            'K8.1' => ['pj' => $d1, 'pic' => $d6],
-            'K9.1' => ['pj' => $d0, 'pic' => $d7],
-        ];
-
-        // Jika mapping dari API ada, sinkronkan
-        if (! empty($mappingTim) && is_array($mappingTim)) {
-            foreach ($mappingTim as $m) {
-                $code = $m['indikator']['kode_indikator'] ?? null;
-                $role = strtolower($m['role'] ?? '');
-                $userName = $m['user']['nama'] ?? null;
-                if ($code && $role && $userName) {
-                    if (! isset($defaultAssignments[$code])) {
-                        $defaultAssignments[$code] = ['pj' => null, 'pic' => null];
-                    }
-                    $defaultAssignments[$code][$role] = $userName;
-                }
-            }
-        }
-
-        // Ambil mapping yang tersimpan di session untuk project ini
-        $sessionAssignments = session("plotting_assignments_{$projectId}", null);
-
-        $effectiveAssignments = array_merge($defaultAssignments, $apiAssignments);
-        $assignments = is_array($sessionAssignments) ? array_merge($effectiveAssignments, $sessionAssignments) : $effectiveAssignments;
-
-        // Ambil Placeholder Modules (C.2 & C.5) dari API backend
-        // Endpoint: GET /api/v1/projects/{id}/placeholder-modules
-        $placeholderModules = [];
-        try {
-            $resPlaceholder = $this->akreditasiService->getPlaceholderModules($projectId);
-            if ($resPlaceholder->successful()) {
-                $rawModules = $resPlaceholder->json('data') ?? [];
-
-                $defaultPlaceholderIndicators = [
-                    'C.2' => [
-                        ['code' => 'K2.1', 'bobot' => 4.0, 'desc' => 'Sistem tata pamong, kepemimpinan publik, dan efektivitas pengelolaan operasional prodi.'],
-                        ['code' => 'K2.2', 'bobot' => 4.0, 'desc' => 'Sistem penjaminan mutu internal (SPMI) dan siklus PPEPP secara berkelanjutan.'],
-                        ['code' => 'K2.3', 'bobot' => 3.0, 'desc' => 'Efektivitas kerjasama strategis tridharma tingkat nasional maupun internasional.'],
-                    ],
-                    'C.5' => [
-                        ['code' => 'K5.1', 'bobot' => 3.5, 'desc' => 'Kecukupan alokasi dana operasional, penelitian, pkm, dan investasi sarana prodi.'],
-                        ['code' => 'K5.2', 'bobot' => 4.0, 'desc' => 'Kelayakan dan kecukupan laboratorium komputer, perangkat keras, dan sistem informasi.'],
-                    ],
+                $subKriteriaToKriteria[(int) $sub['id']] = [
+                    'kode' => $kodeKriteria,
+                    'nama' => $namaKriteria,
                 ];
-
-                foreach ($rawModules as $pm) {
-                    $kode = $pm['kode_kriteria'] ?? ($pm['kode'] ?? 'C.2');
-                    $nama = $pm['nama_kriteria'] ?? ($pm['nama'] ?? 'Tata Pamong, Tata Kelola dan Kerjasama');
-                    $info = $pm['keterangan'] ?? ($pm['info'] ?? 'Dikelola unit institusi Polines (UPPS). Data terintegrasi terpusat.');
-                    $inds = ! empty($pm['indikators']) ? $pm['indikators'] : ($defaultPlaceholderIndicators[$kode] ?? []);
-
-                    $placeholderModules[] = [
-                        'kode' => $kode,
-                        'nama' => str_contains($nama, $kode) ? $nama : "{$kode} · {$nama}",
-                        'info' => $info,
-                        'indikators' => $inds,
-                    ];
-                }
             }
-        } catch (\Throwable $e) {
-            $placeholderModules = [];
+        }
+
+        $kriteriaStructure = [];
+        foreach ($rawIndikator as $ind) {
+            if (! is_array($ind)) {
+                continue;
+            }
+            $sub = is_array($ind['subkriteria'] ?? null) ? $ind['subkriteria'] : [];
+            $nestedKriteria = is_array($sub['kriteria'] ?? null) ? $sub['kriteria'] : [];
+            $kriteriaInfo = $subKriteriaToKriteria[(int) ($ind['id_subkriteria'] ?? 0)] ?? [];
+            $kodeKriteria = (string) ($nestedKriteria['kode_kriteria'] ?? ($kriteriaInfo['kode'] ?? 'LAIN'));
+            $namaKriteria = (string) ($nestedKriteria['nama_kriteria'] ?? ($kriteriaInfo['nama'] ?? $kodeKriteria));
+            $kodeIndikator = (string) ($ind['kode_indikator'] ?? $ind['kode_butir'] ?? '');
+            if ($kodeIndikator === '') {
+                continue;
+            }
+
+            $kriteriaStructure[$kodeKriteria] ??= ['nama' => "{$kodeKriteria} · {$namaKriteria}", 'indikator' => []];
+            if (count(array_filter($kriteriaStructure[$kodeKriteria]['indikator'], static fn (array $item): bool => $item['code'] === $kodeIndikator)) > 0) {
+                continue;
+            }
+
+            $kriteriaStructure[$kodeKriteria]['indikator'][] = [
+                'id' => $ind['id'] ?? null,
+                'code' => $kodeIndikator,
+                'desc' => (string) ($ind['deskripsi_indikator'] ?? ''),
+                'bobot' => $ind['bobot'] ?? '-',
+            ];
+        }
+        ksort($kriteriaStructure);
+
+        // Placeholder modules: hanya memakai data yang dikembalikan API backend.
+        $placeholderModules = [];
+        if ($projectId !== '') {
+            try {
+                $resPlaceholder = $this->akreditasiService->getPlaceholderModules($projectId);
+                if ($resPlaceholder->successful()) {
+                    $rawModules = $resPlaceholder->json('data') ?? [];
+                    foreach ($rawModules as $pm) {
+                        if (! is_array($pm)) {
+                            continue;
+                        }
+                        $kode = (string) ($pm['kode_kriteria'] ?? $pm['kode'] ?? '');
+                        $nama = (string) ($pm['nama_kriteria'] ?? $pm['nama'] ?? $kode);
+                        $subs = is_array($pm['subkriteria'] ?? null) ? $pm['subkriteria'] : [];
+                        $inds = array_map(static fn (mixed $sub): array => [
+                            'kode_indikator' => is_array($sub) ? (string) ($sub['kode_subkriteria'] ?? '') : '',
+                            'deskripsi' => is_array($sub) ? (string) ($sub['nama_subkriteria'] ?? '') : '',
+                            'bobot' => '-',
+                        ], $subs);
+
+                        $placeholderModules[] = [
+                            'kode' => $kode,
+                            'nama' => $kode !== '' && ! str_contains($nama, $kode) ? "{$kode} · {$nama}" : $nama,
+                            'info' => (string) ($pm['keterangan'] ?? ''),
+                            'indikators' => array_values(array_filter($inds, static fn (array $item): bool => $item['kode_indikator'] !== '')),
+                        ];
+                    }
+                } else {
+                    $dataErrors[] = 'Modul placeholder tidak dapat dimuat dari server.';
+                }
+            } catch (\Throwable) {
+                $dataErrors[] = 'Modul placeholder tidak dapat dimuat dari server.';
+            }
         }
 
         return view('pages.kaprodi.plotting', [
             'projects' => $projects,
-            'kriteriaList' => $rawKriteria,
+            'kriteriaStructure' => $kriteriaStructure,
             'indikatorList' => $rawIndikator,
             'dosenList' => $dosenList,
             'mappingTim' => $mappingTim,
             'projectId' => $projectId,
             'assignments' => $assignments,
             'placeholderModules' => $placeholderModules,
+            'dataError' => $dataErrors === [] ? null : implode(' ', array_unique($dataErrors)),
         ]);
     }
 
     /**
-     * Simpan penugasan PJ atau PIC indikator tim akreditasi ke server dan session.
+     * Simpan penugasan PJ/PIC langsung ke database backend (tanpa session fallback).
      */
     public function storePlotting(Request $request): JsonResponse
     {
-        $projectId = (string) $request->input('project_id', '1');
-        $role = strtolower($request->input('role', 'pic'));
+        $projectId = trim((string) $request->input('project_id'));
+        $role = strtolower((string) $request->input('role', 'pic'));
         $assignments = $request->input('assignments', []);
 
-        if (empty($projectId)) {
+        if ($projectId === '') {
             return response()->json([
                 'success' => false,
                 'message' => 'Project ID wajib diisi.',
             ], 422);
         }
-
+        if (! in_array($role, ['pj', 'pic'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Peran penugasan harus PJ atau PIC.',
+            ], 422);
+        }
         if (! is_array($assignments)) {
             return response()->json([
                 'success' => false,
@@ -1847,81 +2937,133 @@ class KaprodiController extends Controller
             ], 422);
         }
 
+        $toSave = [];
+        $toRemove = [];
         foreach ($assignments as $item) {
-            if (! is_array($item) || ! empty($item['remove'])) {
-                continue;
+            if (! is_array($item)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Format penugasan tidak valid.',
+                ], 422);
             }
 
             $indicatorId = filter_var($item['id_indikator'] ?? null, FILTER_VALIDATE_INT);
-            $userId = filter_var($item['id_user'] ?? null, FILTER_VALIDATE_INT);
-            if ($indicatorId === false || $indicatorId < 1 || $userId === false || $userId < 1) {
+            if ($indicatorId === false || $indicatorId < 1) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'ID indikator dan dosen harus valid sebelum penugasan disimpan.',
+                    'message' => 'ID indikator tidak valid.',
                 ], 422);
-            }
-        }
-
-        $sessionKey = "plotting_assignments_{$projectId}";
-        $current = session($sessionKey, []);
-
-        foreach ($assignments as $item) {
-            $code = $item['code'] ?? null;
-            if (! $code) {
-                continue;
-            }
-
-            if (! isset($current[$code])) {
-                $current[$code] = ['pj' => null, 'pic' => null];
-            }
-
-            if (isset($item['id_indikator'])) {
-                $current[$code]['id_indikator'] = (string) $item['id_indikator'];
             }
 
             if (! empty($item['remove'])) {
-                $current[$code][$role] = null;
-            } else {
-                $current[$code][$role] = $item['user_name'] ?? null;
+                $toRemove[] = [
+                    'id_indikator' => (int) $indicatorId,
+                    'id_mapping' => filter_var($item['id_mapping'] ?? null, FILTER_VALIDATE_INT),
+                ];
+
+                continue;
+            }
+
+            $userId = filter_var($item['id_user'] ?? null, FILTER_VALIDATE_INT);
+            if ($userId === false || $userId < 1) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'ID user tidak valid.',
+                ], 422);
+            }
+
+            $toSave[] = [
+                'id_indikator' => (int) $indicatorId,
+                'id_user' => (int) $userId,
+                'role' => strtoupper($role),
+            ];
+        }
+
+        // Hanya penugasan baru yang divalidasi terhadap daftar DOSEN dari /api/users.
+        // Pelepasan penugasan tidak menambah user, jadi tidak boleh menunggu/gagal
+        // karena endpoint users sedang lambat atau error.
+        if ($toSave !== []) {
+            $dosenResult = $this->fetchDosenUsersFromAkademikApi();
+            if ($dosenResult['error'] !== null) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $dosenResult['error'],
+                ], 422);
+            }
+
+            $allowedUserIds = [];
+            foreach ($dosenResult['users'] as $dosenUser) {
+                $allowedUserIds[(int) ($dosenUser['id'] ?? 0)] = true;
+            }
+
+            foreach ($toSave as $assignment) {
+                if (! isset($allowedUserIds[$assignment['id_user']])) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'User yang ditugaskan harus berrole DOSEN.',
+                    ], 422);
+                }
             }
         }
 
-        // Simpan ke session agar saat refresh data langsung tetap ada
-        session([$sessionKey => $current]);
-
-        // Kirim payload batch ke backend API: POST /api/v1/projects/{id}/mapping-tim
-        $backendSynced = true;
         try {
-            $apiAssignments = [];
-            foreach ($assignments as $item) {
-                if (! empty($item['remove'])) {
-                    continue;
-                }
-                $apiAssignments[] = [
-                    'id_indikator' => (int) $item['id_indikator'],
-                    'id_user' => (int) $item['id_user'],
-                    'role' => strtoupper($role),
-                ];
-            }
-
-            if (! empty($apiAssignments)) {
+            if ($toSave !== []) {
                 $response = $this->akreditasiService->saveMappingTim($projectId, [
                     'id_project' => (int) $projectId,
-                    'assignments' => $apiAssignments,
+                    'assignments' => $toSave,
                 ]);
-                $backendSynced = $response->successful();
+                if (! $response->successful()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => (string) ($response->json('message') ?? 'Penugasan gagal disimpan ke server.'),
+                    ], $response->status());
+                }
             }
-        } catch (\Throwable $e) {
-            $backendSynced = false;
+
+            if ($toRemove !== []) {
+                $mappingResponse = $this->akreditasiService->getMappingTim(['project_id' => $projectId]);
+                $mappings = $mappingResponse->successful() ? ($mappingResponse->json('data') ?? []) : [];
+                foreach ($toRemove as $removal) {
+                    $mappingId = is_int($removal['id_mapping']) && $removal['id_mapping'] > 0
+                        ? $removal['id_mapping']
+                        : null;
+
+                    if ($mappingId === null && is_array($mappings)) {
+                        foreach ($mappings as $mapping) {
+                            if (! is_array($mapping)) {
+                                continue;
+                            }
+                            if ((int) ($mapping['id_indikator'] ?? 0) === $removal['id_indikator']
+                                && strtoupper((string) ($mapping['role'] ?? '')) === strtoupper($role)) {
+                                $mappingId = (int) ($mapping['id'] ?? 0);
+                                break;
+                            }
+                        }
+                    }
+
+                    if ($mappingId === null || $mappingId < 1) {
+                        continue;
+                    }
+
+                    $deleteResponse = $this->akreditasiService->deleteMappingTim($mappingId);
+                    if (! $deleteResponse->successful()) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => (string) ($deleteResponse->json('message') ?? 'Penugasan gagal dilepas dari server.'),
+                        ], $deleteResponse->status());
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Koneksi ke server akreditasi gagal.',
+            ], 502);
         }
 
         return response()->json([
             'success' => true,
-            'message' => $backendSynced
-                ? 'Penugasan '.strtoupper($role).' berhasil disimpan.'
-                : 'Penugasan disimpan di sesi saat ini, tetapi belum tersinkron ke server.',
-            'assignments' => $current,
-            'backend_synced' => $backendSynced,
+            'message' => 'Penugasan '.strtoupper($role).' berhasil disimpan ke database.',
         ]);
     }
 }

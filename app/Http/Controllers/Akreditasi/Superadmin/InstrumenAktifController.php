@@ -16,7 +16,7 @@ class InstrumenAktifController extends Controller
     }
 
     /**
-     * Menampilkan hierarki instrumen aktif LAM-INFOKOM 2.1 TRK.
+     * Menampilkan hierarki instrumen aktif LAM-INFOKOM 2.1 Sarjana.
      */
     public function index(): View
     {

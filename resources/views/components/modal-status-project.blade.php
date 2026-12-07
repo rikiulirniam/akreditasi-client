@@ -1,4 +1,4 @@
-<!-- MODAL LIFECYCLE STATUS & VERIFIKASI SK AKREDITASI -->
+<!-- MODAL LIFECYCLE STATUS PROJECT AKREDITASI -->
 <div id="modal-status-project" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 backdrop-blur-xs select-none">
     <div class="bg-white rounded-3xl shadow-2xl w-full max-w-xl max-h-[92vh] overflow-y-auto p-6 sm:p-8 relative">
         <!-- Header -->
@@ -10,7 +10,7 @@
                     </svg>
                     Ubah Status Project Akreditasi
                 </h2>
-                <p class="text-xs text-gray-500 mt-1">Perbarui tahapan status lifecycle project dan lengkapi verifikasi SK.</p>
+                <p class="text-xs text-gray-500 mt-1">Perbarui tahapan status lifecycle project akreditasi.</p>
             </div>
             <button type="button" onclick="closeStatusModal()" class="text-gray-400 hover:text-gray-600 text-2xl font-normal transition-colors cursor-pointer leading-none">&times;</button>
         </div>
@@ -41,7 +41,7 @@
 
                 <!-- 1. Draft -->
                 <label class="flex items-start gap-3 p-3 rounded-2xl border border-gray-200 bg-white hover:bg-slate-50/70 transition-all cursor-pointer has-checked:border-primary has-checked:bg-primary/5">
-                    <input type="radio" name="status_project" value="Draft" class="status-radio-option mt-1 text-primary focus:ring-primary" onchange="evaluateStatusProtection()">
+                    <input type="radio" name="status_project" value="Draft" class="status-radio-option mt-1 text-primary focus:ring-primary">
                     <div class="flex-1">
                         <div class="flex items-center gap-2">
                             <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">Draft</span>
@@ -53,7 +53,7 @@
 
                 <!-- 2. On Progress -->
                 <label class="flex items-start gap-3 p-3 rounded-2xl border border-gray-200 bg-white hover:bg-slate-50/70 transition-all cursor-pointer has-checked:border-amber-500 has-checked:bg-amber-50/40">
-                    <input type="radio" name="status_project" value="On Progress" class="status-radio-option mt-1 text-amber-600 focus:ring-amber-500" onchange="evaluateStatusProtection()">
+                    <input type="radio" name="status_project" value="On Progress" class="status-radio-option mt-1 text-amber-600 focus:ring-amber-500">
                     <div class="flex-1">
                         <div class="flex items-center gap-2">
                             <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">On Progress</span>
@@ -65,7 +65,7 @@
 
                 <!-- 3. Pending -->
                 <label class="flex items-start gap-3 p-3 rounded-2xl border border-gray-200 bg-white hover:bg-slate-50/70 transition-all cursor-pointer has-checked:border-orange-500 has-checked:bg-orange-50/40">
-                    <input type="radio" name="status_project" value="Pending" class="status-radio-option mt-1 text-orange-600 focus:ring-orange-500" onchange="evaluateStatusProtection()">
+                    <input type="radio" name="status_project" value="Pending" class="status-radio-option mt-1 text-orange-600 focus:ring-orange-500">
                     <div class="flex-1">
                         <div class="flex items-center gap-2">
                             <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-orange-100 text-orange-800 border border-orange-200">Pending</span>
@@ -77,7 +77,7 @@
 
                 <!-- 4. Cancel -->
                 <label class="flex items-start gap-3 p-3 rounded-2xl border border-gray-200 bg-white hover:bg-slate-50/70 transition-all cursor-pointer has-checked:border-rose-500 has-checked:bg-rose-50/40">
-                    <input type="radio" name="status_project" value="Cancel" class="status-radio-option mt-1 text-rose-600 focus:ring-rose-500" onchange="evaluateStatusProtection()">
+                    <input type="radio" name="status_project" value="Cancel" class="status-radio-option mt-1 text-rose-600 focus:ring-rose-500">
                     <div class="flex-1">
                         <div class="flex items-center gap-2">
                             <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-200">Cancel</span>
@@ -87,61 +87,17 @@
                     </div>
                 </label>
 
-                <!-- 5. Selesai (Verifikasi SK Opsional) -->
+                <!-- 5. Selesai -->
                 <label class="flex items-start gap-3 p-3 rounded-2xl border border-gray-200 bg-white hover:bg-slate-50/70 transition-all cursor-pointer has-checked:border-emerald-600 has-checked:bg-emerald-50/40">
-                    <input type="radio" name="status_project" value="Selesai" id="statusOptionSelesai" class="status-radio-option mt-1 text-emerald-600 focus:ring-emerald-500" onchange="evaluateStatusProtection()">
+                    <input type="radio" name="status_project" value="Selesai" id="statusOptionSelesai" class="status-radio-option mt-1 text-emerald-600 focus:ring-emerald-500">
                     <div class="flex-1">
                         <div class="flex items-center gap-2">
                             <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">Selesai</span>
-                            <span class="text-xs font-bold text-gray-800">Selesai (Verifikasi SK Opsional)</span>
+                            <span class="text-xs font-bold text-gray-800">Selesai & Tervalidasi</span>
                         </div>
-                        <p class="text-[11px] text-gray-500 mt-0.5">Project telah tervalidasi tuntas. Nomor SK dan Tanggal Verifikasi bersifat opsional dan dapat dilengkapi jika sudah diterbitkan.</p>
+                        <p class="text-[11px] text-gray-500 mt-0.5">Project telah tervalidasi tuntas dan siap ditutup.</p>
                     </div>
                 </label>
-            </div>
-
-            <!-- SECTION INPUT SK: KHUSUS STATUS SELESAI (OPSIONAL) -->
-            <div id="section-verifikasi-sk" class="hidden transition-all duration-200 space-y-4 p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 mb-5">
-                <div class="flex items-start gap-2.5">
-                    <div class="w-6 h-6 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 mt-0.5">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
-                        </svg>
-                    </div>
-                    <div>
-                        <h4 class="text-xs font-bold text-emerald-900">Verifikasi SK Akreditasi (Opsional)</h4>
-                        <p class="text-[11px] text-emerald-700 mt-0.5 leading-relaxed">
-                            Data Surat Keputusan (SK) resmi dan tanggal verifikasi akreditasi bersifat opsional dan dapat dilengkapi kemudian jika sudah diterbitkan.
-                        </p>
-                    </div>
-                </div>
-
-                <!-- Input Nomor SK -->
-                <div>
-                    <label for="statusNomorSk" class="block text-xs font-bold text-gray-800 mb-1">
-                        Nomor SK Akreditasi <span class="text-gray-400 font-normal">(Opsional)</span>
-                    </label>
-                    <input 
-                        type="text" 
-                        name="nomor_sk_akreditasi" 
-                        id="statusNomorSk" 
-                        placeholder="Contoh: 0048/SK/LAM-INFOKOM/Akred/ST/2026 (Opsional)"
-                        class="block w-full rounded-xl border border-gray-300 bg-white p-2.5 text-xs text-gray-900 focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
-                    />
-                </div>
-
-                <!-- Input Tanggal Verifikasi -->
-                <div>
-                    <label for="statusTanggalVerifikasi" class="block text-xs font-bold text-gray-800 mb-1">
-                        Tanggal Verifikasi Akreditasi <span class="text-gray-400 font-normal">(Opsional)</span>
-                    </label>
-                    <input 
-                        type="date" 
-                        name="tanggal_verifikasi_akreditasi" 
-                        id="statusTanggalVerifikasi" 
-                        class="block w-full rounded-xl border border-gray-300 bg-white p-2.5 text-xs text-gray-900 focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
-                    />
-                </div>
             </div>
 
             <!-- Footer Actions -->
@@ -218,42 +174,13 @@
             radios[0].checked = true;
         }
 
-        // Isi form SK jika sebelumnya sudah ada
-        const nomorSkInput = document.getElementById('statusNomorSk');
-        const tglInput = document.getElementById('statusTanggalVerifikasi');
-        if (nomorSkInput) {
-            nomorSkInput.value = item.nomor_sk_akreditasi || item.nomor_sk || '';
-        }
-        if (tglInput) {
-            tglInput.value = item.tanggal_verifikasi_akreditasi || item.tanggal_sk || '';
-        }
-
         modal.classList.remove('hidden');
-        evaluateStatusProtection();
     }
 
     function closeStatusModal() {
         const modal = document.getElementById('modal-status-project');
         if (modal) {
             modal.classList.add('hidden');
-        }
-    }
-
-    // Evaluasi form status: jika opsi Selesai dipilih, tampilkan input SK opsional
-    function evaluateStatusProtection() {
-        const selectedRadio = document.querySelector('.status-radio-option:checked');
-        const sectionSk = document.getElementById('section-verifikasi-sk');
-        const submitBtn = document.getElementById('btnSubmitStatus');
-
-        if (!submitBtn) return;
-
-        // Tombol submit selalu aktif karena SK bersifat murni opsional
-        submitBtn.disabled = false;
-
-        if (selectedRadio && selectedRadio.value === 'Selesai') {
-            if (sectionSk) sectionSk.classList.remove('hidden');
-        } else {
-            if (sectionSk) sectionSk.classList.add('hidden');
         }
     }
 </script>

@@ -129,6 +129,19 @@
                     </div>
                     @endif
 
+                    @if ($isKaprodiRole && Route::has('kaprodi.narasi'))
+                    <div>
+                        <a href="{{ route('kaprodi.narasi') }}"
+                            class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs('kaprodi.narasi*') ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                            title="Pengaturan Narasi">
+                            <svg class="w-6 h-6 shrink-0 text-white/90 group-hover:text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
+                            </svg>
+                            <span class="sidebar-text truncate">Pengaturan Narasi</span>
+                        </a>
+                    </div>
+                    @endif
+
                     @if ($isAdminRole)
                         {{-- Menu Admin / Superadmin --}}
                         {{-- 2. Instrumen Akreditasi (Single link tanpa dropdown) --}}

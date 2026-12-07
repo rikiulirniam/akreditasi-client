@@ -47,7 +47,7 @@
                             @endforeach
                         @else
                             <option value="lam-infokom-2027" title="{{ $project }}" selected>{{ $project }}</option>
-                            <option value="lam-infokom-2026" title="Akreditasi LAM INFOKOM D4 TRK 2026">Akreditasi LAM INFOKOM D4 TRK 2026</option>
+                            <option value="lam-infokom-2026" title="Akreditasi LAM INFOKOM 2.1 Sarjana 2026">Akreditasi LAM INFOKOM 2.1 Sarjana 2026</option>
                         @endif
                     </select>
                     <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3.5 text-primary">

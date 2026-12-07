@@ -47,7 +47,7 @@ Route::get('/', function () {
         $role = strtolower((string) ($user['role'] ?? $user['role_name'] ?? ($user['roles'][0]['name'] ?? '')));
 
         if (str_contains($role, 'kaprodi')) {
-            return redirect()->to('/kaprodi/project');
+            return redirect()->route('kaprodi.dashboard');
         }
 
         if (str_contains($role, 'dosen')) {
@@ -99,7 +99,10 @@ Route::middleware('auth.akademik')->group(function () {
         Route::match(['patch', 'post'], '/project/{id}/status', [KaprodiController::class, 'updateStatusProject'])->name('project.update-status');
         Route::delete('/project/{id}', [KaprodiController::class, 'destroyProject'])->name('project.destroy');
         Route::get('/project/detail/{id?}', [KaprodiController::class, 'projectDetail'])->name('project.detail');
+        Route::get('/narasi', [KaprodiController::class, 'narasi'])->name('narasi');
+        Route::get('/project/{project_id}/data-summary', [KaprodiController::class, 'dataSummary'])->name('project.data-summary');
         Route::get('/project/{id}/composite-overview', [KaprodiController::class, 'compositeOverview'])->name('project.composite-overview');
+        Route::get('/project/{id}/indicators', [KaprodiController::class, 'projectIndicators'])->name('project.indicators');
         Route::get('/project/{projectId}/subkriteria/{subkriteriaId}/narasi-template', [KaprodiController::class, 'subkriteriaNarrativeTemplate'])->name('subkriteria.narrative-template');
         Route::put('/project/{projectId}/subkriteria/{subkriteriaId}/narasi', [KaprodiController::class, 'updateSubkriteriaNarrative'])->name('subkriteria.narrative.update');
         Route::get('/penilaian', [ReviewerController::class, 'assessments'])->name('assessments');
@@ -115,6 +118,23 @@ Route::middleware('auth.akademik')->group(function () {
     // ==========================================
     Route::get('/dosen/my-assignments', [DosenAssignmentController::class, 'myAssignments'])->name('dosen.my-assignments');
     Route::post('/dosen/evidence', [DosenAssignmentController::class, 'storeEvidence'])->name('dosen.evidence.store');
+
+    // ==========================================
+    // NARASI PER INDIKATOR & AUTO EVIDENCE (API v1)
+    // Dipakai bersama oleh Kaprodi/Administrator dan dosen PJ/PIC.
+    // ==========================================
+    Route::prefix('akreditasi')->name('akreditasi.')->group(function () {
+        Route::get('/projects/{projectId}/indicators/{indicatorId}/narasi-template', [KaprodiController::class, 'indikatorNarrativeTemplate'])
+            ->name('indikator.narrative-template');
+        Route::put('/projects/{projectId}/indicators/{indicatorId}/narasi', [KaprodiController::class, 'updateIndikatorNarrative'])
+            ->name('indikator.narrative.update');
+        Route::get('/projects/{projectId}/indicators/{indicatorId}/auto-evidence', [KaprodiController::class, 'autoEvidence'])
+            ->name('indikator.auto-evidence');
+        Route::post('/projects/{projectId}/auto-evidence/attach', [KaprodiController::class, 'attachAutoEvidence'])
+            ->name('auto-evidence.attach');
+        Route::post('/projects/{projectId}/auto-evidence/refresh', [KaprodiController::class, 'refreshAutoEvidence'])
+            ->name('auto-evidence.refresh');
+    });
 
     // ==========================================
     // MODUL PERGURUAN TINGGI & KELEMBAGAAN

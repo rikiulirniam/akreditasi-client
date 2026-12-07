@@ -4,83 +4,15 @@
 
 @section('content')
 @php
-    // Definisi 9 Kriteria Standar LAM-INFOKOM
-    $kriteriaStructure = [
-        'K1' => [
-            'nama' => 'K1 · Visi, Misi, Tujuan dan Strategi',
-            'indikator' => [
-                ['id' => 1, 'code' => 'K1.1', 'desc' => 'Kejelasan visi, misi, tujuan, dan ketercapaian strategi pengembangan program studi TRK.', 'bobot' => 3.5],
-            ],
-        ],
-        'K2' => [
-            'nama' => 'K2 · Tata Pamong, Tata Kelola dan Kerjasama',
-            'indikator' => [
-                ['id' => 2, 'code' => 'K2.1', 'desc' => 'Sistem tata pamong, kepemimpinan publik, dan efektivitas pengelolaan operasional prodi.', 'bobot' => 4.0],
-                ['id' => 3, 'code' => 'K2.2', 'desc' => 'Sistem penjaminan mutu internal (SPMI) dan siklus PPEPP secara berkelanjutan.', 'bobot' => 4.0],
-                ['id' => 4, 'code' => 'K2.3', 'desc' => 'Efektivitas kerjasama strategis tridharma tingkat nasional maupun internasional.', 'bobot' => 3.0],
-            ],
-        ],
-        'K3' => [
-            'nama' => 'K3 · Mahasiswa',
-            'indikator' => [
-                ['id' => 5, 'code' => 'K3.1', 'desc' => 'Kualitas input calon mahasiswa baru, rasio pendaftar, dan daya tampung prodi.', 'bobot' => 3.0],
-                ['id' => 6, 'code' => 'K3.2', 'desc' => 'Layanan kemahasiswaan (bimbingan karir, konseling, kewirausahaan, dan penalaran).', 'bobot' => 3.0],
-                ['id' => 7, 'code' => 'K3.3', 'desc' => 'Prestasi mahasiswa di bidang akademik dan non-akademik tingkat nasional/internasional.', 'bobot' => 3.5],
-                ['id' => 8, 'code' => 'K3.4', 'desc' => 'Masa tunggu lulusan, tingkat kepuasan pengguna lulusan, dan kesesuaian bidang kerja.', 'bobot' => 4.0],
-            ],
-        ],
-        'K4' => [
-            'nama' => 'K4 · Sumber Daya Manusia',
-            'indikator' => [
-                ['id' => 9, 'code' => 'K4.1', 'desc' => 'Kualifikasi akademik dan kecukupan Dosen Tetap Program Studi (DTPS).', 'bobot' => 4.0],
-                ['id' => 10, 'code' => 'K4.2', 'desc' => 'Beban kerja dosen (EWMP), rasio dosen terhadap mahasiswa, dan produktivitas tridharma.', 'bobot' => 3.5],
-                ['id' => 11, 'code' => 'K4.3', 'desc' => 'Kualifikasi dan kecukupan tenaga kependidikan (laboran, teknisi, dan pustakawan).', 'bobot' => 3.0],
-            ],
-        ],
-        'K5' => [
-            'nama' => 'K5 · Keuangan, Sarana dan Prasarana',
-            'indikator' => [
-                ['id' => 12, 'code' => 'K5.1', 'desc' => 'Kecukupan alokasi dana operasional, penelitian, pkm, dan investasi sarana prodi.', 'bobot' => 3.5],
-                ['id' => 13, 'code' => 'K5.2', 'desc' => 'Kelayakan dan kecukupan laboratorium komputer, perangkat keras, dan sistem informasi.', 'bobot' => 4.0],
-            ],
-        ],
-        'K6' => [
-            'nama' => 'K6 · Pendidikan',
-            'indikator' => [
-                ['id' => 14, 'code' => 'K6.1', 'desc' => 'Kesesuaian kurikulum berbasis OBE (Outcome-Based Education) dan Standar KKNI.', 'bobot' => 4.0],
-                ['id' => 15, 'code' => 'K6.2', 'desc' => 'Rencana pembelajaran semester (RPS), metode pembelajaran partisipatif dan proyek.', 'bobot' => 3.5],
-                ['id' => 16, 'code' => 'K6.3', 'desc' => 'Sistem monitoring dan evaluasi proses pembelajaran serta penilaian mahasiswa.', 'bobot' => 3.5],
-                ['id' => 17, 'code' => 'K6.4', 'desc' => 'Integrasi hasil penelitian dan pengabdian dosen ke dalam materi perkuliahan.', 'bobot' => 3.0],
-            ],
-        ],
-        'K7' => [
-            'nama' => 'K7 · Penelitian',
-            'indikator' => [
-                ['id' => 18, 'code' => 'K7.1', 'desc' => 'Relevansi peta jalan (roadmap) penelitian dosen dan mahasiswa dengan prodi TRK.', 'bobot' => 3.5],
-                ['id' => 19, 'code' => 'K7.2', 'desc' => 'Produktivitas publikasi penelitian dosen pada jurnal terakreditasi dan bereputasi.', 'bobot' => 4.0],
-            ],
-        ],
-        'K8' => [
-            'nama' => 'K8 · Pengabdian kepada Masyarakat',
-            'indikator' => [
-                ['id' => 20, 'code' => 'K8.1', 'desc' => 'Peta jalan dan implementasi pengabdian kepada masyarakat (PkM) yang terarah.', 'bobot' => 3.0],
-                ['id' => 21, 'code' => 'K8.2', 'desc' => 'Penerapan teknologi tepat guna dan tingkat kepuasan mitra masyarakat.', 'bobot' => 3.5],
-            ],
-        ],
-        'K9' => [
-            'nama' => 'K9 · Luaran dan Capaian Tridharma',
-            'indikator' => [
-                ['id' => 22, 'code' => 'K9.1', 'desc' => 'IPK rata-rata lulusan, masa studi mahasiswa, dan persentase kelulusan tepat waktu.', 'bobot' => 4.0],
-                ['id' => 23, 'code' => 'K9.2', 'desc' => 'Paten, hak cipta (HKI), buku ajar, dan produk teknologi yang dihasilkan prodi.', 'bobot' => 4.0],
-                ['id' => 24, 'code' => 'K9.3', 'desc' => 'Capaian pembelajaran lulusan (CPL) dan akreditasi sertifikasi kompetensi mahasiswa.', 'bobot' => 4.0],
-            ],
-        ],
-    ];
+    // Struktur kriteria/indikator dan daftar user berrole DOSEN berasal dari controller (API backend).
+    $kriteriaStructure = is_array($kriteriaStructure ?? null) ? $kriteriaStructure : [];
+    $dosenList = is_array($dosenList ?? null) ? $dosenList : [];
+    $assignments = is_array($assignments ?? null) ? $assignments : [];
 
-    // Hitung total indikator
+    // Hitung total indikator dari data master API.
     $totalIndikator = 0;
     foreach ($kriteriaStructure as $k) {
-        $totalIndikator += count($k['indikator']);
+        $totalIndikator += count($k['indikator'] ?? []);
     }
 
     $assignedPjCount = count(array_filter($assignments ?? [], fn($a) => !empty($a['pj'])));
@@ -121,7 +53,7 @@
 @endphp
 
 <div class="space-y-6 pb-12">
-    
+
     <!-- Toast Notification Component -->
     <x-toast />
 
@@ -131,22 +63,22 @@
             <div class="flex items-center gap-2">
                 <h1 class="text-2xl font-extrabold text-primary tracking-tight leading-tight">Plotting Tim Akreditasi</h1>
                 <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-primary/10 text-primary">
-                    KAPRODI TRK
+                    KAPRODI SARJANA
                 </span>
             </div>
             <p class="text-xs sm:text-sm text-[#5A6E85] mt-1">
-                Petakan pembagian tugas dosen antara <strong>Penanggung Jawab (PJ)</strong> kriteria dan <strong>Pelaksana (PIC)</strong> bukti dukung borang.
+                Petakan pembagian tugas user berrole DOSEN antara <strong>Penanggung Jawab (PJ)</strong> kriteria dan <strong>Pelaksana (PIC)</strong> bukti dukung borang.
             </p>
         </div>
         <div class="flex items-center gap-2">
-            <a 
-                href="{{ route('kaprodi.project') }}" 
+            <a
+                href="{{ route('kaprodi.project') }}"
                 class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition-colors cursor-pointer"
             >
                 &larr; Daftar Project
             </a>
-            <button 
-                type="button" 
+            <button
+                type="button"
                 onclick="openAssignDosenModal('modal-assign-dosen')"
                 class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-additional text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
             >
@@ -158,9 +90,21 @@
         </div>
     </div>
 
+    @if(!empty($dataError))
+        <div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-4 text-sm">
+            {{ $dataError }} Data penugasan tidak ditampilkan sampai server dapat dihubungi.
+        </div>
+    @endif
+
+    @if(empty($kriteriaStructure))
+        <div class="bg-white rounded-2xl border border-[#EAEAEA] p-8 text-center text-sm text-gray-500">
+            Daftar indikator dari instrumen akreditasi belum tersedia. Pastikan project dan master indikator telah tersinkron dari server.
+        </div>
+    @endif
+
     <!-- 2. Project Card Banner & Selector -->
     <div class="bg-white rounded-2xl border border-[#EAEAEA] p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        
+
         <!-- Dropdown Selector -->
         <div class="w-full lg:w-auto max-w-lg space-y-1.5">
             <label for="projectSelector" class="block text-gray-500 text-[11px] font-bold tracking-wider uppercase">
@@ -169,16 +113,13 @@
             <div class="relative w-full sm:w-auto">
                 <select id="projectSelector" name="project_id"
                     class="w-full sm:w-auto min-w-[280px] sm:min-w-[340px] max-w-full sm:max-w-md h-11 bg-gray-50/80 hover:bg-gray-100/80 text-primary font-bold text-xs sm:text-sm rounded-xl px-4 pr-11 appearance-none border border-gray-200 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary shadow-xs cursor-pointer transition-colors">
-                    @if(!empty($projects))
-                        @foreach($projects as $p)
-                            <option value="{{ $p['id'] }}" title="{{ $p['nama_project'] ?? 'Project Akreditasi' }} ({{ $p['tahun_target_submit'] ?? 2026 }})" {{ (string)request('project_id', $projectId ?? $projects[0]['id'] ?? '') === (string)($p['id'] ?? '') ? 'selected' : '' }}>
-                                {{ $p['nama_project'] ?? 'Project Akreditasi' }} ({{ $p['tahun_target_submit'] ?? 2026 }})
-                            </option>
-                        @endforeach
-                    @else
-                        <option value="1" title="Akreditasi LAM INFOKOM D4 TRK 2026">Akreditasi LAM INFOKOM D4 TRK 2026</option>
-                        <option value="2" title="Akreditasi LAM INFOKOM D4 TRK 2027">Akreditasi LAM INFOKOM D4 TRK 2027</option>
-                    @endif
+                    @forelse($projects as $p)
+                        <option value="{{ $p['id'] }}" title="{{ $p['nama_project'] ?? 'Project Akreditasi' }}" {{ (string) ($projectId ?? '') === (string) ($p['id'] ?? '') ? 'selected' : '' }}>
+                            {{ $p['nama_project'] ?? 'Project Akreditasi' }}
+                        </option>
+                    @empty
+                        <option value="">Project akreditasi belum tersedia</option>
+                    @endforelse
                 </select>
                 <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3.5 text-primary">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
@@ -190,7 +131,7 @@
 
         <!-- Progres Statistik Penugasan (PJ & PIC) -->
         <div class="flex flex-wrap sm:flex-nowrap items-center gap-6 shrink-0">
-            
+
             <!-- Progress PJ (Penanggung Jawab Kriteria) -->
             <div class="flex flex-col gap-1.5 min-w-[160px]">
                 <div class="flex justify-between items-center text-xs">
@@ -233,7 +174,7 @@
 
     <!-- 3. Main Container Card (Split Layout) -->
     <div class="bg-white rounded-2xl border border-[#EAEAEA] shadow-xs flex flex-col overflow-hidden">
-        
+
         <!-- Sticky Action Bar -->
         <div class="px-5 sm:px-6 py-3.5 bg-white border-b border-[#EAEAEA] flex flex-col sm:flex-row justify-between items-center gap-4 sticky top-0 z-20 shadow-2xs">
             <div class="flex items-center gap-3">
@@ -241,25 +182,25 @@
                     0 dipilih
                 </span>
                 <p id="action-hint" class="text-xs sm:text-sm text-gray-500 font-medium">
-                    Pilih checkbox indikator di kiri dan pilih dosen di kanan untuk menetapkan <strong class="text-indigo-700">PJ</strong> atau <strong class="text-emerald-700">PIC</strong>.
+                    Pilih checkbox indikator di kiri dan pilih user berrole DOSEN di kanan untuk menetapkan <strong class="text-indigo-700">PJ</strong> atau <strong class="text-emerald-700">PIC</strong>.
                 </p>
             </div>
-            
+
             <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
                 <!-- Tombol Hapus Pilihan -->
-                <button 
-                    type="button" 
-                    id="btn-hapus" 
-                    class="px-4 py-2 bg-slate-100 text-gray-400 text-xs font-bold rounded-xl cursor-not-allowed transition-colors select-none" 
+                <button
+                    type="button"
+                    id="btn-hapus"
+                    class="px-4 py-2 bg-slate-100 text-gray-400 text-xs font-bold rounded-xl cursor-not-allowed transition-colors select-none"
                     disabled
                 >
                     Reset Pilihan
                 </button>
 
                 <!-- Tombol Buka Modal Batch -->
-                <button 
-                    type="button" 
-                    id="btn-modal-batch" 
+                <button
+                    type="button"
+                    id="btn-modal-batch"
                     onclick="openAssignDosenModal('modal-assign-dosen')"
                     class="px-4 py-2 bg-white text-gray-700 hover:bg-gray-100 text-xs font-bold rounded-xl border border-gray-200 transition-colors cursor-pointer select-none inline-flex items-center gap-1.5"
                 >
@@ -270,10 +211,10 @@
                 </button>
 
                 <!-- Tombol Tetapkan sebagai PIC -->
-                <button 
-                    type="button" 
-                    id="btn-tetapkan-pic" 
-                    class="px-4 py-2 bg-slate-200 text-white text-xs font-bold rounded-xl cursor-not-allowed transition-all select-none inline-flex items-center gap-1.5" 
+                <button
+                    type="button"
+                    id="btn-tetapkan-pic"
+                    class="px-4 py-2 bg-slate-200 text-white text-xs font-bold rounded-xl cursor-not-allowed transition-all select-none inline-flex items-center gap-1.5"
                     disabled
                 >
                     <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
@@ -283,10 +224,10 @@
                 </button>
 
                 <!-- Tombol Tetapkan sebagai PJ -->
-                <button 
-                    type="button" 
-                    id="btn-tetapkan-pj" 
-                    class="px-4 py-2 bg-slate-200 text-white text-xs font-bold rounded-xl cursor-not-allowed transition-all select-none inline-flex items-center gap-1.5" 
+                <button
+                    type="button"
+                    id="btn-tetapkan-pj"
+                    class="px-4 py-2 bg-slate-200 text-white text-xs font-bold rounded-xl cursor-not-allowed transition-all select-none inline-flex items-center gap-1.5"
                     disabled
                 >
                     <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
@@ -297,16 +238,16 @@
             </div>
         </div>
 
-        <!-- Split Layout (Indikator & Anggota Dosen) -->
+        <!-- Split Layout (Indikator & User Berrole DOSEN) -->
         <div class="flex flex-col lg:flex-row min-h-[620px]">
-            
-            <!-- LEFT PANEL: Daftar 9 Kriteria & Indikator -->
+
+            <!-- LEFT PANEL: Daftar kriteria & indikator dari instrumen aktif -->
             <div class="w-full lg:w-[62%] border-r border-[#EAEAEA] flex flex-col">
-                
+
                 <!-- Header Panel Indikator & Filter Tabs -->
                 <div class="p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-[#EAEAEA] bg-white">
                     <div>
-                        <h2 class="text-base font-extrabold text-primary tracking-tight">Daftar Indikator 9 Kriteria LAM-INFOKOM</h2>
+                        <h2 class="text-base font-extrabold text-primary tracking-tight">Daftar Indikator Instrumen Akreditasi</h2>
                         <p class="text-xs text-gray-500 mt-0.5">Dua kolom penugasan: <strong>PJ</strong> (Penanggung Jawab Kriteria) &amp; <strong>PIC</strong> (Pelaksana Pengunggah Bukti)</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 select-none">
@@ -325,9 +266,9 @@
                     </div>
                 </div>
 
-                <!-- List Indikator Groups (9 Kriteria) -->
+                <!-- List Indikator Groups dari master instrumen -->
                 <div id="indicator-container" class="flex flex-col p-3.5 divide-y divide-gray-100 flex-1 overflow-y-auto max-h-[720px]">
-                    
+
                     @foreach($kriteriaStructure as $kCode => $kData)
                         <div class="indicator-group py-2.5" data-kriteria="{{ $kCode }}">
                             <!-- Group Header -->
@@ -347,13 +288,13 @@
                                         $pjName = $assignments[$code]['pj'] ?? null;
                                         $picName = $assignments[$code]['pic'] ?? null;
                                     @endphp
-                                    <div 
+                                    <div
                                         class="indicator-item flex flex-col sm:flex-row sm:items-center justify-between p-3 hover:bg-slate-50/80 rounded-xl border border-transparent hover:border-[#EAEAEA] transition-all gap-3"
-                                        data-has-pic="{{ $picName ? 'true' : 'false' }}" 
-                                        data-pic-name="{{ $picName ?? '' }}" 
-                                        data-has-pj="{{ $pjName ? 'true' : 'false' }}" 
-                                        data-pj-name="{{ $pjName ?? '' }}" 
-                                        data-kriteria="{{ $kCode }}" 
+                                        data-has-pic="{{ $picName ? 'true' : 'false' }}"
+                                        data-pic-name="{{ $picName ?? '' }}"
+                                        data-has-pj="{{ $pjName ? 'true' : 'false' }}"
+                                        data-pj-name="{{ $pjName ?? '' }}"
+                                        data-kriteria="{{ $kCode }}"
                                         data-code="{{ $code }}"
                                         data-id="{{ $ind['id'] }}"
                                     >
@@ -367,7 +308,7 @@
                                                 <span class="text-xs sm:text-sm text-gray-700 font-medium break-words leading-tight mt-0.5">{{ $ind['desc'] }}</span>
                                             </div>
                                         </label>
-                                        
+
                                         <!-- Kolom Penugasan: PJ dan PIC -->
                                         <div class="indicator-badges-wrapper flex items-center gap-2 shrink-0">
                                             <!-- Badge PJ -->
@@ -400,7 +341,7 @@
 
                     {{-- ═══════════════════════════════════════════════════════════
                         PLACEHOLDER MODULES: Kriteria Non-Handle (C.2 & C.5)
-                        Data Terkelola Institusi / Terintegrasi UPPS Polines
+                        Data Terkelola Institusi / Terintegrasi UPPS
                         GET /api/v1/projects/{id}/placeholder-modules
                     ═══════════════════════════════════════════════════════════ --}}
                     <div class="mt-4 mb-2 pt-3 border-t border-dashed border-amber-200/80 flex items-center justify-between">
@@ -408,9 +349,9 @@
                             <svg class="w-3.5 h-3.5 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
                             </svg>
-                            Data Terkelola Institusi / Terintegrasi UPPS
+                            Modul Kriteria dari Server
                         </span>
-                        <span class="text-[11px] text-gray-400 font-semibold">C.2 & C.5 (Read-Only)</span>
+                        <span class="text-[11px] text-gray-400 font-semibold">Read-Only</span>
                     </div>
                     @if(!empty($placeholderModules))
                         @foreach($placeholderModules as $pm)
@@ -429,13 +370,13 @@
                                                 <svg class="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
                                                 </svg>
-                                                Terkunci (Data Pusat Polines)
+                                                Terkunci (Data Institusi)
                                             </span>
                                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200/80">
                                                 Terintegrasi UPPS
                                             </span>
                                         </div>
-                                        <p class="text-[10px] text-amber-600/80 mt-0.5">{{ $pm['info'] ?? ($pm['keterangan'] ?? 'Dikelola unit institusi Polines (UPPS). Data terintegrasi terpusat.') }}</p>
+                                        <p class="text-[10px] text-amber-600/80 mt-0.5">{{ $pm['info'] ?? ($pm['keterangan'] ?? 'Data dikelola unit institusi dan terintegrasi terpusat.') }}</p>
                                     </div>
                                 </div>
                                 <span class="text-xs text-amber-600 font-semibold shrink-0">{{ count($pm['indikators'] ?? []) }} butir</span>
@@ -467,95 +408,36 @@
                         </div>
                         @endforeach
                     @else
-                        {{-- Fallback statis jika API placeholder-modules belum tersedia --}}
-                        @foreach([
-                            ['kode' => 'C.2', 'nama' => 'C.2 · Tata Pamong, Tata Kelola dan Kerjasama', 'info' => 'Dikelola unit institusi Polines (UPPS). Data terintegrasi terpusat.', 'indikators' => [
-                                ['code' => 'K2.1', 'bobot' => 4.0, 'desc' => 'Sistem tata pamong, kepemimpinan publik, dan efektivitas pengelolaan operasional prodi.'],
-                                ['code' => 'K2.2', 'bobot' => 4.0, 'desc' => 'Sistem penjaminan mutu internal (SPMI) dan siklus PPEPP secara berkelanjutan.'],
-                                ['code' => 'K2.3', 'bobot' => 3.0, 'desc' => 'Efektivitas kerjasama strategis tridharma tingkat nasional maupun internasional.'],
-                            ]],
-                            ['kode' => 'C.5', 'nama' => 'C.5 · Keuangan, Sarana dan Prasarana', 'info' => 'Dikelola Bagian Keuangan & Sarana Polines. Data terintegrasi dari UPPS.', 'indikators' => [
-                                ['code' => 'K5.1', 'bobot' => 3.5, 'desc' => 'Kecukupan alokasi dana operasional, penelitian, pkm, dan investasi sarana prodi.'],
-                                ['code' => 'K5.2', 'bobot' => 4.0, 'desc' => 'Kelayakan dan kecukupan laboratorium komputer, perangkat keras, dan sistem informasi.'],
-                            ]],
-                        ] as $pm)
-                        <div class="indicator-group py-2.5 opacity-80" data-kriteria="{{ $pm['kode'] }}">
-                            <div class="flex items-center justify-between p-3 bg-amber-50/60 rounded-xl border border-dashed border-amber-200/80">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-4 h-4 rounded border border-amber-300 bg-amber-100 flex items-center justify-center shrink-0">
-                                        <svg class="w-2.5 h-2.5 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
-                                        </svg>
-                                    </div>
-                                    <div>
-                                        <span class="text-sm font-extrabold text-amber-800">{{ $pm['nama'] }}</span>
-                                        <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-300/80">
-                                                <svg class="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
-                                                </svg>
-                                                Terkunci (Data Pusat Polines)
-                                            </span>
-                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200/80">
-                                                Terintegrasi UPPS
-                                            </span>
-                                        </div>
-                                        <p class="text-[10px] text-amber-600/80 mt-0.5">{{ $pm['info'] }}</p>
-                                    </div>
-                                </div>
-                                <span class="text-xs text-amber-600 font-semibold shrink-0">{{ count($pm['indikators']) }} butir</span>
-                            </div>
-                            <div class="flex flex-col pl-7 pr-2 space-y-1.5 mt-1">
-                                @foreach($pm['indikators'] as $ind)
-                                <div class="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-amber-50/30 rounded-xl border border-dashed border-amber-200/60 gap-3 cursor-not-allowed">
-                                    <div class="flex items-center gap-3 flex-1 min-w-0">
-                                        <div class="w-4 h-4 rounded border border-amber-200 bg-amber-50 shrink-0"></div>
-                                        <div class="flex flex-col">
-                                            <div class="flex items-center gap-2">
-                                                <span class="text-xs font-extrabold text-amber-700 shrink-0">{{ $ind['code'] }}</span>
-                                                <span class="text-[10px] text-amber-500 font-semibold">Bobot: {{ $ind['bobot'] }}</span>
-                                            </div>
-                                            <span class="text-xs sm:text-sm text-amber-800/80 font-medium break-words leading-tight mt-0.5">{{ $ind['desc'] }}</span>
-                                        </div>
-                                    </div>
-                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-200/80 shrink-0">
-                                        <svg class="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
-                                        </svg>
-                                        Dikelola Institusi
-                                    </span>
-                                </div>
-                                @endforeach
-                            </div>
+                        <div class="py-4 text-center text-xs text-gray-400">
+                            Tidak ada modul kriteria tambahan yang diterima dari server.
                         </div>
-                        @endforeach
                     @endif
 
                 </div>
             </div>
 
-            <!-- RIGHT PANEL: Daftar Dosen (Integrasi Kelompok 2 Tridharma) -->
+            <!-- RIGHT PANEL: Daftar user berrole DOSEN dari API Akademik -->
             <div class="w-full lg:w-[38%] flex flex-col bg-white">
                 <div class="p-5 border-b border-[#EAEAEA]">
                     <div class="flex items-center justify-between">
-                        <h2 class="text-base font-extrabold text-primary tracking-tight">Anggota Tim Dosen</h2>
+                        <h2 class="text-base font-extrabold text-primary tracking-tight">Daftar Dosen</h2>
                         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary">
-                            {{ count($dosenList) }} Dosen (Tridharma)
+                            {{ count($dosenList) }} Dosen
                         </span>
                     </div>
-                    <p class="text-xs text-gray-500 mt-0.5">Pilih dosen untuk ditetapkan sebagai <strong>PJ</strong> atau <strong>PIC</strong></p>
+                    <p class="text-xs text-gray-500 mt-0.5">Pilih Dosen untuk ditetapkan sebagai <strong>PJ</strong> atau <strong>PIC</strong></p>
 
-                    <!-- Pencarian Cepat Dosen (Searchable Input) -->
+                    <!-- Pencarian Cepat User DOSEN (Searchable Input) -->
                     <div class="mt-3 relative">
                         <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
                             </svg>
                         </div>
-                        <input 
-                            type="text" 
-                            id="search-dosen-input" 
-                            placeholder="Cari nama dosen atau NIDN..." 
+                        <input
+                            type="text"
+                            id="search-dosen-input"
+                            placeholder="Cari nama user DOSEN atau NIDN..."
                             class="w-full pl-9 pr-3.5 py-2 bg-gray-50/80 hover:bg-gray-100/50 focus:bg-white text-xs font-semibold rounded-xl border border-gray-200 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all placeholder:text-gray-400"
                         >
                     </div>
@@ -575,14 +457,14 @@
                     </div>
                 </div>
 
-                <!-- List Kartu Dosen Dinamis -->
+                <!-- List Kartu User DOSEN Dinamis -->
                 <div id="dosen-cards-list" class="flex-1 p-5 flex flex-col gap-3 overflow-y-auto max-h-[520px] bg-gray-50/30">
                     @forelse($dosenList as $d)
                         @php
-                            $dName = $toString($d['nama'] ?? 'Dosen', 'Dosen');
+                            $dName = $toString($d['nama'] ?? 'User DOSEN', 'User DOSEN');
                             $dNidn = $toString($d['nidn'] ?? '-', '-');
-                            $dKeahlian = $toString($d['bidang_keahlian'] ?? 'Teknologi Rekayasa Komputer', 'Teknologi Rekayasa Komputer');
-                            $dJabatan = $toString($d['jabatan'] ?? 'Dosen', 'Dosen');
+                            $dKeahlian = $toString($d['bidang_keahlian'] ?? '-', '-');
+                            $dJabatan = $toString($d['jabatan'] ?? 'User DOSEN', 'User DOSEN');
                             $dId = $d['id'] ?? $loop->iteration;
                             $dShort = $getShortName($dName);
                         @endphp
@@ -591,12 +473,12 @@
                             data-nidn="{{ strtolower($dNidn) }}"
                             data-keahlian="{{ strtolower($dKeahlian) }}"
                         >
-                            <input 
-                                type="radio" 
-                                name="anggota_pic" 
-                                value="{{ $dName }}" 
+                            <input
+                                type="radio"
+                                name="anggota_pic"
+                                value="{{ $dName }}"
                                 data-id="{{ $dId }}"
-                                data-short-name="{{ $dShort }}" 
+                                data-short-name="{{ $dShort }}"
                                 class="hidden peer"
                             >
                             <div class="p-4 bg-white border border-[#EAEAEA] rounded-2xl flex flex-col gap-2 hover:border-additional hover:shadow-xs peer-checked:border-additional peer-checked:ring-2 peer-checked:ring-additional/20 peer-checked:bg-sky-50/20 transition-all">
@@ -608,14 +490,14 @@
                                                 NIDN: {{ $dNidn }}
                                             </span>
                                             <span class="text-xs text-gray-500 font-medium">
-                                                <span class="member-pj-badge font-bold text-indigo-700">0 PJ</span> · 
+                                                <span class="member-pj-badge font-bold text-indigo-700">0 PJ</span> ·
                                                 <span class="member-pic-badge font-bold text-emerald-700">0 PIC</span>
                                             </span>
                                         </div>
                                         <p class="text-[11px] text-gray-400 mt-1 truncate">{{ $dKeahlian }}</p>
                                     </div>
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary shrink-0">
-                                        {{ $d['jabatan'] ?? 'Dosen' }}
+                                        {{ $d['jabatan'] ?? 'User DOSEN' }}
                                     </span>
                                 </div>
                                 <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-1">
@@ -625,7 +507,7 @@
                         </label>
                     @empty
                         <div class="text-center py-8 text-gray-400 text-xs">
-                            Tidak ada data dosen tersedia.
+                            Tidak ada user dengan role DOSEN dari API akademik.
                         </div>
                     @endforelse
                 </div>
@@ -635,11 +517,11 @@
                     <label for="inputDeadline" class="block text-[11px] font-bold text-gray-500 tracking-wider uppercase mb-1.5">
                         TENGGAT PENGISIAN BORANG AKREDITASI
                     </label>
-                    <x-input 
-                        type="date" 
-                        name="deadline" 
-                        id="inputDeadline" 
-                        value="2026-11-30" 
+                    <x-input
+                        type="date"
+                        name="deadline"
+                        id="inputDeadline"
+                        value="2026-11-30"
                         class="text-xs font-semibold"
                     />
                 </div>
@@ -649,7 +531,7 @@
     </div>
 </div>
 
-<!-- Modal Batch Assign Dosen Component -->
+<!-- Modal Batch Assign User DOSEN Component -->
 <x-modal-assign-dosen id="modal-assign-dosen" :dosen-list="$dosenList" />
 
 <script>
@@ -772,7 +654,7 @@
                 btnTetapkanPj.classList.add('bg-slate-200', 'text-white', 'cursor-not-allowed');
                 btnTetapkanPj.classList.remove('bg-indigo-600', 'hover:bg-indigo-700', 'cursor-pointer', 'shadow-xs');
 
-                actionHint.innerHTML = `Pilih dosen pada panel kanan untuk menetapkan <strong>PJ</strong> atau <strong>PIC</strong> bagi ${checkedBoxes.length} butir terpilih.`;
+                actionHint.innerHTML = `Pilih user berrole DOSEN pada panel kanan untuk menetapkan <strong>PJ</strong> atau <strong>PIC</strong> bagi ${checkedBoxes.length} butir terpilih.`;
             } else {
                 btnTetapkanPic.disabled = true;
                 btnTetapkanPic.classList.add('bg-slate-200', 'text-white', 'cursor-not-allowed');
@@ -782,7 +664,7 @@
                 btnTetapkanPj.classList.add('bg-slate-200', 'text-white', 'cursor-not-allowed');
                 btnTetapkanPj.classList.remove('bg-indigo-600', 'hover:bg-indigo-700', 'cursor-pointer', 'shadow-xs');
 
-                actionHint.innerHTML = `Pilih checkbox indikator di kiri dan pilih dosen di kanan untuk menetapkan <strong class="text-indigo-700">PJ</strong> atau <strong class="text-emerald-700">PIC</strong>.`;
+                actionHint.innerHTML = `Pilih checkbox indikator di kiri dan pilih user berrole DOSEN di kanan untuk menetapkan <strong class="text-indigo-700">PJ</strong> atau <strong class="text-emerald-700">PIC</strong>.`;
             }
         };
 
@@ -902,8 +784,8 @@
                 window.showToast(`Berhasil menetapkan ${shortName} sebagai ${roleLabel} untuk ${checkedBoxes.length} butir indikator.`, 'success');
             }
 
-            // Sync ke backend API dan session
-            const selectedProjectId = projectSelector ? projectSelector.value : '1';
+            // Simpan ke database backend; bila gagal, kembalikan tampilan ke data tersimpan.
+            const selectedProjectId = projectSelector ? projectSelector.value : '';
             fetch("{{ route('kaprodi.plotting.store') }}", {
                 method: 'POST',
                 headers: {
@@ -916,8 +798,22 @@
                     role: role,
                     assignments: assignmentsPayload
                 })
-            }).catch(err => {
-                console.warn('Backend sync error:', err);
+            })
+            .then(async response => {
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok || result.success === false) {
+                    throw new Error(result.message || 'Penugasan gagal disimpan.');
+                }
+                if (typeof window.showToast === 'function') {
+                    window.showToast(`Penugasan ${role.toUpperCase()} tersimpan di database.`, 'success');
+                }
+            })
+            .catch(err => {
+                console.error('Backend sync error:', err);
+                if (typeof window.showToast === 'function') {
+                    window.showToast(err.message || 'Penugasan gagal disimpan. Muat ulang halaman.', 'error');
+                }
+                setTimeout(() => window.location.reload(), 1200);
             });
         }
 
@@ -948,35 +844,60 @@
         if (!item) return;
 
         const indCode = code || item.getAttribute('data-code');
-        const badgesWrapper = item.querySelector('.indicator-badges-wrapper');
-        if (!badgesWrapper) return;
+        const originalBadge = role === 'pic'
+            ? button.closest('.pic-badge')
+            : button.closest('.pj-badge');
+        if (!originalBadge || !originalBadge.parentNode) return;
+
+        const badgeParent = originalBadge.parentNode;
+        const previous = {
+            hasPic: item.getAttribute('data-has-pic'),
+            picName: item.getAttribute('data-pic-name'),
+            hasPj: item.getAttribute('data-has-pj'),
+            pjName: item.getAttribute('data-pj-name'),
+        };
+
+        const emptyBadge = document.createElement('span');
+        emptyBadge.className = role === 'pic'
+            ? 'pic-empty text-[11px] text-gray-400 font-medium italic'
+            : 'pj-empty text-[11px] text-gray-400 font-medium italic';
+        emptyBadge.textContent = `${role.toUpperCase()}: Belum ada`;
+        badgeParent.replaceChild(emptyBadge, originalBadge);
 
         if (role === 'pic') {
             item.setAttribute('data-has-pic', 'false');
             item.setAttribute('data-pic-name', '');
-            const badge = button.closest('.pic-badge');
-            if (badge) {
-                badge.outerHTML = `<span class="pic-empty text-[11px] text-gray-400 font-medium italic">PIC: Belum ada</span>`;
-            }
-        } else if (role === 'pj') {
+        } else {
             item.setAttribute('data-has-pj', 'false');
             item.setAttribute('data-pj-name', '');
-            const badge = button.closest('.pj-badge');
-            if (badge) {
-                badge.outerHTML = `<span class="pj-empty text-[11px] text-gray-400 font-medium italic">PJ: Belum ada</span>`;
-            }
         }
 
         updateOverallProgress();
         updateMemberCounts();
+        button.disabled = true;
 
-        if (typeof window.showToast === 'function') {
-            window.showToast(`Penugasan ${role.toUpperCase()} untuk ${indCode} berhasil dilepas.`, 'info');
-        }
+        const restore = () => {
+            badgeParent.replaceChild(originalBadge, emptyBadge);
+            const attributes = {
+                'data-has-pic': previous.hasPic,
+                'data-pic-name': previous.picName,
+                'data-has-pj': previous.hasPj,
+                'data-pj-name': previous.pjName,
+            };
+            Object.entries(attributes).forEach(([name, value]) => {
+                if (value === null) item.removeAttribute(name);
+                else item.setAttribute(name, value);
+            });
+            updateOverallProgress();
+            updateMemberCounts();
+            button.disabled = false;
+        };
 
-        // Sync pelepasan peran ke backend dan session
+        // Hapus penugasan dari database backend. Gagal sync tidak memicu reload otomatis
+        // karena itu bisa membuat halaman memuat berulang tanpa henti.
         const projectSelector = document.getElementById('projectSelector');
-        const selectedProjectId = projectSelector ? projectSelector.value : '1';
+        const selectedProjectId = projectSelector ? projectSelector.value : '';
+        const indicatorId = parseInt(item.getAttribute('data-id') || '0', 10);
         fetch("{{ route('kaprodi.plotting.store') }}", {
             method: 'POST',
             headers: {
@@ -989,11 +910,27 @@
                 role: role,
                 assignments: [{
                     code: indCode,
+                    id_indikator: indicatorId,
                     remove: true
                 }]
             })
-        }).catch(err => {
-            console.warn('Backend sync remove:', err);
+        })
+        .then(async response => {
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || result.success === false) {
+                throw new Error(result.message || 'Penugasan gagal dilepas.');
+            }
+            button.disabled = false;
+            if (typeof window.showToast === 'function') {
+                window.showToast(`Penugasan ${role.toUpperCase()} untuk ${indCode} berhasil dilepas.`, 'info');
+            }
+        })
+        .catch(err => {
+            restore();
+            console.error('Backend sync remove:', err);
+            if (typeof window.showToast === 'function') {
+                window.showToast(err.message || 'Pelepasan penugasan gagal. Periksa koneksi lalu coba lagi.', 'error');
+            }
         });
     }
 
@@ -1037,7 +974,7 @@
         const allItems = document.querySelectorAll('.indicator-item');
         const withPicItems = document.querySelectorAll('.indicator-item[data-has-pic="true"]');
         const withPjItems = document.querySelectorAll('.indicator-item[data-has-pj="true"]');
-        
+
         const total = allItems.length;
         const picCount = withPicItems.length;
         const pjCount = withPjItems.length;

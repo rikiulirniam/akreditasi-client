@@ -32,6 +32,14 @@ class ReviewerService
     }
 
     /**
+     * Mengambil daftar indikator berdasarkan project_id untuk halaman penilaian.
+     */
+    public function getProjectIndicators(int|string $projectId): Response
+    {
+        return $this->akreditasiService->getProjectIndicators($projectId);
+    }
+
+    /**
      * Mengambil data pembagian indikator pada semua project.
      */
     public function getTeamAssignments(array $query = []): Response
