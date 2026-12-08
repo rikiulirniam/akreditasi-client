@@ -212,12 +212,22 @@ class LuaranController extends Controller
             ]);
         }
 
+        $luaran = $response->json('data');
+
+        if (is_array($luaran)) {
+            foreach (['tautan_buku', 'tautan_jurnal', 'tautan_seminar', 'tautan_hki', 'tautan_produk'] as $tautanKey) {
+                if (isset($luaran[$tautanKey]) && is_string($luaran[$tautanKey])) {
+                    $luaran[$tautanKey] = $this->extractLink(trim($luaran[$tautanKey]));
+                }
+            }
+        }
+
         return view('luaran.show', [
             'jenis' => $jenis,
             'jenisLabel' => self::JENIS_KEGIATAN[$jenis],
             'kategori' => $kategori,
             'kategoriLabel' => self::KATEGORI[$kategori]['label'],
-            'luaran' => $response->json('data'),
+            'luaran' => $luaran,
         ]);
     }
 
