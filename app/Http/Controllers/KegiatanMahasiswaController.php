@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\AkademikService;
+use Illuminate\Http\Client\Response;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\ViewErrorBag;
@@ -32,29 +33,6 @@ class KegiatanMahasiswaController extends Controller
         if (is_array($apiData) && ! empty($apiData)) {
             foreach ($apiData as $item) {
                 $kegiatanList[] = $this->normalizeKegiatan($item);
-            }
-        }
-
-        // Apply session modifications
-        $deletedIds = session('deleted_kegiatan_mahasiswa_ids', []);
-        $kegiatanList = array_values(
-            array_filter($kegiatanList, fn ($k) => ! in_array((string) ($k['id'] ?? ''), array_map('strval', $deletedIds)))
-        );
-
-        $customList = session('custom_kegiatan_mahasiswa_list', []);
-        if (is_array($customList)) {
-            foreach ($customList as $custom) {
-                $found = false;
-                foreach ($kegiatanList as $idx => $k) {
-                    if ((string) ($k['id'] ?? '') === (string) ($custom['id'] ?? '')) {
-                        $kegiatanList[$idx] = $this->normalizeKegiatan(array_merge($kegiatanList[$idx], $custom));
-                        $found = true;
-                        break;
-                    }
-                }
-                if (! $found) {
-                    array_unshift($kegiatanList, $this->normalizeKegiatan($custom));
-                }
             }
         }
 
@@ -165,6 +143,8 @@ class KegiatanMahasiswaController extends Controller
             'tanggal_selesai' => ['nullable', 'date', 'after_or_equal:tanggal_mulai'],
             'penyelenggara' => ['required', 'string', 'max:255'],
             'status_validasi' => ['required', 'string', 'in:Pending,Disetujui,Ditolak'],
+            'link_evidence' => ['nullable', 'array'],
+            'link_evidence.*' => ['nullable', 'string', 'url', 'max:2048'],
         ], [
             'mahasiswa_id.required' => 'Mahasiswa wajib dipilih.',
             'tahun_akademik_id.required' => 'Tahun Akademik wajib dipilih.',
@@ -189,27 +169,18 @@ class KegiatanMahasiswaController extends Controller
             'tanggal_selesai' => $validated['tanggal_selesai'] ?? null,
             'penyelenggara' => trim($validated['penyelenggara']),
             'status_validasi' => $validated['status_validasi'],
+            'link_evidence' => $this->normalizeLinkEvidence($validated['link_evidence'] ?? []),
         ];
 
         $response = $this->akademikService->createKegiatanMahasiswa($payload);
 
-        if (! $response->successful()) {
-            $newId = 'temp_'.time();
-            $customList = session('custom_kegiatan_mahasiswa_list', []);
-            $customList[] = array_merge($payload, ['id' => $newId]);
-            session(['custom_kegiatan_mahasiswa_list' => $customList]);
-
-            return redirect()->route('kegiatan-mahasiswa.index')->with('toast', [
-                'type' => 'success',
-                'title' => 'Berhasil Ditambahkan',
-                'message' => 'Data Kegiatan Mahasiswa berhasil disimpan secara lokal.',
+        if (! $this->apiRequestSucceeded($response)) {
+            return back()->withInput()->with('toast', [
+                'type' => 'error',
+                'title' => 'Gagal Menambahkan',
+                'message' => $this->apiErrorMessage($response, 'Gagal menambahkan data kegiatan mahasiswa.'),
             ]);
         }
-
-        $newId = $response->json('data.id') ?? time();
-        $customList = session('custom_kegiatan_mahasiswa_list', []);
-        $customList[] = array_merge($payload, ['id' => $newId]);
-        session(['custom_kegiatan_mahasiswa_list' => $customList]);
 
         return redirect()->route('kegiatan-mahasiswa.index')->with('toast', [
             'type' => 'success',
@@ -231,16 +202,6 @@ class KegiatanMahasiswaController extends Controller
         }
 
         $kegiatan = $response->json('data');
-
-        if (! $kegiatan) {
-            $customList = session('custom_kegiatan_mahasiswa_list', []);
-            foreach ($customList as $k) {
-                if ((string) ($k['id'] ?? '') === (string) $id) {
-                    $kegiatan = $k;
-                    break;
-                }
-            }
-        }
 
         if (! $kegiatan) {
             return redirect()->route('kegiatan-mahasiswa.index')->with('toast', [
@@ -300,16 +261,6 @@ class KegiatanMahasiswaController extends Controller
         $kegiatan = $response->json('data');
 
         if (! $kegiatan) {
-            $customList = session('custom_kegiatan_mahasiswa_list', []);
-            foreach ($customList as $k) {
-                if ((string) ($k['id'] ?? '') === (string) $id) {
-                    $kegiatan = $k;
-                    break;
-                }
-            }
-        }
-
-        if (! $kegiatan) {
             return redirect()->route('kegiatan-mahasiswa.index')->with('toast', [
                 'type' => 'error',
                 'title' => 'Data Tidak Ditemukan',
@@ -346,6 +297,8 @@ class KegiatanMahasiswaController extends Controller
             'tanggal_selesai' => ['nullable', 'date', 'after_or_equal:tanggal_mulai'],
             'penyelenggara' => ['required', 'string', 'max:255'],
             'status_validasi' => ['required', 'string', 'in:Pending,Disetujui,Ditolak'],
+            'link_evidence' => ['nullable', 'array'],
+            'link_evidence.*' => ['nullable', 'string', 'url', 'max:2048'],
         ], [
             'mahasiswa_id.required' => 'Mahasiswa wajib dipilih.',
             'tahun_akademik_id.required' => 'Tahun Akademik wajib dipilih.',
@@ -370,52 +323,82 @@ class KegiatanMahasiswaController extends Controller
             'tanggal_selesai' => $validated['tanggal_selesai'] ?? null,
             'penyelenggara' => trim($validated['penyelenggara']),
             'status_validasi' => $validated['status_validasi'],
+            'link_evidence' => $this->normalizeLinkEvidence($validated['link_evidence'] ?? []),
         ];
 
-        $this->akademikService->updateKegiatanMahasiswa($id, $payload);
+        $response = $this->akademikService->updateKegiatanMahasiswa($id, $payload);
 
-        // Optimistic session update
-        $customList = session('custom_kegiatan_mahasiswa_list', []);
-        $found = false;
-        foreach ($customList as &$k) {
-            if ((string) ($k['id'] ?? '') === (string) $id) {
-                $k = array_merge($k, $payload, ['id' => $id]);
-                $found = true;
-                break;
-            }
+        if (! $this->apiRequestSucceeded($response)) {
+            return back()->withInput()->with('toast', [
+                'type' => 'error',
+                'title' => 'Gagal Memperbarui',
+                'message' => $this->apiErrorMessage($response, 'Gagal memperbarui data kegiatan mahasiswa.'),
+            ]);
         }
-        unset($k);
-        if (! $found) {
-            $customList[] = array_merge($payload, ['id' => $id]);
-        }
-        session(['custom_kegiatan_mahasiswa_list' => $customList]);
 
         return redirect()->route('kegiatan-mahasiswa.index')->with('toast', [
             'type' => 'success',
             'title' => 'Berhasil Diperbarui',
-            'message' => 'Data Kegiatan Mahasiswa berhasil diperbarui.',
+            'message' => $response->json('message') ?? 'Data Kegiatan Mahasiswa berhasil diperbarui.',
         ]);
     }
 
     public function destroy(int|string $id): RedirectResponse
     {
-        $this->akademikService->deleteKegiatanMahasiswa($id);
+        $response = $this->akademikService->deleteKegiatanMahasiswa($id);
 
-        $customList = session('custom_kegiatan_mahasiswa_list', []);
-        $customList = array_values(
-            array_filter($customList, fn ($k) => (string) ($k['id'] ?? '') !== (string) $id)
-        );
-        session(['custom_kegiatan_mahasiswa_list' => $customList]);
-
-        $deletedIds = session('deleted_kegiatan_mahasiswa_ids', []);
-        $deletedIds[] = (string) $id;
-        session(['deleted_kegiatan_mahasiswa_ids' => $deletedIds]);
+        if (! $this->apiRequestSucceeded($response)) {
+            return redirect()->route('kegiatan-mahasiswa.index')->with('toast', [
+                'type' => 'error',
+                'title' => 'Gagal Menghapus',
+                'message' => $this->apiErrorMessage($response, 'Gagal menghapus data kegiatan mahasiswa.'),
+            ]);
+        }
 
         return redirect()->route('kegiatan-mahasiswa.index')->with('toast', [
             'type' => 'success',
             'title' => 'Berhasil Dihapus',
-            'message' => 'Data Kegiatan Mahasiswa berhasil dihapus.',
+            'message' => $response->json('message') ?? 'Data Kegiatan Mahasiswa berhasil dihapus.',
         ]);
+    }
+
+    /**
+     * @param  array<int, string>  $links
+     * @return array<int, string>
+     */
+    private function normalizeLinkEvidence(array $links): array
+    {
+        $links = array_map(
+            static fn ($link): string => is_string($link) ? trim($link) : '',
+            $links,
+        );
+
+        return array_values(array_filter($links, static fn (string $link): bool => $link !== ''));
+    }
+
+    private function apiRequestSucceeded(Response $response): bool
+    {
+        $body = $response->json();
+
+        return $response->successful() && (! is_array($body) || (bool) ($body['success'] ?? true));
+    }
+
+    private function apiErrorMessage(Response $response, string $fallback): string
+    {
+        $message = $response->json('message');
+        if (is_string($message) && $message !== '') {
+            return $message;
+        }
+
+        $errors = $response->json('errors');
+        if (is_array($errors)) {
+            $firstError = collect($errors)->flatten()->first();
+            if (is_string($firstError) && $firstError !== '') {
+                return $firstError;
+            }
+        }
+
+        return $fallback;
     }
 
     /**
@@ -496,6 +479,14 @@ class KegiatanMahasiswaController extends Controller
             $tahunStr = trim($tahunPart.($semPart ? ' ('.$semPart.')' : ''));
         }
 
+        $linkEvidence = $item['link_evidence'] ?? [];
+        if (is_string($linkEvidence)) {
+            $decodedLinkEvidence = json_decode($linkEvidence, true);
+            $linkEvidence = is_array($decodedLinkEvidence)
+                ? $decodedLinkEvidence
+                : ($linkEvidence !== '' ? [$linkEvidence] : []);
+        }
+
         return [
             'id' => $item['id'] ?? null,
             'mahasiswa_id' => $item['mahasiswa_id'] ?? null,
@@ -508,6 +499,7 @@ class KegiatanMahasiswaController extends Controller
             'tanggal_selesai' => $item['tanggal_selesai'] ?? null,
             'penyelenggara' => $item['penyelenggara'] ?? '-',
             'status_validasi' => $item['status_validasi'] ?? 'Pending',
+            'link_evidence' => is_array($linkEvidence) ? $linkEvidence : [],
             'nama_mahasiswa' => $item['nama_mahasiswa'] ?? ($item['mahasiswa']['nama'] ?? '-'),
             'nim' => $item['nim'] ?? ($item['mahasiswa']['nim'] ?? '-'),
             'nama_tahun_akademik' => $item['nama_tahun_akademik'] ?? ($tahunStr ?: '-'),
