@@ -855,12 +855,29 @@ class LuaranController extends Controller
         $cells[] = $this->tahun($item, $meta['dates']);
 
         $link = trim((string) ($item[$meta['link']] ?? ''));
+        $link = $this->extractLink($link);
 
         return [
             'id' => $item['id_luaran'] ?? null,
             'cells' => $cells,
             'link' => preg_match('~^https?://~i', $link) === 1 && filter_var($link, FILTER_VALIDATE_URL) ? $link : null,
         ];
+    }
+
+    /**
+     * Ambil URL http(s) dari teks, mis. "DOI: https://doi.org/..." → https://doi.org/...
+     */
+    private function extractLink(string $value): string
+    {
+        if ($value === '') {
+            return '';
+        }
+
+        if (preg_match('~https?://[^\s<>"\']+~i', $value, $matches) === 1) {
+            return rtrim($matches[0], '.,;');
+        }
+
+        return $value;
     }
 
     /**
