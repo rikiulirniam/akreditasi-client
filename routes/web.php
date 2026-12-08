@@ -43,6 +43,7 @@ use App\Http\Controllers\UppsController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\ValidasiMonitoringController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\MitraController;
 
 Route::get('/', function () {
     if (session()->has('access_token')) {
@@ -60,6 +61,19 @@ Route::get('/auth/google', [AuthController::class, 'redirectToGoogle'])->name('a
 Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])->name('auth.google.callback');
 
 Route::middleware('auth.akademik')->group(function () {
+    // ... existing routes ...
+
+    // ----- MITRA MODULE -----
+    Route::get('/mitra', [MitraController::class, 'index'])->name('mitra.index');
+    Route::get('/mitra/create', [MitraController::class, 'create'])->name('mitra.create');
+    Route::post('/mitra', [MitraController::class, 'store'])->name('mitra.store');
+
+    Route::get('/mitra/{id}', [MitraController::class, 'show'])->name('mitra.show');
+    Route::get('/mitra/{id}/edit', [MitraController::class, 'edit'])->name('mitra.edit');
+    Route::put('/mitra/{id}', [MitraController::class, 'update'])->name('mitra.update');
+
+    Route::delete('/mitra/{id}', [MitraController::class, 'destroy'])->name('mitra.destroy');
+    // ------------------------
     Route::post('/auth/refresh-token', [AuthController::class, 'refreshToken'])->name('auth.refresh-token');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/reviewer/dashboard', [ReviewerController::class, 'dashboard'])->name('reviewer.dashboard');
