@@ -189,7 +189,7 @@ class LuaranController extends Controller
         abort_unless(isset(self::JENIS_KEGIATAN[$jenis], self::KATEGORI[$kategori]), 404);
 
         try {
-            $response = $this->tridharmaService->getLuaran($id);
+            $response = $this->tridharmaService->getLuaranById($id);
         } catch (ConnectionException) {
             return redirect()->route('luaran.tridharma.index', [$jenis, $kategori])->with('toast', [
                 'type' => 'error',
