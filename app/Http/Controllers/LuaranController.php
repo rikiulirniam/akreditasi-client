@@ -212,12 +212,22 @@ class LuaranController extends Controller
             ]);
         }
 
+        $luaran = $response->json('data');
+
+        if (is_array($luaran)) {
+            foreach (['tautan_buku', 'tautan_jurnal', 'tautan_seminar', 'tautan_hki', 'tautan_produk'] as $tautanKey) {
+                if (isset($luaran[$tautanKey]) && is_string($luaran[$tautanKey])) {
+                    $luaran[$tautanKey] = $this->extractLink(trim($luaran[$tautanKey]));
+                }
+            }
+        }
+
         return view('luaran.show', [
             'jenis' => $jenis,
             'jenisLabel' => self::JENIS_KEGIATAN[$jenis],
             'kategori' => $kategori,
             'kategoriLabel' => self::KATEGORI[$kategori]['label'],
-            'luaran' => $response->json('data'),
+            'luaran' => $luaran,
         ]);
     }
 
@@ -857,14 +867,31 @@ class LuaranController extends Controller
         }
 
         $cells[] = $this->tahun($item, $meta['dates']);
-
+      
         $link = trim((string) ($item[$meta['link']] ?? ($item['url_luaran'] ?? '')));
+        $link = $this->extractLink($link);
 
         return [
             'id' => $item['id_luaran'] ?? null,
             'cells' => $cells,
             'link' => preg_match('~^https?://~i', $link) === 1 && filter_var($link, FILTER_VALIDATE_URL) ? $link : null,
         ];
+    }
+
+    /**
+     * Ambil URL http(s) dari teks, mis. "DOI: https://doi.org/..." → https://doi.org/...
+     */
+    private function extractLink(string $value): string
+    {
+        if ($value === '') {
+            return '';
+        }
+
+        if (preg_match('~https?://[^\s<>"\']+~i', $value, $matches) === 1) {
+            return rtrim($matches[0], '.,;');
+        }
+
+        return $value;
     }
 
     /**
