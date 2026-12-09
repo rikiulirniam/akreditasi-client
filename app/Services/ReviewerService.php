@@ -4,7 +4,6 @@ namespace App\Services;
 
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class ReviewerService
@@ -18,29 +17,7 @@ class ReviewerService
     }
 
     /**
-     * @return array<int, array<string, mixed>>|null
-     */
-    public function getDummyProjects(): ?array
-    {
-        $file = resource_path('reviewer-dummy-data.php');
-
-        if (! is_file($file)) {
-            return null;
-        }
-
-        $projects = require $file;
-
-        if (! is_array($projects) || ! array_is_list($projects) || count(array_filter($projects, 'is_array')) !== count($projects)) {
-            throw new \UnexpectedValueException('File data dummy reviewer harus berisi daftar project.');
-        }
-
-        return $projects;
-    }
-
-    /**
-     * Mengambil daftar project akreditasi.
-     * Mencoba endpoint /reviewer/projects (kompatibilitas test/mock),
-     * lalu fallback ke endpoint standar akreditasi /projects.
+     * Mengambil semua project akreditasi.
      */
     public function getProjects(array $query = []): Response
     {
@@ -63,6 +40,14 @@ class ReviewerService
     public function getProject(int|string $id): Response
     {
         return $this->akreditasiService->getProject($id);
+    }
+
+    /**
+     * Mengambil data pembagian indikator pada semua project.
+     */
+    public function getTeamAssignments(array $query = []): Response
+    {
+        return $this->akreditasiService->getMappingTim($query);
     }
 
     /**

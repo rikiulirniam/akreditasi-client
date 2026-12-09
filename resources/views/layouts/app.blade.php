@@ -67,6 +67,19 @@
             margin-top: 0.5rem !important;
             margin-bottom: 0.5rem !important;
         }
+
+        /* Sidebar Scrollbar: sembunyikan scrollbar agar bersih dan menyatu dengan tema */
+        .sidebar-scroll-container,
+        #sidebar .overflow-y-auto {
+            scrollbar-width: none !important;
+            -ms-overflow-style: none !important;
+        }
+        .sidebar-scroll-container::-webkit-scrollbar,
+        #sidebar .overflow-y-auto::-webkit-scrollbar {
+            display: none !important;
+            width: 0 !important;
+            height: 0 !important;
+        }
     </style>
 </head>
 <body class="h-full font-sans antialiased text-black overflow-hidden {{ request()->routeIs('tenaga-kependidikan.*', 'tenaga-pendidikan.*') ? 'flow2-tendik' : '' }}">
@@ -100,7 +113,7 @@
             <header class="shrink-0 min-h-20 bg-white px-4 sm:px-6 lg:px-8 xl:px-[54px] pt-5 sm:pt-7 pb-4 sm:pb-5 flex items-center justify-between z-30">
                 
                 <!-- Left: Sidebar Toggle & Page Title -->
-                <div class="flex items-center gap-3 sm:gap-5">
+                <div class="flex min-w-0 flex-1 items-center gap-3 sm:gap-5">
                     <!-- Mobile Hamburger Button -->
                     <button 
                         type="button" 
@@ -127,7 +140,7 @@
 
                     <!-- Page Title & Subtitle -->
                     <div>
-                        <h1 class="text-3xl sm:text-4xl lg:text-[44px] font-black text-black tracking-tight leading-tight flex items-center gap-1.5 flex-wrap">
+                        <h1 class="text-2xl sm:text-3xl lg:text-[40px] font-black text-black tracking-tight leading-tight flex items-center gap-1.5 flex-wrap break-words">
                             @yield('title', $title ?? 'Dashboard')
                         </h1>
                         @hasSection('subtitle')
@@ -139,17 +152,13 @@
                 </div>
 
                 <!-- Right: Profile Pill (Matches User Reference Image) -->
-                <div class="relative w-[215px]" id="profileDropdownContainer">
-                    <button 
-                        type="button" 
-                        id="profileDropdownBtn"
-                        class="w-full bg-[#E5E5E5] border-2 border-[#3A5675] rounded-[16px] px-3.5 py-2 flex items-center justify-between cursor-pointer select-none transition-all duration-200"
+                <div class="relative w-12 shrink-0 sm:w-[215px]" id="profileDropdownContainer"><button type="button" id="profileDropdownBtn" class="flex h-11 w-full cursor-pointer select-none items-center justify-center rounded-[16px] border-2 border-[#3A5675] bg-[#E5E5E5] px-2 py-2 transition-all duration-200 sm:h-auto sm:justify-between sm:px-3.5"
                         aria-expanded="false"
                         aria-haspopup="true"
                     >
                         <svg 
                             id="profileChevron" 
-                            class="w-4 h-4 text-[#012650] stroke-[3] transition-transform duration-300 shrink-0" 
+                            class="hidden w-4 h-4 shrink-0 text-[#012650] stroke-[3] transition-transform duration-300 sm:block"
                             fill="none" 
                             viewBox="0 0 24 24" 
                             stroke="currentColor"
@@ -158,11 +167,11 @@
                         </svg>
 
                         <!-- Middle: Greeting & Role -->
-                        <div class="text-left leading-tight min-w-0 flex-1 px-2.5">
+                        <div class="hidden min-w-0 flex-1 px-2.5 text-left leading-tight sm:block">
                             <span class="block font-bold text-[13.5px] text-black tracking-tight truncate">
                                 Halo, {{ $currentUser['nama'] ?? 'Kuwat' }}
                             </span>
-                            <span class="block text-[11px] text-[#656565] font-semibold truncate">
+                            <span class="block text-[10px] text-[#656565] font-semibold truncate">
                                 {{ ucfirst(strtolower($currentUser['role'] ?? 'Kaprodi')) }}
                             </span>
                         </div>
@@ -186,8 +195,8 @@
                         <div class="px-4 pt-3.5 pb-4 space-y-3.5 select-none">
                             <!-- User Full Name & Role -->
                             <div class="text-left leading-tight">
-                                <p class="text-[15px] font-bold text-black tracking-tight">{{ $currentUser['nama'] ?? 'Kuwat Santoso' }}</p>
-                                <p class="text-[12px] font-normal text-gray-700 mt-0.5">{{ ucfirst(strtolower($currentUser['role'] ?? 'Kaprodi')) }}</p>
+                                <p class="text-sm font-bold text-black tracking-tight">{{ $currentUser['nama'] ?? 'Kuwat Santoso' }}</p>
+                                <p class="text-[11px] font-normal text-gray-700 mt-0.5">{{ ucfirst(strtolower($currentUser['role'] ?? 'Kaprodi')) }}</p>
                             </div>
 
                             <!-- Menu Items -->

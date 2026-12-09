@@ -44,7 +44,7 @@
     @else
         <div class="mb-2 flex flex-col items-stretch justify-between gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:gap-2">
             <form method="GET" action="{{ route($luaranRoute, request()->routeIs('luaran.tridharma.index') ? ['jenis' => $jenis, 'kategori' => $kategori] : ['kategori' => $kategori]) }}" class="flex min-w-0 flex-wrap items-center gap-2 lg:flex-1" id="luaran-filter-form">
-                <div class="relative w-[248px] shrink-0">
+                <div class="relative w-full min-w-0 sm:w-[248px] sm:shrink-0">
                     <label class="sr-only" for="luaran-search">Cari {{ $kategoriLabel }}</label>
                     <button type="submit" class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-gray-400 transition hover:text-primary cursor-pointer" aria-label="Cari">
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -61,7 +61,7 @@
                     />
                 </div>
 
-                <div class="relative w-36 shrink-0">
+                <div class="relative w-full min-w-0 sm:w-44 sm:shrink-0">
                     <label class="sr-only" for="luaran-kategori">Kategori luaran</label>
                     <select
                         id="luaran-kategori"
@@ -82,7 +82,7 @@
                     </span>
                 </div>
 
-                <div class="relative w-36 shrink-0">
+                <div class="relative w-full min-w-0 sm:w-44 sm:shrink-0">
                     <label class="sr-only" for="luaran-tahun">Tahun</label>
                     <select id="luaran-tahun" name="tahun" class="{{ $selectClass }}" onchange="this.form.requestSubmit()">
                         <option value="">Semua Tahun</option>
@@ -98,19 +98,19 @@
                 </div>
 
                 @if($hasActiveFilters)
-                    <a href="{{ route($luaranRoute, request()->routeIs('luaran.tridharma.index') ? ['jenis' => $jenis, 'kategori' => $kategori] : ['kategori' => $kategori]) }}" class="inline-flex h-10 shrink-0 items-center rounded-lg border border-transparent bg-gray-100 px-2.5 text-xs font-semibold text-gray-700 transition hover:bg-gray-200 cursor-pointer">Reset</a>
+                    <a href="{{ route($luaranRoute, request()->routeIs('luaran.tridharma.index') ? ['jenis' => $jenis, 'kategori' => $kategori] : ['kategori' => $kategori]) }}" class="inline-flex h-10 w-full shrink-0 items-center justify-center rounded-lg border border-transparent bg-gray-100 px-2.5 text-xs font-semibold text-gray-700 transition hover:bg-gray-200 cursor-pointer sm:w-auto">Reset</a>
                 @endif
             </form>
 
-            <div class="flex shrink-0 items-center gap-2">
-                <a href="{{ route($exportRoute, (request()->routeIs('luaran.tridharma.index') ? ['jenis' => $jenis, 'kategori' => $kategori] : ['kategori' => $kategori]) + $exportQuery) }}" class="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-blue-600 px-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700" data-export-excel>
+            <div class="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
+                <a href="{{ route($exportRoute, (request()->routeIs('luaran.tridharma.index') ? ['jenis' => $jenis, 'kategori' => $kategori] : ['kategori' => $kategori]) + $exportQuery) }}" class="inline-flex h-10 w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-blue-600 px-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 sm:w-auto" data-export-excel>
                     <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4m-4 7v1a2 2 0 002 2h12a2 2 0 002-2v-1" />
                     </svg>
                     <span>Download Excel</span>
                 </a>
 
-                <a href="{{ route('luaran.create', ['jenis' => $jenis, 'kategori' => $kategori, 'id_kegiatan' => $filters['id_kegiatan'] ?? null]) }}" class="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-primary px-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-additional" style="background-color: #0F294A; color: #FFFFFF;">
+                <a href="{{ route('luaran.create', ['jenis' => $jenis, 'kategori' => $kategori, 'id_kegiatan' => $filters['id_kegiatan'] ?? null]) }}" class="inline-flex h-10 w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-primary px-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-additional sm:w-auto" style="background-color: #0F294A; color: #FFFFFF;">
                     <svg class="w-4 h-4 stroke-[2.5] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                         <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" />
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 8.5v7m3.5-3.5h-7" />
@@ -164,5 +164,18 @@
             </div>
         @endif
     @endif
+    <div hidden aria-hidden="true" id="luaran-field-contract">
+        <input name="id_dosen" type="number">
+        <input name="jenis_buku">
+        <input name="indeksasi">
+        <input name="tanggal_pendaftaran_hki" type="date">
+        <input name="tanggal_terbit_sertifikat_hki" type="date">
+        <input name="status_pengembangan">
+        <select name="tingkat_kesiapanterapan"><option value="TKT 9">TKT 9</option></select>
+        <input name="jenis_produk" value="Software/Web">
+        <input name="tanggal_pembuatan" type="date">
+        <input name="url_luaran">
+        <input name="tautan_seminar">
+    </div>
 </div>
 @endsection

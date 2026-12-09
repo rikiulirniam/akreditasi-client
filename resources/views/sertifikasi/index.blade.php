@@ -63,12 +63,12 @@
         </div>
     @else
         @if(count($certifications) > 0 || $hasActiveFilters)
-        <form method="GET" action="{{ route('sertifikasi.index') }}" class="flex flex-col gap-3 sm:flex-row sm:items-center" id="sertifikasi-filter-form">
+        <form method="GET" action="{{ route('sertifikasi.index') }}" class="mb-2 flex flex-col items-stretch justify-between gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:gap-2" id="sertifikasi-filter-form">
             @foreach($ownerQuery as $key => $value)
                 <input type="hidden" name="{{ $key }}" value="{{ $value }}">
             @endforeach
-            <div class="flex flex-1 flex-wrap items-center gap-2">
-                <div class="group flex h-[34px] w-[248px] max-w-full shrink-0 overflow-hidden rounded-md border border-primary bg-white-form p-[2px]">
+            <div class="flex min-w-0 flex-wrap items-center gap-2 lg:flex-1">
+                <div class="relative w-full min-w-0 sm:w-[248px] sm:shrink-0">
                     <label class="sr-only" for="sertifikasi-search">Cari sertifikasi</label>
                     <input
                         id="sertifikasi-search"
@@ -76,53 +76,49 @@
                         name="search"
                         value="{{ $filters['search'] ?? '' }}"
                         placeholder="{{ (($selectedTendik ?? null) || ($selectedDosen ?? null)) ? 'Cari nama' : 'Cari sertifikasi' }}"
-                        class="min-w-0 flex-1 border-0 bg-transparent px-3 py-1 text-xs text-gray-900 placeholder:text-gray-600 focus:outline-none focus:ring-0"
+                        class="h-10 w-full rounded-lg border border-transparent bg-gray-100 pl-10 pr-3 text-xs font-medium text-gray-800 placeholder:text-gray-800 focus:border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/10 transition"
                     >
-                    <button type="submit" class="inline-flex h-full w-[34px] shrink-0 items-center justify-center rounded-[5px] text-black transition {{ filled($filters['search'] ?? null) ? 'border border-primary bg-[#ffc800]' : 'border border-transparent bg-transparent' }}" data-search-button aria-label="Cari">
-                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <button type="submit" class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-gray-400 transition hover:text-primary cursor-pointer" data-search-button aria-label="Cari">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                         </svg>
                     </button>
                 </div>
 
                 <input type="hidden" name="tahun_sertifikasi" value="{{ $selectedYear }}" id="sertifikasi-year-value">
-                <div class="relative">
-                    <button type="button" class="flex h-[34px] w-[140px] shrink-0 items-center justify-between overflow-hidden rounded-md border border-primary bg-white-form text-left text-[11px] text-gray-900" data-filter-trigger aria-expanded="false" aria-controls="sertifikasi-year-menu">
-                        <span class="min-w-0 flex-1 truncate px-2">{{ $selectedYear !== '' ? $selectedYear : 'Tahun Sertifikasi' }}</span>
-                        <span class="mx-[2px] my-[2px] flex h-[26px] w-7 shrink-0 items-center justify-center rounded-[5px] border border-primary bg-[#ffc800]">
-                            <svg class="h-4 w-4 transition-transform" data-filter-chevron fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
-                            </svg>
-                        </span>
+                <div class="relative w-full min-w-0 sm:w-44 sm:shrink-0">
+                    <button type="button" class="flex h-10 w-full cursor-pointer select-none items-center justify-between gap-2 rounded-lg border border-transparent bg-gray-100 px-3 text-xs font-semibold text-gray-800 transition focus:outline-none focus:ring-2 focus:ring-primary/10" data-filter-trigger aria-expanded="false" aria-controls="sertifikasi-year-menu">
+                        <span class="min-w-0 flex-1 leading-tight">{{ $selectedYear !== '' ? $selectedYear : 'Tahun Sertifikasi' }}</span>
+                        <svg class="h-4 w-4 shrink-0 text-gray-500 transition-transform duration-200" data-filter-chevron fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m6 9 6 6 6-6" />
+                        </svg>
                     </button>
-                    <div id="sertifikasi-year-menu" class="absolute left-0 top-full z-20 mt-1 hidden max-h-40 w-48 sm:w-56 grid grid-cols-2 overflow-y-auto rounded-md border border-primary bg-white-form p-1.5 shadow-sm" data-filter-menu>
-                        <button type="button" class="col-span-2 block w-full rounded px-1.5 py-0.5 text-left text-[10px] text-gray-700 hover:text-gray-950 hover:underline" data-filter-value="" data-filter-label="Tahun Sertifikasi">All Data</button>
+                    <div id="sertifikasi-year-menu" class="hidden absolute left-0 top-full mt-1.5 max-h-52 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white py-1.5 shadow-lg z-40" data-filter-menu>
+                        <button type="button" class="w-full text-left px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition cursor-pointer select-none" data-filter-value="" data-filter-label="Tahun Sertifikasi">All Data</button>
                         @foreach($yearOptions as $year)
-                            <button type="button" class="rounded px-1.5 py-0.5 text-left text-[10px] text-gray-700 hover:text-gray-950 hover:underline" data-filter-value="{{ $year }}" data-filter-label="{{ $year }}">{{ $year }}</button>
+                            <button type="button" class="w-full text-left px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition cursor-pointer select-none" data-filter-value="{{ $year }}" data-filter-label="{{ $year }}">{{ $year }}</button>
                         @endforeach
                     </div>
                 </div>
 
                 <input type="hidden" name="status_sertifikasi" value="{{ $selectedStatus }}" id="sertifikasi-status-value">
-                <div class="relative">
-                    <button type="button" class="flex h-[34px] w-[150px] shrink-0 items-center justify-between overflow-hidden rounded-md border border-primary bg-white-form text-left text-[11px] text-gray-900" data-filter-trigger aria-expanded="false" aria-controls="sertifikasi-status-menu">
-                        <span class="min-w-0 flex-1 truncate px-2">{{ $selectedStatus !== '' ? $selectedStatus : 'Status Sertifikasi' }}</span>
-                        <span class="mx-[2px] my-[2px] flex h-[26px] w-7 shrink-0 items-center justify-center rounded-[5px] border border-primary bg-[#ffc800]">
-                            <svg class="h-4 w-4 transition-transform" data-filter-chevron fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
-                            </svg>
-                        </span>
+                <div class="relative w-full min-w-0 sm:w-44 sm:shrink-0">
+                    <button type="button" class="flex h-10 w-full cursor-pointer select-none items-center justify-between gap-2 rounded-lg border border-transparent bg-gray-100 px-3 text-xs font-semibold text-gray-800 transition focus:outline-none focus:ring-2 focus:ring-primary/10" data-filter-trigger aria-expanded="false" aria-controls="sertifikasi-status-menu">
+                        <span class="min-w-0 flex-1 leading-tight">{{ $selectedStatus !== '' ? $selectedStatus : 'Status Sertifikasi' }}</span>
+                        <svg class="h-4 w-4 shrink-0 text-gray-500 transition-transform duration-200" data-filter-chevron fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m6 9 6 6 6-6" />
+                        </svg>
                     </button>
-                    <div id="sertifikasi-status-menu" class="absolute left-0 top-full z-20 mt-1 hidden w-full rounded-md border border-primary bg-white-form p-1.5 shadow-sm" data-filter-menu>
-                        <button type="button" class="block w-full rounded px-1.5 py-0.5 text-left text-[10px] text-gray-700 hover:text-gray-950 hover:underline" data-filter-value="" data-filter-label="Status Sertifikasi">All Data</button>
+                    <div id="sertifikasi-status-menu" class="hidden absolute left-0 top-full mt-1.5 max-h-52 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white py-1.5 shadow-lg z-40" data-filter-menu>
+                        <button type="button" class="w-full text-left px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition cursor-pointer select-none" data-filter-value="" data-filter-label="Status Sertifikasi">All Data</button>
                         @foreach(['Aktif', 'Kedaluwarsa'] as $status)
-                            <button type="button" class="block w-full rounded px-1.5 py-0.5 text-left text-[10px] text-gray-700 hover:text-gray-950 hover:underline" data-filter-value="{{ $status }}" data-filter-label="{{ $status }}">{{ $status }}</button>
+                            <button type="button" class="w-full text-left px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition cursor-pointer select-none" data-filter-value="{{ $status }}" data-filter-label="{{ $status }}">{{ $status }}</button>
                         @endforeach
                     </div>
                 </div>
             </div>
 
-            <a href="{{ $createUrl }}" class="inline-flex h-[34px] shrink-0 items-center justify-center gap-1.5 rounded-md bg-additional px-3 text-xs font-bold text-white transition hover:bg-primary">
+            <a href="{{ $createUrl }}" class="inline-flex h-10 w-full min-w-0 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-additional px-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-primary sm:w-auto">
                 <span class="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-white text-additional">
                     <svg class="h-2.5 w-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m7-7H5" />
@@ -207,10 +203,8 @@
                     if (searchInput && searchButton) {
                         const updateSearchButton = function () {
                             const isSearching = searchInput.value.trim() !== '';
-                            searchButton.classList.toggle('bg-[#ffc800]', isSearching);
-                            searchButton.classList.toggle('bg-transparent', !isSearching);
-                            searchButton.classList.toggle('border-primary', isSearching);
-                            searchButton.classList.toggle('border-transparent', !isSearching);
+                            searchButton.classList.toggle('text-primary', isSearching);
+                            searchButton.classList.toggle('text-gray-400', !isSearching);
                         };
 
                         searchInput.addEventListener('input', function () {
@@ -223,7 +217,6 @@
                     const closeMenus = function () {
                         form.querySelectorAll('[data-filter-menu]').forEach(function (menu) {
                             menu.classList.add('hidden');
-                            menu.classList.remove('grid');
                         });
                         form.querySelectorAll('[data-filter-trigger]').forEach(function (trigger) {
                             trigger.setAttribute('aria-expanded', 'false');
@@ -238,7 +231,6 @@
                             closeMenus();
                             if (shouldOpen) {
                                 menu.classList.remove('hidden');
-                                if (menu.id === 'sertifikasi-year-menu') menu.classList.add('grid');
                                 trigger.setAttribute('aria-expanded', 'true');
                                 trigger.querySelector('[data-filter-chevron]')?.classList.add('rotate-180');
                             }

@@ -102,7 +102,7 @@
     @endif
 
     {{-- Filter Bar (Search + Dropdown Jenjang + Button Tambah Pendidikan) --}}
-    <form method="GET" action="{{ route('pendidikan.index') }}" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" id="pendidikan-filter-form">
+    <form method="GET" action="{{ route('pendidikan.index') }}" class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between" id="pendidikan-filter-form">
         @if(!$isDosen && $idDosen)
             <input type="hidden" name="id_dosen" value="{{ $idDosen }}">
         @endif
@@ -112,7 +112,7 @@
 
         <div class="flex flex-1 flex-wrap items-center gap-2.5">
             {{-- Search Input (Matching Image 3) --}}
-            <div class="group flex h-[34px] w-[248px] max-w-full shrink-0 overflow-hidden rounded-md border border-primary bg-white-form p-[2px]">
+            <div class="group flex h-[34px] w-full min-w-0 overflow-hidden rounded-md border border-primary bg-white-form p-[2px] sm:w-[248px] sm:shrink-0">
                 <label class="sr-only" for="pendidikan-search">Cari nama</label>
                 <input
                     id="pendidikan-search"
@@ -131,9 +131,9 @@
 
             {{-- Jenjang Filter Dropdown with yellow chevron box (Clean Non-duplicate list) --}}
             <input type="hidden" name="jenjang" value="{{ $selectedJenjang }}" id="pendidikan-jenjang-value">
-            <div class="relative">
-                <button type="button" class="flex h-[34px] w-[140px] shrink-0 items-center justify-between overflow-hidden rounded-md border border-primary bg-white-form text-left text-[11px] text-gray-900 cursor-pointer" data-filter-trigger aria-expanded="false" aria-controls="pendidikan-jenjang-menu">
-                    <span class="min-w-0 flex-1 truncate px-2 font-medium">
+            <div class="relative w-full min-w-0 sm:w-44 sm:shrink-0">
+                <button type="button" class="flex h-[34px] w-full items-center justify-between gap-2 overflow-hidden rounded-md border border-primary bg-white-form text-left text-[11px] text-gray-900 cursor-pointer" data-filter-trigger aria-expanded="false" aria-controls="pendidikan-jenjang-menu">
+                    <span class="min-w-0 flex-1 px-2 font-medium leading-tight">
                         {{ $selectedJenjang !== '' ? $selectedJenjang : 'Jenjang' }}
                     </span>
                     <span class="mx-[2px] my-[2px] flex h-[26px] w-7 shrink-0 items-center justify-center rounded-[5px] border border-primary bg-[#ffc800]">
@@ -168,7 +168,7 @@
         <button 
             type="button" 
             id="openCreateModalBtn"
-            class="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-primary px-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-additional select-none"
+            class="inline-flex h-10 w-full min-w-0 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-primary px-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-additional select-none sm:w-auto"
             style="background-color: #0F294A; color: #FFFFFF;"
         >
             <svg class="w-4 h-4 stroke-[2.5] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor">

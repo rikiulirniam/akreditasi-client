@@ -7,7 +7,7 @@
 @endphp
 
 <div class="mx-auto max-w-6xl pb-8">
-    <h2 class="mb-6 text-center text-4xl font-extrabold text-black">{{ $judul }}</h2>
+    <h2 class="mb-6 text-center text-2xl font-extrabold text-black sm:text-4xl">{{ $judul }}</h2>
 
     @if($errors->any())
         <div class="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700" role="alert">
@@ -85,8 +85,8 @@
                 <span class="{{ $label }}">Anggota Dosen</span>
                 <div id="anggota-dosen-list" class="space-y-3">
                     @foreach(old('anggota_dosen', $anggota['dosen'] ?? []) as $terpilih)
-                        <div class="flex items-center gap-3" data-anggota-baris>
-                            <select name="anggota_dosen[]" class="{{ $input }}">
+                        <div class="flex min-w-0 items-center gap-3" data-anggota-baris>
+                            <select name="anggota_dosen[]" class="{{ $input }} min-w-0 flex-1">
                                 <option value="">Pilih dosen</option>
                                 {!! $opsiDosen($terpilih) !!}
                             </select>
@@ -116,17 +116,17 @@
         </div>
 
         <template id="anggota-dosen-template">
-            <div class="flex items-center gap-3" data-anggota-baris>
-                <select name="anggota_dosen[]" class="{{ $input }}">
+            <div class="flex min-w-0 items-center gap-3" data-anggota-baris>
+                <select name="anggota_dosen[]" class="{{ $input }} min-w-0 flex-1">
                     <option value="">Pilih dosen</option>
                     {!! $opsiDosen('') !!}
                 </select>
                 <button type="button" data-anggota-hapus class="inline-flex h-[52px] shrink-0 items-center rounded-[8px] border border-red-300 px-4 text-sm font-bold text-red-600 transition hover:bg-red-50">Hapus</button>
             </div>
         </template>
-        <div class="flex justify-end gap-3 pt-8">
-            <a href="{{ route($rute . '.index') }}" class="inline-flex h-11 w-[190px] items-center justify-center rounded-[6px] bg-[#D9D9D9] text-sm font-bold text-black transition hover:bg-gray-300">Kembali</a>
-            <button type="submit" class="inline-flex h-11 w-[190px] items-center justify-center rounded-[6px] bg-additional text-sm font-bold text-white transition hover:bg-primary">Simpan</button>
+        <div class="flex flex-col-reverse gap-3 pt-8 sm:flex-row sm:justify-end">
+            <a href="{{ route($rute . '.index') }}" class="inline-flex h-11 w-full items-center justify-center rounded-[6px] bg-[#D9D9D9] text-sm font-bold text-black transition hover:bg-gray-300 sm:w-[190px]">Kembali</a>
+            <button type="submit" class="inline-flex h-11 w-full items-center justify-center rounded-[6px] bg-additional text-sm font-bold text-white transition hover:bg-primary sm:w-[190px]">Simpan</button>
         </div>
     </form>
 </div>

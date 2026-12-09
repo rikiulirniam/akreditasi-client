@@ -30,7 +30,7 @@ class LuaranController extends Controller
         'artikel' => [
             'label' => 'Artikel',
             'columns' => [
-                ['Judul / Jurnal', ['nama_jurnal']],
+                ['Judul / Jurnal', ['judul_luaran', 'nama_jurnal']],
                 ['Indeksasi', ['indeksasi']],
                 ['DOI', ['doi']],
             ],
@@ -130,7 +130,7 @@ class LuaranController extends Controller
 
         $rows = array_map(
             fn (array $item): array => $this->toRow($item, $meta),
-            array_values(array_filter($items, fn ($item): bool => is_array($item) && $this->hasCategoryContent($item, $kategori)))
+            array_values(array_filter($items, static fn ($item): bool => is_array($item)))
         );
 
         $pagination = [
@@ -859,12 +859,16 @@ class LuaranController extends Controller
         $cells = [(string) ($item['nama_penulis'] ?? $item['dosen']['nama_dosen'] ?? '-')];
 
         foreach ($meta['columns'] as [, $keys]) {
-            $cells[] = $this->firstFilled($item, $keys);
+            $value = $this->firstFilled($item, $keys);
+            if ($keys === ['judul_luaran', 'nama_jurnal'] && ! empty($item['judul_luaran']) && ! empty($item['nama_jurnal'])) {
+                $value = $item['judul_luaran'].' / '.$item['nama_jurnal'];
+            }
+            $cells[] = $value;
         }
 
         $cells[] = $this->tahun($item, $meta['dates']);
-
-        $link = trim((string) ($item[$meta['link']] ?? ''));
+      
+        $link = trim((string) ($item[$meta['link']] ?? ($item['url_luaran'] ?? '')));
         $link = $this->extractLink($link);
 
         return [

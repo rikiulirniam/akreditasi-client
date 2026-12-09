@@ -390,8 +390,8 @@
                 </h3>
 
                 <!-- Table -->
-                <div class="mt-4 w-full">
-                    <table class="w-full text-left text-[11px] sm:text-xs">
+                <div class="mt-4 w-full overflow-x-auto">
+                    <table class="w-full min-w-[560px] text-left text-[11px] sm:text-xs">
                         <thead>
                             <tr class="border-y border-[#CAD5DE] text-[#2D3748] font-bold whitespace-nowrap">
                                 <th class="py-2.5 px-1.5 sm:px-2 font-bold w-7 text-left">No</th>

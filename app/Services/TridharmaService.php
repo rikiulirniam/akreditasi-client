@@ -101,6 +101,11 @@ class TridharmaService
         return $this->http($token)->put($this->buildUrl($endpoint), $data);
     }
 
+    public function patch(string $endpoint, array $data = [], ?string $token = null): Response
+    {
+        return $this->http($token)->patch($this->buildUrl($endpoint), $data);
+    }
+
     public function delete(string $endpoint, array $data = [], ?string $token = null): Response
     {
         return $this->http($token)->delete($this->buildUrl($endpoint), $data);
@@ -161,19 +166,11 @@ class TridharmaService
         return $this->post('dosen', $data, $token);
     }
 
-    public function updateDosen(int|string $id, array $data, ?string $token = null): Response
+    public function updateDosenStatus(int|string $id, string $statusKeaktifan, ?string $token = null): Response
     {
-        return $this->put("dosen/{$id}", $data, $token);
-    }
-
-    public function deleteDosen(int|string $id, ?string $token = null): Response
-    {
-        return $this->delete("dosen/{$id}", [], $token);
-    }
-
-    public function restoreDosen(int|string $id, ?string $token = null): Response
-    {
-        return $this->post("dosen/{$id}/restore", [], $token);
+        return $this->patch("dosen/{$id}/status", [
+            'status_keaktifan' => $statusKeaktifan,
+        ], $token);
     }
 
     public function importDosenExcel(UploadedFile $file, ?string $token = null): Response
@@ -1451,12 +1448,6 @@ class TridharmaService
         if (! in_array($newId, $cachedIds, true)) {
             $cachedIds[] = $newId;
             Cache::put($cacheKey, $cachedIds, now()->addYears(5));
-        }
-
-        // Update dosen's id_pendidikan to the new one
-        try {
-            $this->updateDosen($dosenId, ['id_pendidikan' => $newId]);
-        } catch (\Throwable) {
         }
 
         return [

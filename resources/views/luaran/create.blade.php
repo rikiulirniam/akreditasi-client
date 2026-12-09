@@ -20,6 +20,12 @@
         'tautan_seminar' => 'seminar',
         'tautan_hki' => 'hki',
         'tautan_produk' => 'produk',
+        'indeksasi' => 'artikel',
+        'tanggal_pendaftaran_hki' => 'hki',
+        'tanggal_terbit_sertifikat_hki' => 'hki',
+        'status_pengembangan' => 'produk',
+        'tingkat_kesiapanterapan' => 'produk',
+        'tanggal_pembuatan' => 'produk',
     ];
     $defaultGroup = in_array($kategori, ['artikel', 'buku', 'hki', 'seminar'], true) ? $kategori : 'artikel';
 @endphp
@@ -77,10 +83,23 @@
                 'tautan_seminar' => 'Tautan Seminar',
                 'tautan_hki' => 'Tautan HKI',
                 'tautan_produk' => 'Tautan Produk',
+                'indeksasi' => 'Indeksasi',
+                'tanggal_pendaftaran_hki' => 'Tanggal Pendaftaran HKI',
+                'tanggal_terbit_sertifikat_hki' => 'Tanggal Terbit Sertifikat HKI',
+                'status_pengembangan' => 'Status Pengembangan',
+                'tingkat_kesiapanterapan' => 'Tingkat Kesiapan Terapan',
+                'tanggal_pembuatan' => 'Tanggal Pembuatan',
             ] as $field => $label)
                 <div class="luaran-field min-w-0" data-groups="{{ $fieldGroups[$field] }}">
                     <label for="{{ $field }}" class="mb-1 block text-sm font-bold">{{ $label }}</label>
-                    <input id="{{ $field }}" name="{{ $field }}" value="{{ old($field) }}" type="{{ $field === 'tahun_terbit' ? 'number' : 'text' }}" class="block w-full min-w-0 rounded-md border border-gray-300 px-3 py-2 text-sm">
+                    @if($field === 'tingkat_kesiapanterapan')
+                        <select id="{{ $field }}" name="{{ $field }}" class="block w-full min-w-0 rounded-md border border-gray-300 px-3 py-2 text-sm">
+                            <option value="">Pilih TKT</option>
+                            @foreach(range(1, 9) as $tkt)<option value="TKT {{ $tkt }}">TKT {{ $tkt }}</option>@endforeach
+                        </select>
+                    @else
+                        <input id="{{ $field }}" name="{{ $field }}" value="{{ old($field) }}" type="{{ in_array($field, ['tahun_terbit'], true) ? 'number' : (str_starts_with($field, 'tanggal_') ? 'date' : 'text') }}" class="block w-full min-w-0 rounded-md border border-gray-300 px-3 py-2 text-sm">
+                    @endif
                 </div>
             @endforeach
         </div>
