@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Services\TridharmaService;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 class DosenShowTest extends TestCase
@@ -14,7 +17,7 @@ class DosenShowTest extends TestCase
             '*/dosen/1*' => Http::response([
                 'success' => true,
                 'data' => [
-                    'id' => 1,
+                    'id_dosen' => 1,
                     'nama_dosen' => 'Dr. Budi Santoso, M. Kom.',
                     'nidn' => '0015088501',
                     'status_dosen' => 'Aktif',
@@ -911,5 +914,225 @@ class DosenShowTest extends TestCase
         $response->assertSee('CERT-DOSEN-1');
         $response->assertDontSee('CERT-DOSEN-2');
         $response->assertSee(route('dosen.show', 1));
+    }
+
+    public function test_dosen_detail_maps_api_contract_and_single_education_relation(): void
+    {
+        Http::fake([
+            '*/dosen/777' => Http::response([
+                'success' => true,
+                'data' => [
+                    'id_dosen' => 777,
+                    'nama_dosen' => 'Dosen API',
+                    'nidn' => '1234567890',
+                    'nuptk' => '9988776655',
+                    'jabatan_akademik' => ['nama_jabatan' => 'Lektor'],
+                    'jurusan' => null,
+                    'prodi' => null,
+                    'email' => 'dosen@example.test',
+                    'status_dosen' => 'DTPS',
+                    'status_keaktifan' => 'Cuti',
+                    'sertifikasi_dosen' => 'Sertifikasi Pendidik',
+                    'pendidikan' => [
+                        'id_pendidikan' => 44,
+                        'jenjang' => 'S2',
+                        'universitas' => 'Universitas Contoh',
+                        'program_studi' => 'Ilmu Komputer',
+                        'tahun_lulus' => 2020,
+                    ],
+                    'penelitian' => ['judul_kegiatan' => 'Penelitian API'],
+                    'pkm' => ['judul_kegiatan' => 'Pengabdian API'],
+                    'luaran' => ['judul' => 'Luaran API'],
+                    'buku' => [['judul_buku' => 'Buku API']],
+                    'hki' => [['judul_hak_cipta' => 'HKI API']],
+                ],
+            ], 200),
+        ]);
+
+        $response = $this->withSession([
+            'access_token' => 'contract-test-token',
+            'user' => ['nama' => 'Kuwat', 'role' => 'Kaprodi'],
+        ])->get(route('dosen.show', 777));
+
+        $response->assertOk()
+            ->assertSee('Dosen API')
+            ->assertSee('1234567890')
+            ->assertSee('9988776655')
+            ->assertSee('Lektor')
+            ->assertSee('dosen@example.test')
+            ->assertSee('DTPS')
+            ->assertSee('Cuti')
+            ->assertSee('Universitas Contoh')
+            ->assertSee('Ilmu Komputer')
+            ->assertSee('2020')
+            ->assertSee('Penelitian API')
+            ->assertSee('Pengabdian API')
+            ->assertSee('Luaran API')
+            ->assertSee('Buku API')
+            ->assertSee('HKI API')
+            ->assertSee(route('pendidikan.index', ['id_dosen' => 777]))
+            ->assertDontSee('Teknik Elektro')
+            ->assertDontSee('Teknologi Rekayasa Komputer');
+
+        Http::assertSent(fn ($request): bool => str_ends_with(parse_url($request->url(), PHP_URL_PATH), '/api/dosen/777')
+            && $request->hasHeader('Authorization', 'Bearer contract-test-token'));
+    }
+
+    public function test_dosen_detail_redirects_for_api_errors_and_empty_data(): void
+    {
+        Log::spy();
+
+        Http::fake([
+            '*/dosen/401' => Http::response(['message' => 'Unauthorized'], 401),
+            '*/dosen/404' => Http::response(['message' => 'Not found'], 404),
+            '*/dosen/403' => Http::response(['message' => 'Forbidden'], 403),
+            '*/dosen/500' => Http::response(['message' => 'Server error'], 500),
+            '*/dosen/200' => Http::response(['success' => true, 'data' => []], 200),
+            '*/dosen*' => Http::response(['success' => true, 'data' => []], 200),
+        ]);
+
+        $expectedMessages = [
+            404 => 'Data dosen dengan ID 404 tidak ditemukan di server API.',
+            403 => 'Gagal memuat detail dosen (HTTP 403): Forbidden',
+            500 => 'Gagal memuat detail dosen (HTTP 500): Server error',
+            200 => 'Data dosen dengan ID 200 tidak ditemukan di server API.',
+        ];
+
+        foreach ($expectedMessages as $id => $expectedMessage) {
+            $this->withSession([
+                'access_token' => 'dummy-token',
+                'user' => ['nama' => 'Kuwat', 'role' => 'Kaprodi'],
+            ])->get(route('dosen.show', $id))
+                ->assertRedirect(route('dosen.index'))
+                ->assertSessionHas('toast.type', 'error')
+                ->assertSessionHas('toast.message', $expectedMessage);
+        }
+
+        $this->withSession([
+            'access_token' => 'dummy-token',
+            'user' => ['nama' => 'Kuwat', 'role' => 'Kaprodi'],
+        ])->get(route('dosen.show', 401))
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('toast.title', 'Sesi Berakhir');
+
+        $baseUrl = app(TridharmaService::class)->getBaseUrl();
+
+        Log::shouldHaveReceived('error')->withArgs(fn (string $message, array $context): bool => $message === 'Gagal mengambil detail dosen dari API Tri Dharma'
+            && $context['base_url'] === $baseUrl
+            && (string) $context['id'] === '404'
+            && $context['status'] === 404
+            && str_contains($context['body'], 'Not found'));
+        Log::shouldHaveReceived('error')->withArgs(fn (string $message, array $context): bool => $message === 'Gagal mengambil detail dosen dari API Tri Dharma'
+            && $context['base_url'] === $baseUrl
+            && (string) $context['id'] === '403'
+            && $context['status'] === 403
+            && str_contains($context['body'], 'Forbidden'));
+        Log::shouldHaveReceived('error')->withArgs(fn (string $message, array $context): bool => $message === 'Gagal mengambil detail dosen dari API Tri Dharma'
+            && $context['base_url'] === $baseUrl
+            && (string) $context['id'] === '500'
+            && $context['status'] === 500
+            && str_contains($context['body'], 'Server error'));
+    }
+
+    public function test_dosen_detail_uses_the_list_api_when_detail_endpoint_returns_server_error(): void
+    {
+        Http::fake([
+            '*/dosen/98764' => Http::response(['message' => 'Relasi tambahan gagal dimuat'], 500),
+            '*/dosen*' => Http::response([
+                'success' => true,
+                'data' => [
+                    [
+                        'id_dosen' => 98764,
+                        'nama_dosen' => 'Dosen dari daftar API',
+                        'nidn' => '1234098764',
+                        'nuptk' => '9988776655',
+                        'status_dosen' => 'DTPS',
+                        'status_keaktifan' => 'Aktif',
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $response = $this->withSession([
+            'access_token' => 'fallback-test-token',
+            'user' => ['nama' => 'Kuwat', 'role' => 'Kaprodi'],
+        ])->get(route('dosen.show', 98764));
+
+        $response->assertOk()
+            ->assertSee('Dosen dari daftar API')
+            ->assertSee('1234098764')
+            ->assertSee('9988776655');
+
+        Http::assertSent(fn ($request): bool => $request->method() === 'GET'
+            && str_ends_with(parse_url($request->url(), PHP_URL_PATH), '/api/dosen')
+            && $request->hasHeader('Authorization', 'Bearer fallback-test-token')
+            && str_contains($request->url(), 'per_page=100'));
+    }
+
+    public function test_dosen_pendidikan_does_not_use_cached_records_without_valid_api_data(): void
+    {
+        $emptyRecordDosenId = 98761;
+        $failedRequestDosenId = 98762;
+        Cache::put("dosen_kualifikasi_{$emptyRecordDosenId}", [11]);
+        Cache::put("dosen_kualifikasi_{$failedRequestDosenId}", [12]);
+
+        Http::fake([
+            "*/dosen/{$failedRequestDosenId}" => Http::response(['message' => 'Forbidden'], 403),
+        ]);
+
+        $service = app(TridharmaService::class)->withToken('cache-test-token');
+
+        $this->assertSame([], $service->getDosenPendidikanList($emptyRecordDosenId, []));
+        $this->assertSame([], $service->getDosenPendidikanList($failedRequestDosenId));
+
+        Cache::forget("dosen_kualifikasi_{$emptyRecordDosenId}");
+        Cache::forget("dosen_kualifikasi_{$failedRequestDosenId}");
+    }
+
+    public function test_dosen_index_keeps_null_api_fields_and_uses_dynamic_dosen_id(): void
+    {
+        Http::fake([
+            '*/dosen*' => Http::response([
+                'success' => true,
+                'data' => [
+                    'data' => [[
+                        'id_dosen' => 0,
+                        'id' => 98763,
+                        'nama_dosen' => 'Dosen Tanpa Status',
+                        'nidn' => null,
+                        'nuptk' => null,
+                        'jabatan_akademik' => ['nama_jabatan' => null],
+                        'jurusan' => null,
+                        'prodi' => null,
+                        'status_dosen' => null,
+                        'status_keaktifan' => null,
+                    ], [
+                        'nama_dosen' => 'Dosen Tanpa ID',
+                        'status_dosen' => null,
+                        'status_keaktifan' => null,
+                    ]],
+                    'total' => 1,
+                    'per_page' => 10,
+                    'current_page' => 1,
+                    'last_page' => 1,
+                ],
+            ], 200),
+            '*/jabatan-akademik*' => Http::response(['data' => []], 200),
+            '*/pendidikan*' => Http::response(['data' => []], 200),
+            '*/bidang-keahlian*' => Http::response(['data' => []], 200),
+        ]);
+
+        $response = $this->withSession([
+            'access_token' => 'dummy-token',
+            'user' => ['nama' => 'Kuwat', 'role' => 'Kaprodi'],
+        ])->get(route('dosen.index'));
+
+        $response->assertOk()
+            ->assertSee(route('dosen.show', 98763))
+            ->assertSee('NIDN: - · NUPTK: -')
+            ->assertDontSee('DTPS</span>')
+            ->assertDontSee('Aktif</span>')
+            ->assertDontSee('href="'.e(route('dosen.show', 0)).'"', false)
+            ->assertDontSee('href="'.e(route('dosen.show', 2)).'"', false);
     }
 }

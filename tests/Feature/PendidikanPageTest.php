@@ -87,7 +87,7 @@ class PendidikanPageTest extends TestCase
     public function test_dosen_user_only_sees_their_own_education(): void
     {
         Http::fake([
-            'https://tridharma.fayra.my.id/api/dosen*' => Http::response([
+            '*/dosen*' => Http::response([
                 'success' => true,
                 'data' => [
                     [
@@ -160,7 +160,7 @@ class PendidikanPageTest extends TestCase
     public function test_dosen_cannot_edit_or_delete_other_peoples_education(): void
     {
         Http::fake([
-            'https://tridharma.fayra.my.id/api/dosen*' => Http::response([
+            '*/dosen*' => Http::response([
                 'success' => true,
                 'data' => [
                     [
@@ -213,7 +213,7 @@ class PendidikanPageTest extends TestCase
     public function test_dosen_store_does_not_call_removed_biodata_update_endpoint(): void
     {
         Http::fake([
-            'https://tridharma.fayra.my.id/api/dosen*' => Http::response([
+            '*/dosen*' => Http::response([
                 'success' => true,
                 'data' => [
                     [

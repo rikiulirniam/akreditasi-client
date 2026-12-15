@@ -1265,15 +1265,24 @@ class TridharmaService
     {
         $dosenId = (int) $dosenId;
         if ($dosenApiRecord === null) {
-            try {
-                $resp = $this->getDosenById($dosenId);
-                if ($resp->successful()) {
-                    $dosenApiRecord = $resp->json('data', []);
-                }
-            } catch (\Throwable) {
+            $response = $this->getDosenById($dosenId);
+            if (! $response->successful()) {
+                return [];
             }
+
+            $dosenApiRecord = $response->json('data');
         }
-        $record = is_array($dosenApiRecord) ? $dosenApiRecord : [];
+
+        if (! is_array($dosenApiRecord) || $dosenApiRecord === []) {
+            return [];
+        }
+
+        $recordId = $dosenApiRecord['id_dosen'] ?? ($dosenApiRecord['id'] ?? null);
+        if (is_scalar($recordId) && (string) $recordId !== (string) $dosenId) {
+            return [];
+        }
+
+        $record = $dosenApiRecord;
 
         $cacheKey = "dosen_kualifikasi_{$dosenId}";
         $customKey = "dosen_custom_pendidikan_{$dosenId}";
@@ -1298,7 +1307,7 @@ class TridharmaService
         // Extract from API record
         $apiItems = [];
         $rawPendidikan = $record['pendidikan'] ?? null;
-        if (is_array($rawPendidikan) && ! empty($rawPendidikan)) {
+        if (is_array($rawPendidikan) && $rawPendidikan !== []) {
             $apiItems = array_is_list($rawPendidikan) ? $rawPendidikan : [$rawPendidikan];
         }
 

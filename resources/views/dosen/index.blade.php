@@ -221,27 +221,31 @@
                                 $pageCurrent = (int) ($pagination['current_page'] ?? 1);
                                 $pageLimit = (int) ($pagination['per_page'] ?? 10);
                                 $rowNumber = $loop->iteration + (($pageCurrent - 1) * $pageLimit);
-                                $rawId = $d['id_dosen'] ?? ($d['id'] ?? $loop->index);
-                                $dosenId = is_scalar($rawId) ? $rawId : (is_array($rawId) ? ($rawId['id'] ?? $loop->index) : $loop->index);
+                                $rawId = $d['id_dosen'] ?? null;
+                                if (! is_scalar($rawId) || ! is_numeric($rawId) || (float) $rawId <= 0) {
+                                    $rawId = $d['id'] ?? null;
+                                }
+                                $dosenId = is_scalar($rawId) && is_numeric($rawId) && (float) $rawId > 0
+                                    ? $rawId
+                                    : null;
 
-                                $rawNama = $d['nama_dosen'] ?? ($d['nama'] ?? ($d['name'] ?? '-'));
-                                $nama = is_string($rawNama) ? $rawNama : (is_array($rawNama) ? ($rawNama['nama'] ?? ($rawNama['name'] ?? '-')) : '-');
+                                $rawNama = $d['nama_dosen'] ?? null;
+                                $nama = is_scalar($rawNama) ? (string) $rawNama : '-';
 
-                                $rawNidn = $d['nidn'] ?? '-';
+                                $rawNidn = $d['nidn'] ?? null;
                                 $nidn = is_scalar($rawNidn) ? (string) $rawNidn : '-';
-                                $rawNuptk = $d['nuptk'] ?? '-';
+                                $rawNuptk = $d['nuptk'] ?? null;
                                 $nuptk = is_scalar($rawNuptk) ? (string) $rawNuptk : '-';
 
-                                $rawStatus = $d['status_dosen'] ?? ($d['status'] ?? 'DTPS');
-                                $statusDosen = is_string($rawStatus) ? $rawStatus : (is_array($rawStatus) ? ($rawStatus['status'] ?? ($rawStatus['nama'] ?? 'DTPS')) : 'DTPS');
-                                $rawStatusKeaktifan = $d['status_keaktifan'] ?? 'Aktif';
-                                $statusKeaktifan = is_string($rawStatusKeaktifan) && in_array($rawStatusKeaktifan, ['Aktif', 'Cuti', 'Non-Aktif'], true)
-                                    ? $rawStatusKeaktifan
-                                    : 'Aktif';
+                                $rawStatus = $d['status_dosen'] ?? null;
+                                $statusDosen = is_scalar($rawStatus) ? (string) $rawStatus : '-';
+                                $rawStatusKeaktifan = $d['status_keaktifan'] ?? null;
+                                $statusKeaktifan = is_scalar($rawStatusKeaktifan) ? (string) $rawStatusKeaktifan : '-';
                                 $statusKeaktifanClasses = match ($statusKeaktifan) {
                                     'Cuti' => 'bg-amber-100 text-amber-800',
                                     'Non-Aktif' => 'bg-red-100 text-red-800',
-                                    default => 'bg-emerald-100 text-emerald-800',
+                                    'Aktif' => 'bg-emerald-100 text-emerald-800',
+                                    default => 'bg-gray-100 text-gray-600',
                                 };
 
                                 $sertifikasi = $d['_serdos_status'] ?? 'Belum Tersertifikasi';
@@ -254,6 +258,7 @@
                                 $pendidikanJenjang = is_array($rawPendidikan)
                                     ? ($rawPendidikan['jenjang'] ?? ($rawPendidikan['nama_pendidikan'] ?? ''))
                                     : (is_string($rawPendidikan) ? $rawPendidikan : '');
+                                $pendidikanJenjang = is_scalar($pendidikanJenjang) ? (string) $pendidikanJenjang : '';
                                 $pendidikanJenjang = preg_match('/(?:^|[^A-Z0-9])(?:S[123]|D4)(?:$|[^A-Z0-9])|terapan/i', $pendidikanJenjang) === 1
                                     ? $pendidikanJenjang
                                     : '-';
@@ -279,25 +284,27 @@
                                 </td>
                                 <td class="py-4 px-2 sm:px-3">
                                     <div class="flex items-center justify-center gap-2">
-                                        <button
-                                            type="button"
-                                            class="rounded-lg bg-[#01568D] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#012650]"
-                                            data-open-status-modal
-                                            data-status-url="{{ route('dosen.updateStatus', $dosenId) }}"
-                                            data-dosen-name="{{ $nama }}"
-                                            data-dosen-nidn="{{ $nidn }}"
-                                            data-status-keaktifan="{{ $statusKeaktifan }}"
-                                        >
-                                            Ubah Status
-                                        </button>
-                                        <a
-                                            href="{{ route('dosen.show', $dosenId) }}"
-                                            class="text-primary hover:text-additional transition p-1 cursor-pointer"
-                                            title="Lihat Detail Dosen"
-                                            data-test="dosen-detail-link"
-                                        >
-                                            <x-icon.eye class="w-5 h-5" />
-                                        </a>
+                                        @if($dosenId !== null && (string) $dosenId !== '')
+                                            <button
+                                                type="button"
+                                                class="rounded-lg bg-[#01568D] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#012650]"
+                                                data-open-status-modal
+                                                data-status-url="{{ route('dosen.updateStatus', $dosenId) }}"
+                                                data-dosen-name="{{ $nama }}"
+                                                data-dosen-nidn="{{ $nidn }}"
+                                                data-status-keaktifan="{{ $statusKeaktifan }}"
+                                            >
+                                                Ubah Status
+                                            </button>
+                                            <a
+                                                href="{{ route('dosen.show', $dosenId) }}"
+                                                class="text-primary hover:text-additional transition p-1 cursor-pointer"
+                                                title="Lihat Detail Dosen"
+                                                data-test="dosen-detail-link"
+                                            >
+                                                <x-icon.eye class="w-5 h-5" />
+                                            </a>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>
