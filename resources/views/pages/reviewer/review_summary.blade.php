@@ -156,15 +156,6 @@
                 </div>
             @endif
 
-            <!-- Warning Banner Abu (data belum lengkap / simulasi) -->
-            @if ($isDataIncomplete)
-                <div role="status" class="rounded-2xl border border-[#CAD5DE] border-b-[3px] bg-[#D6DEE5] p-4 text-[#183A5F]">
-                    <p class="text-sm font-bold">
-                        Skor belum final, beberapa indikator menggunakan data simulasi
-                    </p>
-                </div>
-            @endif
-
             <!-- Empty State Global jika scoringData kosong -->
             @if ($scoringData === [] && $reviewData === [])
                 <section class="rounded-2xl border border-[#CAD5DE] border-b-[3px] bg-white p-10 text-center">
@@ -352,9 +343,10 @@
                                     </div>
                                 @endif
 
-                                @if (is_string($driveLink) && trim($driveLink) !== '')
+                                @php $resolvedDriveLink = \App\Support\EvidenceUrl::resolve(is_string($driveLink) ? $driveLink : null) ?? $driveLink; @endphp
+                                @if (is_string($resolvedDriveLink) && trim($resolvedDriveLink) !== '')
                                     <div>
-                                        <a href="{{ $driveLink }}" target="_blank" rel="noopener noreferrer"
+                                        <a href="{{ $resolvedDriveLink }}" target="_blank" rel="noopener noreferrer"
                                             class="inline-flex items-center gap-1.5 rounded-lg border border-[#CAD5DE] bg-[#D6DEE5]/40 px-3 py-1.5 text-xs font-bold text-[#183A5F] hover:bg-[#D6DEE5]">
                                             <span>Buka Tautan Bukti</span>
                                             <span>↗</span>

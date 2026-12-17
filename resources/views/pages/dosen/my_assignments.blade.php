@@ -4,6 +4,35 @@
 @section('title', 'Tugas Saya - Tim Akreditasi')
 
 @section('content')
+<style>
+    .dosen-assignment-list { container-type: inline-size; }
+    .dosen-assignment-list .assignment-row[hidden] { display: none; }
+
+    @container (max-width: 960px) {
+        .dosen-assignment-list table,
+        .dosen-assignment-list tbody { display: block; }
+        .dosen-assignment-list thead {
+            position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+        }
+        .dosen-assignment-list .assignment-row {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr) auto;
+            grid-template-areas: "code role status" "title title title" "actions actions actions";
+            align-items: start;
+            gap: .65rem;
+            padding: 1rem;
+        }
+        .dosen-assignment-list .assignment-row > td { padding: 0; min-width: 0; }
+        .dosen-assignment-list .assignment-code { grid-area: code; }
+        .dosen-assignment-list .assignment-role { grid-area: role; text-align: left; }
+        .dosen-assignment-list .assignment-role > div { display: none; }
+        .dosen-assignment-list .status-cell { grid-area: status; }
+        .dosen-assignment-list .assignment-title { grid-area: title; overflow-wrap: anywhere; }
+        .dosen-assignment-list .action-cell { grid-area: actions; }
+        .dosen-assignment-list .action-cell > div { justify-content: flex-start; }
+    }
+</style>
+
 <div class="space-y-6 pb-12">
 
     <!-- Toast Notification -->
@@ -15,6 +44,7 @@
         $adaCount = 0;
         $picCount = 0;
         $pjCount = 0;
+        $revisiCount = 0;
 
         foreach ($assignments as $assignment) {
             if (! empty($assignment['has_bukti'])) {
@@ -23,23 +53,22 @@
                 $belumCount++;
             }
 
+            if (! empty($assignment['needs_revision'])) {
+                $revisiCount++;
+            }
+
             if (strtoupper((string) ($assignment['role'] ?? 'PIC')) === 'PJ') {
                 $pjCount++;
             } else {
                 $picCount++;
             }
         }
+        $initialAssignmentFilter = $revisiCount > 0 ? 'revisi' : ($belumCount > 0 ? 'belum' : 'semua');
     @endphp
 
     <!-- 1. Header Halaman -->
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-            <div class="flex items-center gap-2">
-                <h1 class="text-2xl font-extrabold text-primary tracking-tight leading-tight">Tugas Saya</h1>
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-primary/10 text-primary">
-                    DOSEN TIM AKREDITASI
-                </span>
-            </div>
             <p class="text-xs sm:text-sm text-[#5A6E85] mt-1">
                 Daftar butir indikator borang yang ditugaskan kepada Anda sebagai <strong>Penanggung Jawab (PJ)</strong> atau <strong>Pelaksana (PIC)</strong>.
             </p>
@@ -130,14 +159,17 @@
 
             <!-- Filter Tabs -->
             <div class="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#EAEAEA] bg-gray-50 p-1 select-none" role="tablist" aria-label="Filter tugas">
-                <button type="button" onclick="filterAssignments('semua')" id="tab-semua" aria-pressed="true" class="filter-btn inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs font-bold rounded-lg bg-primary text-white shadow-xs transition-colors cursor-pointer">
-                    Semua <span class="text-[10px] opacity-80">({{ $totalAssignments }})</span>
+                <button type="button" onclick="filterAssignments('semua')" id="tab-semua" aria-pressed="{{ $initialAssignmentFilter === 'semua' ? 'true' : 'false' }}" class="filter-btn inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer {{ $initialAssignmentFilter === 'semua' ? 'bg-primary text-white shadow-xs' : 'bg-white text-gray-600 hover:bg-gray-100' }}">
+                    Semua <span class="text-[10px] text-gray-400">({{ $totalAssignments }})</span>
                 </button>
-                <button type="button" onclick="filterAssignments('belum')" id="tab-belum" aria-pressed="false" title="Belum Ada Bukti" class="filter-btn inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs font-bold rounded-lg bg-white text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer">
-                    Belum <span class="text-[10px] text-gray-400">({{ $belumCount }})</span>
+                <button type="button" onclick="filterAssignments('belum')" id="tab-belum" aria-pressed="{{ $initialAssignmentFilter === 'belum' ? 'true' : 'false' }}" title="Belum Ada Bukti" class="filter-btn inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer {{ $initialAssignmentFilter === 'belum' ? 'bg-primary text-white shadow-xs' : 'bg-white text-gray-600 hover:bg-gray-100' }}">
+                    Belum <span class="text-[10px] opacity-80">({{ $belumCount }})</span>
                 </button>
                 <button type="button" onclick="filterAssignments('ada')" id="tab-ada" aria-pressed="false" title="Sudah Ada Bukti" class="filter-btn inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs font-bold rounded-lg bg-white text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer">
                     Ada Bukti <span class="text-[10px] text-gray-400">({{ $adaCount }})</span>
+                </button>
+                <button type="button" onclick="filterAssignments('revisi')" id="tab-revisi" aria-pressed="{{ $initialAssignmentFilter === 'revisi' ? 'true' : 'false' }}" title="Indikator Perlu Revisi" class="filter-btn inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer {{ $initialAssignmentFilter === 'revisi' ? 'bg-primary text-white shadow-xs' : 'bg-white text-rose-700 border border-rose-200 hover:bg-gray-100' }}">
+                    Perlu Revisi <span class="text-[10px] {{ $revisiCount > 0 ? 'text-rose-600 font-extrabold' : 'text-gray-400' }}">({{ $revisiCount }})</span>
                 </button>
                 <button type="button" onclick="filterAssignments('pic')" id="tab-pic" aria-pressed="false" title="Peran PIC" class="filter-btn inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs font-bold rounded-lg bg-white text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer">
                     PIC <span class="text-[10px] text-gray-400">({{ $picCount }})</span>
@@ -148,9 +180,21 @@
             </div>
         </div>
 
+        @if($revisiCount > 0)
+            <div class="mx-5 mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 flex items-start gap-2.5 text-xs text-rose-800">
+                <svg class="w-4 h-4 text-rose-600 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                </svg>
+                <div>
+                    <span class="font-bold">Ada {{ $revisiCount }} indikator yang memerlukan revisi.</span>
+                    Periksa catatan revisi pada indikator terkait lalu perbarui narasi atau tautan bukti.
+                </div>
+            </div>
+        @endif
+
         <!-- Tabel List Penugasan -->
-        <div class="overflow-x-auto">
-            <table class="w-full min-w-[1040px] text-left border-collapse">
+        <div class="dosen-assignment-list overflow-x-auto">
+            <table class="w-full text-left border-collapse">
                 <thead>
                     <tr class="bg-gray-50/80 text-[11px] font-bold text-gray-500 uppercase tracking-wider border-b border-[#EAEAEA]">
                         <th class="py-3.5 px-5 w-28 whitespace-nowrap">Kode</th>
@@ -182,7 +226,6 @@
                             $kalimatSumber = is_scalar($kalimatSumber) ? trim((string) $kalimatSumber) : '';
                             $narasiPic = $item['narasi_pic'] ?? '';
                             $narasiLengkap = $item['narasi_lengkap'] ?? null;
-                            $aspekList = is_array($item['kelengkapan_aspek'] ?? null) ? $item['kelengkapan_aspek'] : [];
                             $evidenceAuto = is_array($item['evidence']['auto'] ?? null) ? $item['evidence']['auto'] : [];
                             $evidencePic = is_array($item['evidence']['pic'] ?? null) ? $item['evidence']['pic'] : [];
                             $canEdit = is_array($item['can_edit'] ?? null) ? $item['can_edit'] : [];
@@ -190,10 +233,16 @@
                             $canEditLink = (bool) ($canEdit['link_evidence_pic'] ?? true);
                             $canEditKalimat = (bool) ($canEdit['kalimat_otomatis'] ?? false);
                             $isSimulation = ! empty($item['is_simulation']);
+                            $statusValidasi = (string) ($item['status_validasi'] ?? '');
+                            $catatanRevisi = trim((string) ($item['catatan_revisi'] ?? ''));
+                            $needsRevision = ! empty($item['needs_revision']);
+                            $statusValidasiNorm = strtolower(str_replace([' ', '-'], '_', $statusValidasi));
                         @endphp
-                        <tr 
-                            class="assignment-row hover:bg-slate-50/60 transition-colors"
+                        <tr
+                            @if(($initialAssignmentFilter === 'revisi' && !$needsRevision) || ($initialAssignmentFilter === 'belum' && $hasBukti)) hidden @endif
+                            class="assignment-row hover:bg-slate-50/60 transition-colors {{ $needsRevision ? 'bg-rose-50/30' : '' }}"
                             data-has-bukti="{{ $hasBukti ? 'true' : 'false' }}"
+                            data-revisi="{{ $needsRevision ? 'true' : 'false' }}"
                             data-role="{{ strtolower($roleUpper) }}"
                             data-indicator-id="{{ $indId }}"
                             data-project-id="{{ $projId }}"
@@ -208,7 +257,7 @@
                             id="row-{{ $code }}"
                         >
                             <!-- Kode Indikator -->
-                            <td class="py-4 px-5 align-top">
+                            <td class="assignment-code py-4 px-5 align-top">
                                 <span class="inline-block px-2.5 py-1 rounded-lg bg-sky-50 text-additional font-extrabold text-xs border border-sky-100">
                                     {{ $code }}
                                 </span>
@@ -219,7 +268,7 @@
                             </td>
 
                             <!-- Judul & Deskripsi -->
-                            <td class="py-4 px-5 align-top">
+                            <td class="assignment-title py-4 px-5 align-top">
                                 <div class="font-bold text-primary text-sm leading-snug">{{ $desc }}</div>
                                 <div class="text-[11px] text-gray-400 mt-1 flex items-center gap-1.5">
                                     <svg class="w-3.5 h-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -227,78 +276,75 @@
                                     </svg>
                                     <span>{{ $item['nama_project'] ?? 'Project Akreditasi' }}</span>
                                 </div>
-                                @if($kalimatTeks !== '')
-                                    <div class="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
-                                        <div class="flex items-center justify-between gap-2">
-                                            <strong class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Kalimat Otomatis</strong>
-                                            <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-bold text-amber-700">Read-only</span>
+                                <details class="mt-2 assignment-details">
+                                    <summary class="w-fit cursor-pointer rounded-lg border border-sky-100 bg-sky-50 px-3 py-2 text-xs font-bold text-additional hover:bg-sky-100">
+                                        Rincian tugas<span class="sr-only"> {{ $code }}</span>
+                                    </summary>
+                                    @if($needsRevision)
+                                        <div class="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs leading-relaxed text-rose-900">
+                                            <strong class="text-[10px] font-extrabold uppercase tracking-wider text-rose-700 flex items-center gap-1">
+                                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                                                </svg>
+                                                Catatan Revisi
+                                            </strong>
+                                            <p class="mt-1">{{ $catatanRevisi !== '' ? $catatanRevisi : 'Periksa kembali narasi dan bukti pendukung.' }}</p>
                                         </div>
-                                        <p class="mt-1 text-xs leading-relaxed text-slate-600">{{ $kalimatTeks }}</p>
-                                        @if($kalimatSumber !== '')
-                                            <p class="mt-1 text-[10px] text-slate-400">Sumber: {{ $kalimatSumber }}</p>
+                                    @endif
+                                    @if($narasiPic === '' && empty($evidenceNotes) && $evidenceAuto === [])
+                                        <p class="mt-2 text-xs text-slate-500 assignment-details-empty">Belum ada narasi PIC atau bukti.</p>
+                                    @endif
+                                    <div class="flex flex-wrap gap-x-4 assignment-details-content">
+                                        @if($narasiPic !== '')
+                                            <div class="mt-2 min-w-0 flex-1 basis-56 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-700 narasi-pic-block">
+                                                <strong class="font-bold text-primary">Narasi PIC</strong>
+                                                <p class="mt-1 break-words">{{ $narasiPic }}</p>
+                                            </div>
                                         @endif
-                                        {{-- Tidak ada tombol edit kalimat otomatis: field ini dibekukan oleh API. --}}
-                                    </div>
-                                @endif
 
-                                @if($narasiLengkap !== null && $narasiLengkap !== '')
-                                    <div class="mt-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-2.5 text-xs leading-relaxed text-emerald-900">
-                                        <strong class="text-[10px] font-extrabold uppercase tracking-wider">Narasi Lengkap</strong>
-                                        <p class="mt-1">{{ $narasiLengkap }}</p>
-                                        <p class="mt-1 text-[10px] text-emerald-700/80">Ditampilkan apa adanya dari API (tidak dirangkai ulang).</p>
+                                        @if(!empty($evidenceNotes) || $evidenceAuto !== [])
+                                            <div class="mt-2 min-w-0 flex-1 basis-56 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-700">
+                                                <strong class="font-bold text-primary">Bukti pendukung</strong>
+                                                @if(!empty($evidenceNotes))
+                                                    <p class="mt-1 break-words">{{ $evidenceNotes }}</p>
+                                                @endif
+                                                @if($evidenceAuto !== [])
+                                                    <p class="mt-1">{{ count($evidenceAuto) }} lampiran otomatis</p>
+                                                @endif
+                                            </div>
+                                        @endif
                                     </div>
-                                @endif
 
-                                @if($narasiPic !== '')
-                                    <div class="mt-2 rounded-xl border border-sky-200 bg-sky-50/60 p-2.5 text-xs leading-relaxed text-sky-900 narasi-pic-block">
-                                        <strong class="text-[10px] font-extrabold uppercase tracking-wider">Narasi PIC</strong>
-                                        <p class="mt-1">{{ $narasiPic }}</p>
-                                    </div>
-                                @endif
-
-                                @if($aspekList !== [])
-                                    <div class="mt-2 rounded-xl border border-slate-200 p-2.5">
-                                        <strong class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Kelengkapan Aspek</strong>
-                                        <ol class="mt-1 space-y-1 text-[11px] text-slate-600">
-                                            @foreach($aspekList as $index => $aspek)
-                                                @php
-                                                    $aspekLabel = is_array($aspek)
-                                                        ? ($aspek['nama_aspek'] ?? $aspek['nama'] ?? $aspek['deskripsi'] ?? $aspek['aspek'] ?? '-')
-                                                        : $aspek;
-                                                    $aspekPenuh = is_array($aspek) ? ($aspek['terpenuhi'] ?? $aspek['aspek_terpenuhi'] ?? null) : null;
-                                                @endphp
-                                                <li>{{ $index + 1 }}. {{ $aspekLabel }}
-                                                    @if($aspekPenuh !== null)
-                                                        <span class="ml-1 font-bold {{ $aspekPenuh ? 'text-emerald-600' : 'text-amber-600' }}">{{ $aspekPenuh ? 'Terpenuhi' : 'Belum' }}</span>
+                                    @if($kalimatTeks !== '' || ($narasiLengkap !== null && $narasiLengkap !== '') || $isSimulation)
+                                        <details class="mt-2 border-t border-slate-200 pt-2 text-xs text-slate-600">
+                                            <summary class="w-fit cursor-pointer font-semibold text-additional hover:underline">
+                                                Referensi narasi<span class="sr-only"> {{ $code }}</span>
+                                            </summary>
+                                            @if($isSimulation)
+                                                <p class="mt-2 font-semibold text-amber-800">Data simulasi</p>
+                                            @endif
+                                            @if($kalimatTeks !== '')
+                                                <div class="mt-2">
+                                                    <strong class="text-primary">Kalimat otomatis</strong>
+                                                    <p class="mt-1 break-words">{{ $kalimatTeks }}</p>
+                                                    @if($kalimatSumber !== '')
+                                                        <p class="mt-1 text-slate-500">Sumber: {{ $kalimatSumber }}</p>
                                                     @endif
-                                                </li>
-                                            @endforeach
-                                        </ol>
-                                    </div>
-                                @endif
-
-                                @if($evidenceAuto !== [])
-                                    <div class="mt-2 text-[10px] text-slate-500">
-                                        <strong class="font-extrabold uppercase tracking-wider">Bukti Otomatis:</strong>
-                                        {{ count($evidenceAuto) }} lampiran dari API
-                                    </div>
-                                @endif
-
-                                @if($isSimulation)
-                                    <div class="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800" role="status">
-                                        Data simulasi (is_simulation=true) — bukan data resmi.
-                                    </div>
-                                @endif
-
-                                @if(!empty($evidenceNotes))
-                                    <div class="mt-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200/60 text-gray-600">
-                                        <strong class="text-primary font-semibold">Catatan Bukti:</strong> {{ $evidenceNotes }}
-                                    </div>
-                                @endif
+                                                </div>
+                                            @endif
+                                            @if($narasiLengkap !== null && $narasiLengkap !== '')
+                                                <div class="mt-2">
+                                                    <strong class="text-primary">Narasi lengkap</strong>
+                                                    <p class="mt-1 break-words">{{ $narasiLengkap }}</p>
+                                                </div>
+                                            @endif
+                                        </details>
+                                    @endif
+                                </details>
                             </td>
 
                             <!-- Peran Dosen -->
-                            <td class="py-4 px-5 align-top text-center whitespace-nowrap">
+                            <td class="assignment-role py-4 px-5 align-top text-center whitespace-nowrap">
                                 @if($roleUpper === 'PJ')
                                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-black bg-indigo-50 text-indigo-700 border border-indigo-200/80" title="Penanggung Jawab">
                                         <span class="w-1.5 h-1.5 rounded-full bg-indigo-600"></span>
@@ -316,25 +362,39 @@
 
                             <!-- Status Bukti -->
                             <td class="py-4 px-5 align-top text-center whitespace-nowrap status-cell">
-                                @if($hasBukti)
-                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                                        <span aria-hidden="true" class="text-emerald-600">&#10003;</span>
-                                        Tautan Terisi
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200/80">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                                        Belum Ada Bukti
-                                    </span>
-                                @endif
+                                <div class="inline-flex flex-col items-center gap-1.5">
+                                    @if($hasBukti)
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 evidence-status-badge">
+                                            <span aria-hidden="true" class="text-emerald-600">&#10003;</span>
+                                            Tautan Terisi
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200/80 evidence-status-badge">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                            Belum Ada Bukti
+                                        </span>
+                                    @endif
+
+                                    @if($needsRevision)
+                                        <span class="order-first inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 border border-rose-200">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span>
+                                            Perlu Revisi
+                                        </span>
+                                    @elseif(in_array($statusValidasiNorm, ['siap_ditinjau', 'disetujui', 'valid'], true))
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                                            Disetujui
+                                        </span>
+                                    @endif
+                                </div>
                             </td>
 
                             <!-- Aksi -->
                             <td class="py-4 px-5 align-top text-right action-cell">
                                 <div class="flex flex-wrap items-center justify-end gap-2">
                                     @if($hasBukti && $evidenceUrl)
+                                        @php $resolvedDosenEvidenceUrl = \App\Support\EvidenceUrl::resolve($evidenceUrl) ?? $evidenceUrl; @endphp
                                         <a 
-                                            href="{{ $evidenceUrl }}" 
+                                            href="{{ $resolvedDosenEvidenceUrl }}"
                                             target="_blank" 
                                             rel="noopener noreferrer" 
                                             class="inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-additional text-xs font-bold border border-sky-100 transition-colors"
@@ -458,19 +518,14 @@
         const rows = document.querySelectorAll('.assignment-row');
         rows.forEach(row => {
             const hasBukti = row.getAttribute('data-has-bukti') === 'true';
+            const isRevisi = row.getAttribute('data-revisi') === 'true';
             const role = row.getAttribute('data-role');
 
-            if (type === 'semua') {
-                row.style.display = '';
-            } else if (type === 'belum') {
-                row.style.display = !hasBukti ? '' : 'none';
-            } else if (type === 'ada') {
-                row.style.display = hasBukti ? '' : 'none';
-            } else if (type === 'pic') {
-                row.style.display = role === 'pic' ? '' : 'none';
-            } else if (type === 'pj') {
-                row.style.display = role === 'pj' ? '' : 'none';
-            }
+            row.hidden = (type === 'belum' && hasBukti)
+                || (type === 'ada' && !hasBukti)
+                || (type === 'revisi' && !isRevisi)
+                || (type === 'pic' && role !== 'pic')
+                || (type === 'pj' && role !== 'pj');
         });
     }
 
@@ -643,7 +698,8 @@
         icon.textContent = hasBukti ? '✓' : '';
         badge.appendChild(icon);
         badge.appendChild(document.createTextNode(hasBukti ? ' Tautan Terisi' : ' Belum Ada Bukti'));
-        cell.replaceChildren(badge);
+        badge.classList.add('evidence-status-badge');
+        cell.querySelector('.evidence-status-badge')?.replaceWith(badge);
         refreshAssignmentCounts();
     }
 
@@ -740,16 +796,18 @@
                 let block = row.querySelector('.narasi-pic-block');
                 if (!block) {
                     block = document.createElement('div');
-                    block.className = 'mt-2 rounded-xl border border-sky-200 bg-sky-50/60 p-2.5 text-xs leading-relaxed text-sky-900 narasi-pic-block';
+                    block.className = 'mt-2 min-w-0 flex-1 basis-56 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-700 narasi-pic-block';
 
                     const label = document.createElement('strong');
-                    label.className = 'text-[10px] font-extrabold uppercase tracking-wider';
+                    label.className = 'font-bold text-primary';
                     label.textContent = 'Narasi PIC';
                     const paragraph = document.createElement('p');
-                    paragraph.className = 'mt-1';
+                    paragraph.className = 'mt-1 break-words';
 
                     block.append(label, paragraph);
-                    row.querySelector('td:nth-child(2)').appendChild(block);
+                    const details = row.querySelector('.assignment-details');
+                    details.querySelector('.assignment-details-empty')?.remove();
+                    details.querySelector('.assignment-details-content').prepend(block);
                 }
                 block.querySelector('p').textContent = narasiText;
                 row.setAttribute('data-narasi-pic', narasiText);

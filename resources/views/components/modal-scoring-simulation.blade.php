@@ -50,6 +50,8 @@
         </div>
 
         <!-- Content Area (Scrollable) -->
+        <p id="scoringError" role="alert" class="mx-6 my-6 hidden rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"></p>
+
         <div id="scoringContent" class="hidden flex-1 overflow-y-auto px-6 sm:px-8 py-6 space-y-6">
             
             <!-- ALERT BANNER: BATAS MINIMUM SDM (minimum_not_met === true) -->
@@ -66,7 +68,7 @@
                             <h3 class="text-sm font-black text-rose-900">Batas Minimum SDM Dosen Belum Terpenuhi!</h3>
                         </div>
                         <p class="text-xs text-rose-800 mt-1 leading-relaxed">
-                            Berdasarkan instrumen LAM-INFOKOM, jumlah dosen homebase tetap program studi minimal harus berjumlah <strong>5 orang</strong>. Saat ini terdata hanya <span id="scoringCurrentDosenCount" class="font-bold underline">0</span> orang dosen homebase. Kelengkapan data dosen wajib dipenuhi agar indikator kelayakan terakreditasi tidak gugur.
+                            Syarat minimum adalah <strong>5 dosen tetap homebase</strong>.<span id="scoringCurrentDosenCount"></span>
                         </p>
                     </div>
                 </div>
@@ -78,23 +80,23 @@
                     <div>
                         <div class="flex items-center gap-2">
                             <span class="text-xs font-bold text-white/80 uppercase tracking-wider">Total Nilai Akhir Kuantitatif SDM</span>
-                            <span id="badgeIsSimulated" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-400 text-emerald-950">
-                                Simulasi Aktif
+                            <span id="badgeIsSimulated" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-white/15 text-white">
+                                —
                             </span>
                         </div>
                         <div class="flex items-baseline gap-2 mt-2">
-                            <span id="scoringTotalNa" class="text-4xl sm:text-5xl font-black tracking-tight text-white">0.00</span>
+                            <span id="scoringTotalNa" class="text-4xl sm:text-5xl font-black tracking-tight text-white">—</span>
                             <span class="text-base text-white/70 font-semibold">/ 4.00</span>
                         </div>
                         <p class="text-xs text-white/80 mt-1 leading-relaxed">
-                            Perhitungan komposit subkriteria SDM: Rasio Mhs/Dosen (35%), Kualifikasi S3 (35%), dan Jabatan Lektor Kepala/GB (30%).
+                            Ringkasan skor rasio mahasiswa per dosen, kualifikasi S3, dan jabatan akademik.
                         </p>
                     </div>
 
                     <div class="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/20 min-w-[200px] text-right sm:text-right">
-                        <div class="text-[10px] font-bold text-white/70 uppercase tracking-wider">Predikat Kelayakan SDM</div>
-                        <div id="scoringPredikatText" class="text-base font-extrabold text-white mt-1">Sangat Baik</div>
-                        <div class="text-[11px] text-emerald-300 font-semibold mt-0.5">Memenuhi Syarat Unggul</div>
+                        <div class="text-[10px] font-bold text-white/70 uppercase tracking-wider">Kategori skor SDM</div>
+                        <div id="scoringPredikatText" class="text-base font-extrabold text-white mt-1">—</div>
+                        <div id="scoringUnggulStatus" class="text-[11px] text-blue-100 font-semibold mt-0.5"></div>
                     </div>
                 </div>
 
@@ -177,7 +179,7 @@
                         </div>
                     </div>
                     <div class="mt-4 pt-3 border-t border-slate-200/80 text-[11px] text-gray-500 leading-relaxed">
-                        <span id="pjlkKeterangan">Syarat skor maksimal 4.0 jika &ge; 40% dosen menjabat Lektor Kepala/GB.</span>
+                        <span id="pjlkKeterangan">Persentase dosen dengan jabatan Lektor Kepala atau Guru Besar.</span>
                     </div>
                 </div>
 
@@ -197,7 +199,6 @@
                                 <th class="py-3 px-3">Standar Acuan</th>
                                 <th class="py-3 px-3 text-center">Nilai Riil</th>
                                 <th class="py-3 px-3 text-center">Skor (0–4)</th>
-                                <th class="py-3 px-3 text-center">Bobot</th>
                                 <th class="py-3 px-3 text-center">Status</th>
                             </tr>
                         </thead>
@@ -207,7 +208,6 @@
                                 <td class="py-3 px-3 text-gray-600">Ideal 1 : 15 s.d. 1 : 25</td>
                                 <td id="tblRmdNilai" class="py-3 px-3 text-center font-extrabold text-gray-800">1 : 18.5</td>
                                 <td id="tblRmdSkor" class="py-3 px-3 text-center font-extrabold text-indigo-700">3.85</td>
-                                <td class="py-3 px-3 text-center text-gray-500">35%</td>
                                 <td class="py-3 px-3 text-center">
                                     <span id="tblRmdStatus" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
                                         Sangat Baik
@@ -216,10 +216,9 @@
                             </tr>
                             <tr>
                                 <td class="py-3 px-4 font-bold text-primary">PDS3 (Kualifikasi S3 Doktor)</td>
-                                <td class="py-3 px-3 text-gray-600">&ge; 50% (Skor 4), 30%-49% (Skor 3.5)</td>
+                                <td class="py-3 px-3 text-gray-600">&ge; 50% (Skor 4)</td>
                                 <td id="tblPds3Nilai" class="py-3 px-3 text-center font-extrabold text-gray-800">41.7%</td>
                                 <td id="tblPds3Skor" class="py-3 px-3 text-center font-extrabold text-emerald-700">3.50</td>
-                                <td class="py-3 px-3 text-center text-gray-500">35%</td>
                                 <td class="py-3 px-3 text-center">
                                     <span id="tblPds3Status" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                         Memenuhi Syarat
@@ -228,10 +227,9 @@
                             </tr>
                             <tr>
                                 <td class="py-3 px-4 font-bold text-primary">PJLK (Lektor Kepala & Guru Besar)</td>
-                                <td class="py-3 px-3 text-gray-600">&ge; 40% (Skor 4), 25%-39% (Skor 3.4)</td>
+                                <td class="py-3 px-3 text-gray-600">Jabatan Lektor Kepala atau Guru Besar</td>
                                 <td id="tblPjlkNilai" class="py-3 px-3 text-center font-extrabold text-gray-800">33.3%</td>
                                 <td id="tblPjlkSkor" class="py-3 px-3 text-center font-extrabold text-amber-700">3.40</td>
-                                <td class="py-3 px-3 text-center text-gray-500">30%</td>
                                 <td class="py-3 px-3 text-center">
                                     <span id="tblPjlkStatus" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
                                         Memenuhi Syarat
@@ -248,7 +246,7 @@
         <!-- Footer -->
         <div class="px-6 sm:px-8 py-4 border-t border-gray-100 bg-gray-50/70 flex items-center justify-between shrink-0">
             <span class="text-[11px] text-gray-400">
-                Nilai simulasi kuantitatif dihitung secara live dari data dosen & mahasiswa terintegrasi.
+                Skor mengikuti data yang tersedia di API Akreditasi.
             </span>
             <button 
                 type="button" 
@@ -265,6 +263,7 @@
 <script>
     let currentScoringProjectId = null;
     let currentScoringProjectName = '';
+    let scoringRequestVersion = 0;
 
     // Buka dialog modal simulasi skor SDM
     async function openScoringSimulationModal(projectId, projectName) {
@@ -302,120 +301,86 @@
 
     // Panggil endpoint backend GET /api/v1/projects/{id}/scoring-simulation
     async function fetchScoringSimulation(projectId) {
+        const requestVersion = ++scoringRequestVersion;
         const loading = document.getElementById('scoringLoading');
         const content = document.getElementById('scoringContent');
+        const errorBox = document.getElementById('scoringError');
+        errorBox.classList.add('hidden');
 
         try {
-            const token = localStorage.getItem('access_token') || localStorage.getItem('jwt_token') || '';
-            const headers = {
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
-            };
-            if (token) {
-                headers['Authorization'] = 'Bearer ' + token;
+            const response = await fetch("{{ url('kaprodi/project') }}/" + encodeURIComponent(projectId) + "/scoring-simulation", {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            const body = await response.json().catch(() => ({}));
+            if (!response.ok || body.success === false || !body.data) {
+                throw new Error(body.message || 'Skor SDM belum dapat dimuat. Coba muat ulang.');
             }
+            if (requestVersion !== scoringRequestVersion) return;
 
-            const response = await fetch("{{ url('kaprodi/project') }}/" + projectId + "/scoring-simulation", {
-                headers: headers
-            });
-
-            const resJson = await response.json();
-            const data = resJson.data || resJson;
-
-            renderScoringSimulationData(data);
+            renderScoringSimulationData(body.data);
+            content.classList.remove('hidden');
         } catch (error) {
-            console.error('Gagal mengambil data simulasi scoring:', error);
-            // Render default fallback state
-            renderScoringSimulationData({
-                is_simulated: true,
-                minimum_not_met: false,
-                jumlah_dosen_homebase: 8,
-                total_na: 3.65,
-                skor_per_subkriteria: {
-                    rmd: { nilai: '1 : 18.5', skor: 3.85, status: 'Sangat Baik', keterangan: 'Rasio ideal LAM-INFOKOM (1:15 s.d. 1:25)' },
-                    pds3: { nilai: '41.7%', skor: 3.50, status: 'Memenuhi Syarat', keterangan: '5 dari 12 dosen telah berpendidikan Doktor (S3)' },
-                    pjlk: { nilai: '33.3%', skor: 3.40, status: 'Memenuhi Syarat', keterangan: '4 dari 12 dosen menjabat Lektor Kepala atau Guru Besar' }
-                }
-            });
+            if (requestVersion !== scoringRequestVersion) return;
+            errorBox.textContent = error.message || 'Skor SDM belum dapat dimuat. Coba muat ulang.';
+            errorBox.classList.remove('hidden');
         } finally {
-            if (loading) loading.classList.add('hidden');
-            if (content) content.classList.remove('hidden');
+            if (requestVersion === scoringRequestVersion) loading.classList.add('hidden');
         }
     }
 
-    // Render data simulasi ke widget kartu
+    function scoringNumber(value) {
+        if (typeof value !== 'number' && (typeof value !== 'string' || value.trim() === '')) return null;
+        const number = Number(value);
+        return Number.isFinite(number) ? number : null;
+    }
+
     function renderScoringSimulationData(data) {
-        if (!data) return;
+        const total = scoringNumber(data.total_na);
+        const homebaseUnavailable = data.status_data?.status_homebase_eksplisit === false;
+        const belowMinimum = data.minimum_not_met === true;
+        const noScore = total === null || homebaseUnavailable;
+        const sub = data.skor_per_subkriteria ?? {};
+        const text = (id, value) => { document.getElementById(id).textContent = value; };
 
-        // 1. Alert Batas Minimum SDM
-        const minAlert = document.getElementById('scoringMinimumAlert');
-        const dosenCountEl = document.getElementById('scoringCurrentDosenCount');
-        const isMinNotMet = data.minimum_not_met === true;
-        const dosenCount = data.jumlah_dosen_homebase !== undefined ? data.jumlah_dosen_homebase : 0;
+        document.getElementById('scoringMinimumAlert').classList.toggle('hidden', !belowMinimum || homebaseUnavailable);
+        const dosenCount = scoringNumber(data.jumlah_dosen_homebase);
+        text('scoringCurrentDosenCount', dosenCount === null ? '' : ' Terdata ' + dosenCount + ' dosen.');
+        text('scoringTotalNa', noScore ? '—' : total.toFixed(2));
+        text('badgeIsSimulated', noScore ? 'Data belum lengkap' : data.status_data?.nilai_final === true ? 'Terverifikasi' : 'Simulasi');
+        text('scoringPredikatText', noScore ? 'Belum dapat dinilai'
+            : belowMinimum ? 'Di bawah batas minimum dosen'
+            : total >= 3.5 ? 'Sangat Baik'
+            : total >= 3 ? 'Baik'
+            : total >= 2 ? 'Cukup'
+            : 'Perlu peningkatan');
 
-        if (minAlert) {
-            minAlert.classList.toggle('hidden', !isMinNotMet);
-            if (dosenCountEl) dosenCountEl.textContent = dosenCount;
+        const unggul = data.ringkasan_kuantitatif?.threshold_syarat_unggul?.terpenuhi;
+        text('scoringUnggulStatus', homebaseUnavailable
+            ? 'Status dosen homebase belum tersedia.'
+            : noScore || typeof unggul !== 'boolean' ? ''
+            : unggul ? 'Syarat unggul terpenuhi dalam simulasi' : 'Syarat unggul belum terpenuhi');
+
+        for (const [key, title, description] of [
+            ['rmd', 'Rmd', 'Rasio mahasiswa per dosen tetap homebase.'],
+            ['pds3', 'Pds3', 'Persentase dosen tetap dengan kualifikasi S3.'],
+            ['pjlk', 'Pjlk', 'Persentase dosen tetap dengan jabatan Lektor Kepala atau Guru Besar.'],
+        ]) {
+            const component = sub[key] ?? {};
+            const score = homebaseUnavailable ? null : scoringNumber(component.skor);
+            const value = key === 'rmd'
+                ? scoringNumber(component.rasio_angka ?? component.nilai)
+                : scoringNumber(component.persentase ?? component.persen_angka ?? component.nilai);
+            const formattedValue = homebaseUnavailable ? '—'
+                : value === null ? (typeof component.nilai === 'string' && component.nilai.trim() !== '' ? component.nilai : '—')
+                : key === 'rmd' ? '1 : ' + value : value + '%';
+            const formattedScore = score === null ? '—' : score.toFixed(2);
+            text(key + 'Nilai', formattedValue);
+            text(key + 'SkorBadge', 'Skor: ' + formattedScore);
+            text('tbl' + title + 'Nilai', formattedValue);
+            text('tbl' + title + 'Skor', formattedScore);
+            text('tbl' + title + 'Status', score === null ? 'Belum tersedia' : component.status ?? 'Skor simulasi');
+            text(key + 'Keterangan', component.keterangan || description);
+            document.getElementById(key + 'ProgressBar').style.width = Math.max(0, Math.min(100, (score ?? 0) * 25)) + '%';
         }
-
-        // 2. Total NA & Badge Simulasi
-        const totalNaEl = document.getElementById('scoringTotalNa');
-        const badgeSimulated = document.getElementById('badgeIsSimulated');
-        const predikatEl = document.getElementById('scoringPredikatText');
-
-        const totalNa = parseFloat(data.total_na || 0).toFixed(2);
-        if (totalNaEl) totalNaEl.textContent = totalNa;
-
-        if (badgeSimulated) {
-            badgeSimulated.textContent = data.is_simulated ? 'Simulasi Aktif' : 'Terverifikasi';
-        }
-
-        if (predikatEl) {
-            if (isMinNotMet) {
-                predikatEl.textContent = 'Belum Memenuhi Batas Minimum';
-            } else if (totalNa >= 3.5) {
-                predikatEl.textContent = 'Unggul (Sangat Baik)';
-            } else if (totalNa >= 3.0) {
-                predikatEl.textContent = 'Baik Sekali';
-            } else {
-                predikatEl.textContent = 'Cukup';
-            }
-        }
-
-        // 3. Subkriteria RMD, PDS3, PJLK
-        const sub = data.skor_per_subkriteria || {};
-        const rmd = sub.rmd || {};
-        const pds3 = sub.pds3 || {};
-        const pjlk = sub.pjlk || {};
-
-        // RMD
-        const rmdSkor = parseFloat(rmd.skor || 0).toFixed(2);
-        const rmdNilai = rmd.nilai || (rmd.rasio_angka ? '1 : ' + rmd.rasio_angka : '1 : 18.5');
-        document.getElementById('rmdNilai').textContent = rmdNilai;
-        document.getElementById('rmdSkorBadge').textContent = 'Skor: ' + rmdSkor;
-        document.getElementById('tblRmdNilai').textContent = rmdNilai;
-        document.getElementById('tblRmdSkor').textContent = rmdSkor;
-        if (rmd.keterangan) document.getElementById('rmdKeterangan').textContent = rmd.keterangan;
-        document.getElementById('rmdProgressBar').style.width = Math.min(100, (rmdSkor / 4.0) * 100) + '%';
-
-        // PDS3
-        const pds3Skor = parseFloat(pds3.skor || 0).toFixed(2);
-        const pds3Nilai = pds3.nilai || (pds3.persen_angka ? pds3.persen_angka + '%' : '41.7%');
-        document.getElementById('pds3Nilai').textContent = pds3Nilai;
-        document.getElementById('pds3SkorBadge').textContent = 'Skor: ' + pds3Skor;
-        document.getElementById('tblPds3Nilai').textContent = pds3Nilai;
-        document.getElementById('tblPds3Skor').textContent = pds3Skor;
-        if (pds3.keterangan) document.getElementById('pds3Keterangan').textContent = pds3.keterangan;
-        document.getElementById('pds3ProgressBar').style.width = Math.min(100, (pds3Skor / 4.0) * 100) + '%';
-
-        // PJLK
-        const pjlkSkor = parseFloat(pjlk.skor || 0).toFixed(2);
-        const pjlkNilai = pjlk.nilai || (pjlk.persen_angka ? pjlk.persen_angka + '%' : '33.3%');
-        document.getElementById('pjlkNilai').textContent = pjlkNilai;
-        document.getElementById('pjlkSkorBadge').textContent = 'Skor: ' + pjlkSkor;
-        document.getElementById('tblPjlkNilai').textContent = pjlkNilai;
-        document.getElementById('tblPjlkSkor').textContent = pjlkSkor;
-        if (pjlk.keterangan) document.getElementById('pjlkKeterangan').textContent = pjlk.keterangan;
-        document.getElementById('pjlkProgressBar').style.width = Math.min(100, (pjlkSkor / 4.0) * 100) + '%';
     }
 </script>

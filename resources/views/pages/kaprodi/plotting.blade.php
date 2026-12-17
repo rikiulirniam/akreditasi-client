@@ -60,12 +60,6 @@
     <!-- 1. Header Halaman -->
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-            <div class="flex items-center gap-2">
-                <h1 class="text-2xl font-extrabold text-primary tracking-tight leading-tight">Plotting Tim Akreditasi</h1>
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-primary/10 text-primary">
-                    KAPRODI SARJANA
-                </span>
-            </div>
             <p class="text-xs sm:text-sm text-[#5A6E85] mt-1">
                 Petakan pembagian tugas user berrole DOSEN antara <strong>Penanggung Jawab (PJ)</strong> kriteria dan <strong>Pelaksana (PIC)</strong> bukti dukung borang.
             </p>
@@ -162,7 +156,7 @@
                 <span id="selected-counter" class="text-xs px-2.5 py-1 bg-sky-50 text-additional font-extrabold rounded-full border border-sky-100 hidden">
                     0 dipilih
                 </span>
-                <p id="action-hint" class="text-xs sm:text-sm text-gray-500 font-medium">
+                <p aria-live="polite" id="action-hint" class="text-xs sm:text-sm text-gray-500 font-medium">
                     Pilih checkbox indikator di kiri dan pilih user berrole DOSEN di kanan untuk menetapkan <strong class="text-indigo-700">PJ</strong> atau <strong class="text-emerald-700">PIC</strong>.
                 </p>
             </div>
@@ -517,20 +511,6 @@
                     @endforelse
                 </div>
 
-                <!-- Deadline Section -->
-                <div class="p-5 border-t border-[#EAEAEA] bg-white">
-                    <label for="inputDeadline" class="block text-[11px] font-bold text-gray-500 tracking-wider uppercase mb-1.5">
-                        TENGGAT PENGISIAN BORANG AKREDITASI
-                    </label>
-                    <x-input
-                        type="date"
-                        name="deadline"
-                        id="inputDeadline"
-                        value="2026-11-30"
-                        class="text-xs font-semibold"
-                    />
-                </div>
-
             </div>
         </div>
     </div>
@@ -624,7 +604,9 @@
         }
 
         // Cek status form tombol dan counter
+        let isSavingAssignment = false;
         window.checkFormState = function() {
+            if (isSavingAssignment) return;
             const checkedBoxes = Array.from(checkboxes).filter(cb => cb.checked);
             const selectedRadio = Array.from(radios).find(r => r.checked);
 
@@ -654,7 +636,7 @@
                 btnTetapkanPj.classList.remove('bg-slate-200', 'text-white', 'cursor-not-allowed');
                 btnTetapkanPj.classList.add('bg-indigo-600', 'text-white', 'hover:bg-indigo-700', 'cursor-pointer', 'shadow-xs');
 
-                actionHint.innerHTML = `<span class="text-primary font-bold">Siap:</span> Tetapkan <span class="font-bold text-additional">${selectedRadio.value}</span> sebagai <strong>PJ</strong> atau <strong>PIC</strong> untuk ${checkedBoxes.length} butir terpilih.`;
+                actionHint.textContent = `Tetapkan ${selectedRadio.value} sebagai PJ atau PIC untuk ${checkedBoxes.length} butir terpilih.`;
             } else if (checkedBoxes.length > 0 && !selectedRadio) {
                 btnTetapkanPic.disabled = true;
                 btnTetapkanPic.classList.add('bg-slate-200', 'text-white', 'cursor-not-allowed');
@@ -713,119 +695,112 @@
             assignRole('pj');
         });
 
-        function assignRole(role) {
+        async function assignRole(role) {
+            if (isSavingAssignment) return;
             const selectedRadio = Array.from(radios).find(r => r.checked);
             if (!selectedRadio) return;
 
             const fullName = selectedRadio.value;
             const shortName = selectedRadio.getAttribute('data-short-name') || fullName.split(' ')[0];
-            const userId = selectedRadio.getAttribute('data-id') || 1;
+            const userId = selectedRadio.getAttribute('data-id');
             const checkedBoxes = Array.from(checkboxes).filter(cb => cb.checked);
 
             if (checkedBoxes.length === 0) return;
 
-            const assignmentsPayload = [];
-
-            checkedBoxes.forEach(cb => {
+            const assignmentsPayload = checkedBoxes.map(cb => {
                 const item = cb.closest('.indicator-item');
-                if (!item) return;
-
-                const code = item.getAttribute('data-code') || cb.value;
-                const indId = parseInt(item.getAttribute('data-id') || code.replace(/\D/g, '') || 1);
-
-                assignmentsPayload.push({
-                    code: code,
-                    id_indikator: indId,
-                    id_user: parseInt(userId),
+                return {
+                    code: item.dataset.code,
+                    id_indikator: Number(item.dataset.id),
+                    id_user: Number(userId),
                     user_name: fullName
-                });
-
-                const badgesWrapper = item.querySelector('.indicator-badges-wrapper');
-                if (!badgesWrapper) return;
-
-                if (role === 'pic') {
-                    item.setAttribute('data-has-pic', 'true');
-                    item.setAttribute('data-pic-name', fullName);
-
-                    const existingPic = badgesWrapper.querySelector('.pic-badge');
-                    const emptyPic = badgesWrapper.querySelector('.pic-empty');
-
-                    const newBadgeHtml = `
-                        <div class="pic-badge px-2.5 py-1 bg-emerald-50 border border-emerald-200/80 rounded-full flex items-center gap-1.5 shadow-2xs">
-                            <span class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-600">PIC:</span>
-                            <span class="text-xs font-bold text-emerald-800 pic-label">${shortName}</span>
-                            <button type="button" onclick="removeRole(this, 'pic', '${code}')" class="text-emerald-600 hover:text-red-600 font-bold text-xs ml-0.5 cursor-pointer leading-none" title="Lepas PIC">×</button>
-                        </div>
-                    `;
-
-                    if (existingPic) existingPic.outerHTML = newBadgeHtml;
-                    else if (emptyPic) emptyPic.outerHTML = newBadgeHtml;
-                    else badgesWrapper.insertAdjacentHTML('beforeend', newBadgeHtml);
-                } else if (role === 'pj') {
-                    item.setAttribute('data-has-pj', 'true');
-                    item.setAttribute('data-pj-name', fullName);
-
-                    const existingPj = badgesWrapper.querySelector('.pj-badge');
-                    const emptyPj = badgesWrapper.querySelector('.pj-empty');
-
-                    const newBadgeHtml = `
-                        <div class="pj-badge px-2.5 py-1 bg-indigo-50 border border-indigo-200/80 rounded-full flex items-center gap-1.5 shadow-2xs">
-                            <span class="text-[10px] font-extrabold uppercase tracking-wide text-indigo-500">PJ:</span>
-                            <span class="text-xs font-bold text-indigo-800 pj-label">${shortName}</span>
-                            <button type="button" onclick="removeRole(this, 'pj', '${code}')" class="text-indigo-600 hover:text-red-600 font-bold text-xs ml-0.5 cursor-pointer leading-none" title="Lepas PJ">×</button>
-                        </div>
-                    `;
-
-                    if (existingPj) existingPj.outerHTML = newBadgeHtml;
-                    else if (emptyPj) emptyPj.outerHTML = newBadgeHtml;
-                    else badgesWrapper.insertAdjacentHTML('afterbegin', newBadgeHtml);
-                }
-
-                cb.checked = false;
+                };
             });
 
-            document.querySelectorAll('.group-checkbox').forEach(gcb => gcb.checked = false);
-            updateOverallProgress();
-            updateMemberCounts();
-            window.checkFormState();
-            setFilter(currentIndicatorFilter);
+            isSavingAssignment = true;
+            const savingControls = [...checkboxes, ...radios, ...document.querySelectorAll('.group-checkbox, #btn-modal-batch, .pj-badge button, .pic-badge button'), btnHapus, btnTetapkanPic, btnTetapkanPj];
+            savingControls.forEach(control => control.disabled = true);
+            actionHint.textContent = 'Menyimpan penugasan…';
 
-            const roleLabel = role === 'pj' ? 'Penanggung Jawab (PJ)' : 'Pelaksana (PIC)';
-            if (typeof window.showToast === 'function') {
-                window.showToast(`Berhasil menetapkan ${shortName} sebagai ${roleLabel} untuk ${checkedBoxes.length} butir indikator.`, 'success');
-            }
-
-            // Simpan ke database backend; bila gagal, kembalikan tampilan ke data tersimpan.
-            const selectedProjectId = projectSelector ? projectSelector.value : '';
-            fetch("{{ route('kaprodi.plotting.store') }}", {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify({
-                    project_id: selectedProjectId,
-                    role: role,
-                    assignments: assignmentsPayload
-                })
-            })
-            .then(async response => {
+            try {
+                const response = await fetch("{{ route('kaprodi.plotting.store') }}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        project_id: projectSelector.value,
+                        role,
+                        assignments: assignmentsPayload
+                    })
+                });
                 const result = await response.json().catch(() => ({}));
-                if (!response.ok || result.success === false) {
+                if (!response.ok || result.success !== true) {
                     throw new Error(result.message || 'Penugasan gagal disimpan.');
                 }
-                if (typeof window.showToast === 'function') {
-                    window.showToast(`Penugasan ${role.toUpperCase()} tersimpan di database.`, 'success');
-                }
-            })
-            .catch(err => {
-                console.error('Backend sync error:', err);
-                if (typeof window.showToast === 'function') {
-                    window.showToast(err.message || 'Penugasan gagal disimpan. Muat ulang halaman.', 'error');
-                }
-                setTimeout(() => window.location.reload(), 1200);
-            });
+
+                checkedBoxes.forEach(cb => {
+                    cb.checked = false;
+                    const item = cb.closest('.indicator-item');
+                    const badgesWrapper = item.querySelector('.indicator-badges-wrapper');
+                    if (!badgesWrapper) return;
+
+                    if (role === 'pic') {
+                        item.setAttribute('data-has-pic', 'true');
+                        item.setAttribute('data-pic-name', fullName);
+
+                        const existingPic = badgesWrapper.querySelector('.pic-badge');
+                        const emptyPic = badgesWrapper.querySelector('.pic-empty');
+
+                        const newBadgeHtml = `
+                            <div class="pic-badge px-2.5 py-1 bg-emerald-50 border border-emerald-200/80 rounded-full flex items-center gap-1.5 shadow-2xs">
+                                <span class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-600">PIC:</span>
+                                <span class="text-xs font-bold text-emerald-800 pic-label"></span>
+                                <button type="button" onclick="removeRole(this, 'pic')" class="text-emerald-600 hover:text-red-600 font-bold text-xs ml-0.5 cursor-pointer leading-none" title="Lepas PIC">×</button>
+                            </div>
+                        `;
+
+                        if (existingPic) existingPic.outerHTML = newBadgeHtml;
+                        else if (emptyPic) emptyPic.outerHTML = newBadgeHtml;
+                        else badgesWrapper.insertAdjacentHTML('beforeend', newBadgeHtml);
+                        badgesWrapper.querySelector('.pic-label').textContent = shortName;
+                    } else if (role === 'pj') {
+                        item.setAttribute('data-has-pj', 'true');
+                        item.setAttribute('data-pj-name', fullName);
+
+                        const existingPj = badgesWrapper.querySelector('.pj-badge');
+                        const emptyPj = badgesWrapper.querySelector('.pj-empty');
+
+                        const newBadgeHtml = `
+                            <div class="pj-badge px-2.5 py-1 bg-indigo-50 border border-indigo-200/80 rounded-full flex items-center gap-1.5 shadow-2xs">
+                                <span class="text-[10px] font-extrabold uppercase tracking-wide text-indigo-500">PJ:</span>
+                                <span class="text-xs font-bold text-indigo-800 pj-label"></span>
+                                <button type="button" onclick="removeRole(this, 'pj')" class="text-indigo-600 hover:text-red-600 font-bold text-xs ml-0.5 cursor-pointer leading-none" title="Lepas PJ">×</button>
+                            </div>
+                        `;
+
+                        if (existingPj) existingPj.outerHTML = newBadgeHtml;
+                        else if (emptyPj) emptyPj.outerHTML = newBadgeHtml;
+                        else badgesWrapper.insertAdjacentHTML('afterbegin', newBadgeHtml);
+                        badgesWrapper.querySelector('.pj-label').textContent = shortName;
+                    }
+
+                });
+
+                document.querySelectorAll('.group-checkbox').forEach(gcb => gcb.checked = false);
+                updateOverallProgress();
+                updateMemberCounts();
+                setFilter(currentIndicatorFilter);
+                window.showToast?.(`Penugasan ${role.toUpperCase()} tersimpan.`, 'success');
+            } catch (error) {
+                window.showToast?.(error.message || 'Penugasan gagal disimpan.', 'error');
+            } finally {
+                isSavingAssignment = false;
+                savingControls.forEach(control => control.disabled = false);
+                window.checkFormState();
+            }
         }
 
         // Initial sync

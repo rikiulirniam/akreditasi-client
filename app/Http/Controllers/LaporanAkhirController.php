@@ -144,7 +144,7 @@ class LaporanAkhirController extends Controller
                 fprintf($handle, chr(0xEF).chr(0xBB).chr(0xBF));
 
                 fputcsv($handle, ['LAPORAN AKHIR AKREDITASI PROGRAM STUDI']);
-                fputcsv($handle, ['Program Studi', 'D4 Teknologi Rekayasa Komputer']);
+                fputcsv($handle, ['Status laporan', 'Simulasi. Skor dan target masih berupa data contoh.']);
                 fputcsv($handle, ['Tahun Audit', $selectedYear]);
                 fputcsv($handle, ['Project', $project]);
                 fputcsv($handle, ['Tanggal Unduh', date('d/m/Y H:i')]);
@@ -173,18 +173,18 @@ class LaporanAkhirController extends Controller
         return response()->streamDownload(function () use ($selectedYear, $project, $rekapKriteria) {
             echo "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>";
             echo "<head><meta charset='utf-8'><title>Laporan Akhir</title>";
-            echo '<style>body { font-family: Calibri, Arial, sans-serif; font-size: 11pt; color: #1e293b; } table { width: 100%; border-collapse: collapse; margin-top: 10px; } th, td { border: 1px solid #cbd5e1; padding: 6px 10px; } th { background-color: #002347; color: #fff; font-weight: bold; }</style>';
-            echo '</head><body>';
-            echo "<h2 style='color: #002347;'>LAPORAN AKHIR AKREDITASI PROGRAM STUDI</h2>";
-            echo '<p><strong>Program Studi:</strong> D4 Teknologi Rekayasa Komputer<br>';
-            echo "<strong>Tahun Audit:</strong> {$selectedYear} | <strong>Project:</strong> {$project}</p>";
-            echo '<h3>Rekap Skor per Kriteria</h3>';
-            echo "<table><tr style='background-color:#002347; color:#fff;'><th>Kode</th><th>Kriteria</th><th>Skor</th><th>Target</th><th>Status</th></tr>";
+            echo '<style>@page Report { size: 595.3pt 841.9pt; margin: 42.5pt; } .report { page: Report; } body { font-family: Calibri, Arial, sans-serif; font-size: 11pt; color: #1e293b; } h1, h2 { color: #012650; page-break-after: avoid; } h1 { font-size: 18pt; } h2 { font-size: 13pt; } table { width: 100%; border-collapse: collapse; } th, td { border: 1pt solid #d9d9d9; padding: 6pt; vertical-align: top; } th { background-color: #012650; color: #fff; text-align: left; } tr { page-break-inside: avoid; } thead { display: table-header-group; } .number { text-align: right; }</style>';
+            echo '</head><body><div class="report">';
+            echo '<h1>Laporan Akhir Akreditasi Program Studi</h1>';
+            echo '<p><strong>Project:</strong> '.e($project)."<br><strong>Tahun Audit:</strong> {$selectedYear}</p>";
+            echo '<p><strong>Laporan simulasi.</strong> Skor dan target masih berupa data contoh.</p>';
+            echo '<h2>Rekap Skor per Kriteria</h2>';
+            echo '<table><thead><tr><th width="9%">Kode</th><th width="49%">Kriteria</th><th width="10%" class="number">Skor</th><th width="10%" class="number">Target</th><th width="22%">Status</th></tr></thead><tbody>';
             foreach ($rekapKriteria as $item) {
                 $status = $item['tercapai'] ? 'Tercapai' : 'Di Bawah Target';
-                echo "<tr><td>{$item['kode']}</td><td>{$item['nama']}</td><td>{$item['skor']}</td><td>{$item['target']}</td><td>{$status}</td></tr>";
+                echo '<tr><td>'.e($item['kode']).'</td><td>'.e($item['nama']).'</td><td class="number">'.e($item['skor']).'</td><td class="number">'.e($item['target'])."</td><td>{$status}</td></tr>";
             }
-            echo '</table></body></html>';
+            echo '</tbody></table></div></body></html>';
         }, $filename, [
             'Content-Type' => 'application/msword; charset=UTF-8',
         ]);

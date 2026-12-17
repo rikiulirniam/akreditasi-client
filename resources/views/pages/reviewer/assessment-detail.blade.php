@@ -11,9 +11,8 @@
         $programName = is_array($program) ? ($program['nama'] ?? $program['name'] ?? 'Program studi') : ($program ?? 'Program studi');
         $totalIndicators = count($indicators);
         $savedCount = count(array_filter($savedAssessments, fn (array $assessment): bool => isset($assessment['score'])));
-        $selectedScore = (int) old('score', $savedAssessment['score'] ?? 4);
-        $scoreWeight = (float) ($indicator['weight'] ?? 2.5);
-        $weightedScore = $selectedScore * $scoreWeight;
+        $selectedScoreValue = old('score', $savedAssessment['score'] ?? null);
+        $selectedScore = is_numeric($selectedScoreValue) ? (int) $selectedScoreValue : null;
         $apiScore = $savedAssessment['score'] ?? null;
         $apiWeight = $savedAssessment['bobot'] ?? ($indicator['weight'] ?? null);
         $apiWeightedScore = $savedAssessment['skor_terbobot'] ?? null;
@@ -28,7 +27,6 @@
         $assessmentEvidenceStatus = is_string($rawEvidenceStatus) && $rawEvidenceStatus !== '' ? $rawEvidenceStatus : null;
     @endphp
 
-    <div class="space-y-4" id="reviewer-assessment">
     <div class="reviewer-page space-y-5" id="reviewer-assessment">
         <x-toast />
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -56,8 +54,6 @@
         </p>
 
         @if ($indicator)
-            <div class="grid items-start gap-4 xl:grid-cols-[220px_minmax(0,1fr)_280px]">
-                <aside class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <div class="grid items-start gap-4 xl:grid-cols-[250px_minmax(0,1fr)_320px]">
                 <aside class="reviewer-panel overflow-hidden rounded-xl bg-white">
                     <div class="border-b border-slate-100 px-4 py-3">
@@ -145,6 +141,10 @@
                             <span class="rounded-md bg-blue-50 px-2 py-1 text-[9px] font-bold text-additional">{{ count($evidence) }} bukti</span>
                         </div>
 
+                        @if ($evidence !== [] && !$assessmentId)
+                            <p class="mb-3 text-xs text-slate-600">Tinjau bukti terlebih dahulu. Keputusan verifikasi dapat disimpan setelah penilaian indikator pertama tersimpan.</p>
+                        @endif
+
                         @forelse ($evidence as $evidenceIndex => $item)
                             @php
                                 $evidenceStatus = $evidenceStatuses[$evidenceIndex] ?? $assessmentEvidenceStatus ?? $item['status'] ?? 'Pending';
@@ -165,8 +165,9 @@
                                             <span class="rounded px-2 py-0.5 text-[8px] font-bold {{ $statusClasses }}">{{ $evidenceStatus }}</span>
                                         </div>
                                         <p class="mt-1 text-sm font-bold leading-snug text-slate-800">
-                                            @if(!empty($item['url']))
-                                                <a href="{{ $item['url'] }}" target="_blank" rel="noopener noreferrer" class="text-additional hover:text-primary hover:underline">{{ $item['name'] }}</a>
+                                            @php $resolvedEvidenceUrl = \App\Support\EvidenceUrl::resolve($item['url'] ?? null) ?? ($item['url'] ?? null); @endphp
+                                            @if(!empty($resolvedEvidenceUrl))
+                                                <a href="{{ $resolvedEvidenceUrl }}" target="_blank" rel="noopener noreferrer" class="text-additional hover:text-primary hover:underline">{{ $item['name'] }}</a>
                                             @else
                                                 {{ $item['name'] }}
                                             @endif
@@ -176,12 +177,12 @@
                                 </div>
                                 <div class="mt-2 flex flex-wrap items-center justify-end gap-2">
                                     <span class="mr-auto text-xs text-slate-400">{{ !empty($item['url']) ? 'Buka bukti' : 'Bukti dari database' }}</span>
-                                    <button type="submit" form="assessment-form" name="evidence_action" value="{{ $evidenceIndex }}:Disetujui"
-                                        class="rounded-md border border-slate-200 px-2 py-1 text-[9px] font-semibold text-slate-600 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700">
+                                    <button type="submit" form="assessment-form" name="evidence_action" value="{{ $evidenceIndex }}:Disetujui" formnovalidate @disabled(!$assessmentId)
+                                        class="disabled:cursor-not-allowed disabled:opacity-50 rounded-md border border-slate-200 px-2 py-1 text-[9px] font-semibold text-slate-600 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700">
                                         &#10003; Setujui
                                     </button>
-                                    <button type="submit" form="assessment-form" name="evidence_action" value="{{ $evidenceIndex }}:Perlu revisi"
-                                        class="rounded-md border border-rose-200 px-2 py-1 text-[9px] font-semibold text-rose-600 transition hover:bg-rose-50">
+                                    <button type="submit" form="assessment-form" name="evidence_action" value="{{ $evidenceIndex }}:Perlu revisi" formnovalidate @disabled(!$assessmentId)
+                                        class="disabled:cursor-not-allowed disabled:opacity-50 rounded-md border border-rose-200 px-2 py-1 text-[9px] font-semibold text-rose-600 transition hover:bg-rose-50">
                                         &#9888; Minta revisi
                                     </button>
                                 </div>
@@ -255,7 +256,9 @@
                                 <h3 class="text-xs font-extrabold text-primary">Panel penilaian</h3>
                                 <span class="text-[9px] font-semibold text-additional">{{ $indicator['code'] }}</span>
                             </div>
-                            <p class="mt-0.5 text-[9px] text-slate-500">Pilih skor berdasarkan rubrik.</p>
+                            <p class="mt-1 text-xs text-slate-500">
+                                {{ isset($savedAssessment['score']) ? 'Pilih skor berdasarkan rubrik.' : 'Belum dinilai. Pilih skor berdasarkan rubrik.' }}
+                            </p>
                         </div>
 
                         <fieldset class="space-y-1.5 p-3">
@@ -302,7 +305,7 @@
                                     <span class="min-w-0 flex-1">
                                         <span class="block text-sm font-bold text-slate-800">{{ $rubric['title'] }}</span>
                                     </span>
-                                    <input class="mt-1 h-3.5 w-3.5 shrink-0 accent-[#01568D]" type="radio" name="score" value="{{ $score }}" @checked($selectedScore === $score)>
+                                    <input class="mt-1 h-3.5 w-3.5 shrink-0 accent-[#01568D]" type="radio" name="score" value="{{ $score }}" required @checked($selectedScore === $score)>
                                     @if (!empty($rubric['id']))
                                         <input type="hidden" name="rubrik_ids[{{ $score }}]" value="{{ $rubric['id'] }}">
                                     @endif

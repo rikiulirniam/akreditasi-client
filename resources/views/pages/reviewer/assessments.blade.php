@@ -9,9 +9,6 @@
     <div class="reviewer-page space-y-5">
         <section class="flex flex-wrap items-end justify-between gap-4">
             <div>
-                <p class="text-sm font-medium text-slate-500">Ruang kerja reviewer</p>
-                <h2 class="mt-1 text-2xl font-extrabold tracking-tight text-primary">Project akreditasi</h2>
-                <p class="mt-2 text-sm text-slate-500">Project yang ditugaskan dan progres penilaian indikator.</p>
                 <p class="text-base font-medium text-slate-500">Ruang kerja reviewer</p>
                 <h2 class="mt-1 text-3xl font-extrabold tracking-tight text-primary">Project akreditasi</h2>
                 <p class="mt-2 text-base text-slate-500">Project yang perlu direview dan progres penilaian indikator.</p>
@@ -38,7 +35,7 @@
             <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 bg-slate-50/70 px-5 py-4 sm:px-6">
                 <div>
                     <h3 class="font-bold text-slate-800">Daftar project penilaian</h3>
-                    <p class="mt-1 text-xs text-slate-500">{{ count($projects) }} dari {{ $totalProjects }} project ditugaskan</p>
+                    <p class="mt-1 text-sm text-slate-500">{{ count($projects) }} dari {{ $totalProjects }} project perlu direview</p>
                 </div>
                 <form method="GET" action="{{ route('reviewer.assessments') }}" class="flex flex-wrap items-center gap-2">
                     @if ($isDemo)
@@ -46,9 +43,6 @@
                     @endif
                     <label class="sr-only" for="status-filter">Filter status</label>
                     <select id="status-filter" name="status" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-sm focus:border-additional focus:outline-none focus:ring-2 focus:ring-blue-100">
-                    <h3 class="text-lg font-bold text-slate-800">Daftar project penilaian</h3>
-                    <p class="mt-1 text-sm text-slate-500">{{ count($projects) }} dari {{ $totalProjects }} project perlu direview</p>
-                    <select id="status-filter" name="status" class="reviewer-filter-select">
                         <option value="">Semua status</option>
                         @foreach ($statuses as $statusOption)
                             @php
@@ -64,7 +58,6 @@
                     </select>
                     <label class="sr-only" for="year-filter">Filter tahun</label>
                     <select id="year-filter" name="tahun" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-sm focus:border-additional focus:outline-none focus:ring-2 focus:ring-blue-100">
-                    <select id="year-filter" name="tahun" class="reviewer-filter-select">
                         <option value="">Semua tahun</option>
                         @foreach ($years as $yearOption)
                             <option value="{{ $yearOption }}" @selected($yearFilter === $yearOption)>{{ $yearOption }}</option>
@@ -78,8 +71,6 @@
             </div>
 
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[1050px] text-left">
-                    <thead class="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500">
                 <table class="w-full min-w-[920px] table-fixed text-left">
                     <colgroup>
                         <col class="w-[18%]">
@@ -134,9 +125,6 @@
                                         <span class="line-clamp-2 min-w-0 break-words font-bold leading-5 text-slate-800" title="{{ $projectName }}">{{ $projectName }}</span>
                                     </div>
                                 </td>
-                                <td class="px-4 py-4 text-slate-600">{{ $programName }}</td>
-                                <td class="px-4 py-4">
-                                    <span class="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-600">{{ $degree }}</span>
                                 <td class="px-2 py-4 text-slate-600">
                                     <span class="line-clamp-2 break-words leading-5" title="{{ $programName }}">{{ $programName }}</span>
                                 </td>
@@ -155,9 +143,6 @@
                                         <span class="text-xs font-bold text-slate-700">{{ $progressText }}%</span>
                                     </div>
                                 </td>
-                                <td class="px-4 py-4">
-                                    <span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold {{ $statusClasses }}">{{ $status }}</span>
-                                        <span class="shrink-0 text-xs font-bold text-slate-700">{{ $progressText }}%</span>
                                 <td class="px-2 py-4">
                                     <span class="inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold {{ $statusClasses }}">{{ $status }}</span>
                                 </td>
@@ -166,8 +151,6 @@
                                         <a href="{{ route('reviewer.assessment-detail', ['projectId' => $project['id'] ?? $project['project_id']]) }}"
                                             class="inline-flex whitespace-nowrap items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-additional transition hover:border-additional hover:bg-blue-50">
                                             {{ $progress > 0 ? 'Lanjutkan' : 'Mulai menilai' }}
-                                            class="inline-flex whitespace-nowrap items-center justify-center rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-bold text-additional transition hover:border-additional hover:bg-blue-50">
-                                            {{ $progress > 0 ? 'Lanjut' : 'Mulai' }}
                                         </a>
                                     @else
                                         <span class="text-xs text-slate-400">Belum tersedia</span>
@@ -178,8 +161,7 @@
                             <tr>
                                 <td colspan="8" class="px-6 py-14 text-center">
                                     <p class="font-semibold text-slate-700">Belum ada project penilaian</p>
-                                    <p class="mt-1 text-sm text-slate-500">Project yang ditugaskan akan muncul di halaman ini.</p>
-                                    <p class="mt-1 text-base text-slate-500">Project yang perlu direview akan muncul di halaman ini.</p>
+                                    <p class="mt-1 text-sm text-slate-500">Project yang perlu direview akan muncul di halaman ini.</p>
                                 </td>
                             </tr>
                         @endforelse

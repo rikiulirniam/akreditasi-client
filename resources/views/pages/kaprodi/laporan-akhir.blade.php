@@ -7,13 +7,14 @@
 
         <!-- Toast Notification Component -->
         <x-toast />
+        <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="note">
+            <p class="font-bold">Laporan simulasi</p>
+            <p class="mt-1">Beberapa skor dan temuan masih berupa data contoh. Pemilihan proyek dan tahun mengubah identitas laporan, tetapi belum memuat rekap penilaian resmi untuk pilihan tersebut.</p>
+        </div>
 
         <!-- 1. Header Halaman -->
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
-                <h1 class="text-2xl sm:text-3xl font-extrabold text-primary tracking-tight leading-tight">
-                    Laporan Akhir
-                </h1>
                 <p class="text-xs sm:text-sm text-[#5A6E85] mt-1">
                     Unduh atau cetak rekapitulasi self-assessment dan hasil audit mutu program studi terintegrasi.
                 </p>
@@ -39,6 +40,7 @@
                         @if (!empty($projects))
                             @foreach ($projects as $p)
                                 <option value="{{ $p['id'] ?? $loop->index }}"
+                                    data-project-name="{{ $p['nama_project'] ?? 'Project Akreditasi' }}"
                                     title="{{ $p['nama_project'] ?? 'Project Akreditasi' }} ({{ $p['tahun_target_submit'] ?? 2026 }})"
                                     {{ ($p['nama_project'] ?? '') === $project ? 'selected' : '' }}>
                                     {{ $p['nama_project'] ?? 'Project Akreditasi' }}
@@ -273,7 +275,7 @@
 
             <!-- Panel Kanan: Pratinjau Dokumen (7 / 12) -->
             <div
-                class="lg:col-span-7 bg-white rounded-2xl border border-[#EAEAEA] overflow-hidden shadow-xs flex flex-col">
+                class="lg:col-span-7 min-w-0 bg-white rounded-2xl border border-[#EAEAEA] overflow-hidden shadow-xs flex flex-col">
 
                 <!-- Toolbar Pratinjau -->
                 <div class="px-6 py-4 bg-gray-50/80 border-b border-[#EAEAEA] flex items-center justify-between">
@@ -295,7 +297,7 @@
                             −
                         </button>
                         <span id="zoomLevelDisplay" class="w-12 text-center text-xs font-bold text-primary select-none">
-                            85%
+                            100%
                         </span>
                         <button type="button" onclick="adjustZoom(10)"
                             class="size-7 rounded-lg flex items-center justify-center text-gray-500 hover:text-primary hover:bg-gray-100 font-extrabold text-base transition cursor-pointer"
@@ -306,12 +308,11 @@
                 </div>
 
                 <!-- Container Kertas Dokumen (Scrollable) -->
-                <div class="p-4 sm:p-6 overflow-x-auto max-h-[820px] overflow-y-auto flex justify-center bg-[#F8FAFC]">
+                <div class="p-4 sm:p-6 overflow-auto max-h-[820px] bg-[#F8FAFC]">
 
                     <!-- Lembar Kertas Laporan (Document Sheet) -->
                     <div id="previewDocumentPaper"
-                        class="w-[640px] min-h-[860px] bg-white p-8 sm:p-10 shadow-lg rounded-xl border border-gray-200/90 space-y-6 transition-transform duration-150 origin-top select-none"
-                        style="transform: scale(0.85); transform-origin: top center;">
+                        class="mx-auto w-full max-w-[640px] bg-white p-4 sm:p-7 shadow-lg rounded-xl border border-gray-200/90 space-y-6">
 
                         <!-- Header Kertas Laporan (Kop Dokumen) -->
                         <div class="pb-4 border-b-2 border-primary flex items-center gap-4">
@@ -326,7 +327,7 @@
                                     SISTEM AKREDITASI PROGRAM STUDI · LAM INFOKOM
                                 </span>
                                 <h4 class="text-primary text-sm font-extrabold leading-tight mt-0.5">
-                                    Laporan Akhir Akreditasi Program Studi D4 Teknologi Rekayasa Komputer
+                                    Laporan Akhir Akreditasi Program Studi
                                 </h4>
                                 <span class="block text-gray-500 text-[10px] font-medium mt-0.5">
                                     Tahun audit <span id="docTahunDisplay">{{ $selectedYear }}</span> · <span
@@ -334,6 +335,10 @@
                                 </span>
                             </div>
                         </div>
+
+                        <p class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                            <strong>Laporan simulasi.</strong> Skor dan temuan contoh perlu diverifikasi sebelum digunakan.
+                        </p>
 
                         <!-- Bagian 1 Dokumen: Ringkasan Eksekutif -->
                         <div id="previewRingkasan" class="space-y-2">
@@ -437,7 +442,7 @@
                         <div id="previewAmi" class="space-y-2">
                             <div class="pl-2.5 border-l-4 border-secondary">
                                 <h5 class="text-primary text-xs font-extrabold uppercase tracking-wide">
-                                    Hasil Audit Mutu Internal (AMI) {{ $selectedYear }}
+                                    Hasil Audit Mutu Internal (AMI) <span id="docAmiYearDisplay">{{ $selectedYear }}</span>
                                 </h5>
                             </div>
                             <p class="text-gray-700 text-[11px] leading-relaxed pl-3 font-normal">
@@ -479,71 +484,52 @@
                 margin: 12mm 15mm;
             }
 
-            html, body {
-                background: #ffffff !important;
-                color: #000000 !important;
+            html, body, body *:has(#previewDocumentPaper) {
+                display: block !important;
+                position: static !important;
+                width: auto !important;
+                height: auto !important;
+                min-height: 0 !important;
+                max-height: none !important;
+                overflow: visible !important;
                 margin: 0 !important;
                 padding: 0 !important;
-                height: auto !important;
-                min-height: 100% !important;
-                overflow: visible !important;
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
+                border: 0 !important;
+                box-shadow: none !important;
+                background: white !important;
             }
 
-            header, aside, #sidebar, [role="navigation"], .sticky, button, #toast-container, .toast-container {
+            body > :not(:has(#previewDocumentPaper)):not(#previewDocumentPaper),
+            body *:has(#previewDocumentPaper) > :not(:has(#previewDocumentPaper)):not(#previewDocumentPaper) {
                 display: none !important;
             }
 
-            body * {
-                visibility: hidden;
-            }
-
-            #previewDocumentPaper,
-            #previewDocumentPaper * {
-                visibility: visible;
-            }
-
             #previewDocumentPaper {
-                position: absolute;
-                left: 0;
-                top: 0;
                 width: 100% !important;
-                max-width: 100% !important;
-                min-height: auto !important;
-                transform: none !important;
-                box-shadow: none !important;
-                border: none !important;
-                padding: 0 !important;
+                max-width: none !important;
                 margin: 0 !important;
-                background: #ffffff !important;
+                padding: 0 !important;
+                border: 0 !important;
+                box-shadow: none !important;
+                zoom: 1 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
             }
 
-            #previewRingkasan, #previewRekap, #previewGap, #previewBukti, #previewAmi, #previewRtm {
-                page-break-inside: avoid;
-                break-inside: avoid;
-                margin-bottom: 1.25rem !important;
-            }
-
-            table {
-                page-break-inside: auto;
-                width: 100% !important;
-            }
-
-            tr {
-                page-break-inside: avoid;
-                page-break-after: auto;
-            }
-
-            thead {
-                display: table-header-group;
-            }
+            #previewDocumentPaper h4 { font-size: 16pt; }
+            #previewDocumentPaper h5 { font-size: 11pt; break-after: avoid; }
+            #previewDocumentPaper h5, #previewDocumentPaper p { orphans: 2; widows: 2; }
+            #previewDocumentPaper p, #previewDocumentPaper table { font-size: 10pt; }
+            #previewDocumentPaper .overflow-x-auto { overflow: visible !important; }
+            #previewDocumentPaper table { overflow: visible !important; }
+            #previewDocumentPaper thead { display: table-header-group; }
+            #previewDocumentPaper tr { break-inside: avoid; }
         }
     </style>
 
     <!-- Interactive JavaScript for Checkbox Toggles and Document Zoom -->
     <script>
-        let currentZoom = 85;
+        let currentZoom = 100;
 
         // Toggle document preview sections based on checkboxes
         function updateSectionToggle(checkbox) {
@@ -574,7 +560,7 @@
             const paper = document.getElementById('previewDocumentPaper');
             const display = document.getElementById('zoomLevelDisplay');
             if (paper) {
-                paper.style.transform = `scale(${currentZoom / 100})`;
+                paper.style.zoom = currentZoom / 100;
             }
             if (display) {
                 display.textContent = `${currentZoom}%`;
@@ -587,6 +573,8 @@
             filterTahunAudit.addEventListener('change', function() {
                 const docTahun = document.getElementById('docTahunDisplay');
                 if (docTahun) docTahun.textContent = this.value;
+                const amiYear = document.getElementById('docAmiYearDisplay');
+                if (amiYear) amiYear.textContent = this.value;
             });
         }
 
@@ -628,9 +616,10 @@
             projectSelector.addEventListener('change', function() {
                 adjustProjectSelectorWidth();
                 const docProj = document.getElementById('docProjectDisplay');
-                const selectedText = this.options[this.selectedIndex]?.text || '';
+                const option = this.options[this.selectedIndex];
+                const selectedText = option?.dataset.projectName ?? option?.text ?? '';
                 if (docProj && selectedText) {
-                    docProj.textContent = selectedText.split('(')[0].trim();
+                    docProj.textContent = selectedText.trim();
                 }
             });
             window.addEventListener('resize', adjustProjectSelectorWidth);

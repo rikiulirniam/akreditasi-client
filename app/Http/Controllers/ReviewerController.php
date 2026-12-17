@@ -194,20 +194,21 @@ class ReviewerController extends Controller
         }
 
         $validated = $request->validate([
+            'evidence_action' => ['nullable', 'string', 'regex:/^\d+:(Disetujui|Perlu revisi)$/'],
+        ]);
+
+        if (isset($validated['evidence_action'])) {
+            [, $status] = explode(':', $validated['evidence_action'], 2);
+
+            return $this->saveEvidenceDecision($projectId, $indicatorId, $status);
+        }
+
+        $validated = $request->validate([
             'score' => ['required', 'integer', 'between:0,4'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'rubrik_id' => ['nullable', 'integer'],
             'rubrik_ids' => ['nullable', 'array'],
-            'evidence_status' => ['nullable', 'array'],
-            'evidence_status.*' => ['required', 'in:Disetujui,Pending,Perlu revisi'],
-            'evidence_action' => ['nullable', 'string', 'regex:/^\d+:(Disetujui|Perlu revisi)$/'],
         ]);
-
-        $evidenceStatuses = $validated['evidence_status'] ?? [];
-        if (isset($validated['evidence_action'])) {
-            [$evidenceIndex, $evidenceStatus] = explode(':', $validated['evidence_action'], 2);
-            $evidenceStatuses[$evidenceIndex] = $evidenceStatus;
-        }
 
         // Tentukan ID rubrik jika ada
         $score = (int) $validated['score'];
@@ -248,19 +249,6 @@ class ReviewerController extends Controller
                     'project_id' => $projectId,
                     'indicator_id' => $indicatorId,
                 ]);
-            } elseif (isset($validated['evidence_action'])) {
-                [$evidenceIndex, $evidenceStatus] = explode(':', $validated['evidence_action'], 2);
-                $saved = $this->loadSavedAssessments($projectId, [['id' => $indicatorId]]);
-                $assessmentId = $saved[(string) $indicatorId]['id'] ?? null;
-
-                if ($assessmentId !== null) {
-                    $verificationResponse = $this->akreditasiService->updateVerifikasiBukti($assessmentId, [
-                        'status_verifikasi' => $evidenceStatus === 'Disetujui' ? 'disetujui' : 'perlu_revisi',
-                    ]);
-                    if (! $verificationResponse->successful()) {
-                        $apiError = (string) ($verificationResponse->json('message') ?? 'Status bukti gagal disimpan ke server akreditasi.');
-                    }
-                }
             }
         } catch (\Throwable $e) {
             $apiError = 'Koneksi ke server akreditasi gagal.';
@@ -283,6 +271,40 @@ class ReviewerController extends Controller
             'projectId' => $projectId,
             'indikator' => $indicatorId,
         ])->with('toast', $toast)->withInput($apiError === null ? [] : ['notes' => $validated['notes'] ?? '']);
+    }
+
+    private function saveEvidenceDecision(string $projectId, string $indicatorId, string $status): RedirectResponse
+    {
+        $error = null;
+
+        try {
+            $saved = $this->loadSavedAssessments($projectId, [['id' => $indicatorId]]);
+            $assessmentId = $saved[$indicatorId]['id'] ?? null;
+
+            if ($assessmentId === null) {
+                $error = 'Simpan penilaian indikator terlebih dahulu untuk mencatat keputusan bukti.';
+            } else {
+                $response = $this->akreditasiService->updateVerifikasiBukti($assessmentId, [
+                    'status_verifikasi' => $status === 'Disetujui' ? 'disetujui' : 'perlu_revisi',
+                ]);
+
+                if (! $response->successful()) {
+                    $error = (string) ($response->json('message') ?? 'Status bukti gagal disimpan.');
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Gagal menyimpan verifikasi bukti: '.$e->getMessage());
+            $error = 'Koneksi ke server akreditasi gagal.';
+        }
+
+        return redirect()->route('reviewer.assessment-detail', [
+            'projectId' => $projectId,
+            'indikator' => $indicatorId,
+        ])->with('toast', [
+            'type' => $error === null ? 'success' : 'error',
+            'title' => $error === null ? 'Status bukti tersimpan' : 'Status bukti belum tersimpan',
+            'message' => $error ?? 'Keputusan verifikasi berhasil disimpan.',
+        ]);
     }
 
     /**

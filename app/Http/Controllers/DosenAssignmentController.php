@@ -75,6 +75,8 @@ class DosenAssignmentController extends Controller
             $rawAssignments
         ));
 
+        $assignments = $this->enrichRevisionDetails($assignments);
+
         $totalTugas = count($assignments);
         $totalPj = count(array_filter($assignments, fn ($a) => strtoupper((string) ($a['role'] ?? '')) === 'PJ'));
         $totalPic = count(array_filter($assignments, fn ($a) => strtoupper((string) ($a['role'] ?? '')) === 'PIC'));
@@ -176,7 +178,105 @@ class DosenAssignmentController extends Controller
         ];
         $result['is_simulation'] = (bool) ($item['is_simulation'] ?? $item['is_simulated'] ?? false);
 
+        $rawStatusValidasi = $item['status_validasi']
+            ?? $item['validation_status']
+            ?? $item['status']
+            ?? $firstPic['status_validasi']
+            ?? $firstPic['status']
+            ?? null;
+        $statusValidasi = is_scalar($rawStatusValidasi) ? trim((string) $rawStatusValidasi) : '';
+
+        $rawCatatanRevisi = $item['catatan_revisi']
+            ?? $item['catatan_reviewer']
+            ?? $item['catatan_kaprodi']
+            ?? $item['alasan_revisi']
+            ?? $item['revisi']
+            ?? $firstPic['catatan_revisi']
+            ?? '';
+        $catatanRevisi = is_scalar($rawCatatanRevisi) ? trim((string) $rawCatatanRevisi) : '';
+
+        $statusNormalized = strtolower(str_replace([' ', '-'], '_', $statusValidasi));
+        $result['status_validasi'] = $statusValidasi !== '' ? $statusValidasi : null;
+        $result['catatan_revisi'] = $catatanRevisi;
+        $result['needs_revision'] = $catatanRevisi !== '' || str_contains($statusNormalized, 'revisi');
+
         return $result;
+    }
+
+    /**
+     * Lengkapi status validasi dan catatan revisi dari validation-overview jika
+     * endpoint my-assignments belum menyertakannya.
+     *
+     * @param  array<int, array<string, mixed>>  $assignments
+     * @return array<int, array<string, mixed>>
+     */
+    protected function enrichRevisionDetails(array $assignments): array
+    {
+        if ($assignments === []) {
+            return [];
+        }
+
+        $projectIds = [];
+        foreach ($assignments as $assignment) {
+            if (($assignment['catatan_revisi'] ?? '') === '' && ($assignment['status_validasi'] ?? null) === null) {
+                $projId = (string) ($assignment['id_project'] ?? '');
+                if ($projId !== '') {
+                    $projectIds[$projId] = $projId;
+                }
+            }
+        }
+
+        if ($projectIds === []) {
+            return $assignments;
+        }
+
+        $validationByProjectAndIndicator = [];
+        foreach ($projectIds as $projectId) {
+            try {
+                $overviewRes = $this->akreditasiService->getValidationOverview($projectId);
+                if (! $overviewRes->successful()) {
+                    continue;
+                }
+                $items = $overviewRes->json('data.items');
+                if (! is_array($items)) {
+                    continue;
+                }
+                foreach ($items as $vItem) {
+                    if (! is_array($vItem) || ! isset($vItem['id_indikator'])) {
+                        continue;
+                    }
+                    $indId = (string) $vItem['id_indikator'];
+                    $validationByProjectAndIndicator[$projectId][$indId] = [
+                        'status' => is_scalar($vItem['status'] ?? null) ? trim((string) $vItem['status']) : '',
+                        'catatan_revisi' => is_scalar($vItem['catatan_revisi'] ?? null) ? trim((string) $vItem['catatan_revisi']) : '',
+                    ];
+                }
+            } catch (\Throwable) {
+                continue;
+            }
+        }
+
+        foreach ($assignments as &$assignment) {
+            $projId = (string) ($assignment['id_project'] ?? '');
+            $indId = (string) ($assignment['id_indikator'] ?? '');
+            $vInfo = $validationByProjectAndIndicator[$projId][$indId] ?? null;
+            if (! $vInfo) {
+                continue;
+            }
+
+            if (($assignment['status_validasi'] ?? null) === null && $vInfo['status'] !== '') {
+                $assignment['status_validasi'] = $vInfo['status'];
+            }
+            if (($assignment['catatan_revisi'] ?? '') === '' && $vInfo['catatan_revisi'] !== '') {
+                $assignment['catatan_revisi'] = $vInfo['catatan_revisi'];
+            }
+
+            $statusNormalized = strtolower(str_replace([' ', '-'], '_', (string) ($assignment['status_validasi'] ?? '')));
+            $assignment['needs_revision'] = ($assignment['catatan_revisi'] ?? '') !== '' || str_contains($statusNormalized, 'revisi');
+        }
+        unset($assignment);
+
+        return $assignments;
     }
 
     /**

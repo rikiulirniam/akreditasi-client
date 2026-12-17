@@ -29,7 +29,7 @@
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
             </svg>
             <p class="text-sm font-bold text-primary">Menganalisis kesiapan indikator project...</p>
-            <p class="text-xs text-gray-400 mt-1">Memeriksa penugasan PIC, link dokumen bukti, dan penilaian reviewer.</p>
+            <p class="text-xs text-gray-400 mt-1">Memeriksa penugasan PIC, link dokumen bukti, dan penilaian Kaprodi.</p>
         </div>
 
         <div id="readinessError" class="hidden p-6" role="alert">
@@ -95,7 +95,7 @@
                         <span id="metricMissingAssessment" class="text-2xl font-black text-indigo-800">0</span>
                         <span class="text-[11px] text-indigo-700 font-semibold">Butir</span>
                     </div>
-                    <div class="text-[10px] text-indigo-600 font-medium mt-1">Belum ada skor reviewer</div>
+                    <div class="text-[10px] text-indigo-600 font-medium mt-1">Belum ada skor Kaprodi</div>
                 </div>
             </div>
 
@@ -145,7 +145,7 @@
         <div class="px-6 sm:px-8 py-4 border-t border-gray-100 bg-gray-50/70 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
             <div class="flex items-center gap-2 text-xs text-gray-500">
                 <span id="finalSubmitNotice" class="font-medium text-amber-800">
-                    Selesaikan seluruh indikator kritis di atas untuk mengaktifkan tombol pengajuan akhir.
+                    Pengajuan ke lembaga dilakukan di luar portal.
                 </span>
             </div>
 
@@ -158,20 +158,6 @@
                     Tutup
                 </button>
 
-                <button
-                    type="button"
-                    id="btnFinalSubmit"
-                    onclick="handleFinalSubmit()"
-                    disabled
-                    class="px-6 py-2.5 rounded-xl text-xs font-bold transition shadow-sm cursor-not-allowed bg-slate-300 text-slate-500 disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                    <span class="inline-flex items-center gap-1.5">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />
-                        </svg>
-                        <span>Ajukan Akreditasi</span>
-                    </span>
-                </button>
             </div>
         </div>
 
@@ -351,16 +337,16 @@
             banner.className = 'p-4 rounded-2xl border flex items-start gap-3 bg-emerald-50 border-emerald-200 text-emerald-900';
             bannerIcon.className = 'w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 mt-0.5';
             bannerIcon.innerHTML = '<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>';
-            bannerTitle.textContent = 'SIAP DIAJUKAN (Readiness 100%)';
-            bannerDesc.textContent = 'Seluruh ' + (data.scope_label || 'butir indikator kritis') + ' telah memiliki PIC yang bertugas, link dokumen bukti pendukung, dan penilaian dari reviewer. Project siap diajukan ke lembaga akreditasi.';
+            bannerTitle.textContent = 'PERSYARATAN INTERNAL LENGKAP';
+            bannerDesc.textContent = 'Seluruh ' + (data.scope_label || 'butir indikator kritis') + ' telah memiliki PIC yang bertugas, link dokumen bukti pendukung, dan penilaian. Persyaratan internal proyek lengkap.';
         } else {
             banner.className = 'p-4 rounded-2xl border flex items-start gap-3 bg-amber-50 border-amber-200 text-amber-900';
             bannerIcon.className = 'w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 mt-0.5';
             bannerIcon.innerHTML = '<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" /></svg>';
             bannerTitle.textContent = 'BELUM SIAP DIAJUKAN (' + unreadyCount + ' Butir Kritis Belum Lengkap)';
             bannerDesc.textContent = picAvailable
-                ? 'Terdapat ' + (data.scope_label || 'indikator kritis') + ' yang belum memiliki PIC, belum ada bukti dokumen, atau belum dinilai oleh reviewer. Tombol pengajuan akhir dinonaktifkan hingga seluruh butir lengkap.'
-                : 'Status PIC tidak dapat diverifikasi dari mapping project. Kesiapan tidak dapat dinyatakan valid dan tombol pengajuan akhir dinonaktifkan.';
+                ? 'Terdapat ' + (data.scope_label || 'indikator kritis') + ' yang belum memiliki PIC, belum ada bukti dokumen, atau belum dinilai.'
+                : 'Status PIC tidak dapat diverifikasi dari mapping project. Kesiapan belum dapat dipastikan.';
         }
 
         // Update Metrics
@@ -511,23 +497,10 @@
             tbody.appendChild(emptyRow);
         }
 
-        // Update Tombol Pengajuan Akhir & Notice
-        const submitBtn = document.getElementById('btnFinalSubmit');
         const noticeEl = document.getElementById('finalSubmitNotice');
-
-        if (isReady) {
-            submitBtn.disabled = false;
-            submitBtn.className = 'px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-md cursor-pointer';
-            noticeEl.className = 'font-bold text-emerald-700';
-            noticeEl.textContent = '✓ Seluruh butir indikator kritis telah siap. Anda dapat melanjutkan pengajuan akhir akreditasi.';
-        } else {
-            submitBtn.disabled = true;
-            submitBtn.className = 'px-6 py-2.5 rounded-xl text-xs font-bold transition shadow-none cursor-not-allowed bg-slate-200 text-slate-400 disabled:opacity-60 disabled:cursor-not-allowed';
-            noticeEl.className = 'font-bold text-rose-700';
-            noticeEl.textContent = picAvailable
-                ? '⚠ Tombol pengajuan akhir dinonaktifkan: Masih terdapat ' + unreadyCount + ' butir yang belum siap.'
-                : '⚠ Tombol pengajuan akhir dinonaktifkan karena status PIC belum dapat diverifikasi.';
-        }
+        noticeEl.textContent = isReady
+            ? 'Syarat internal lengkap. Lanjutkan pengajuan melalui kanal resmi lembaga.'
+            : 'Lengkapi persyaratan di atas sebelum mengajukan melalui kanal resmi lembaga.';
 
         filterReadinessTable('all');
     }
@@ -561,19 +534,6 @@
         const readyTab = document.getElementById('tabFilterReady');
         if (readyTab) {
             readyTab.classList.toggle('hidden', currentReadinessData?.indicator_list_is_partial === true);
-        }
-    }
-
-    // Aksi submit pengajuan akhir
-    function handleFinalSubmit() {
-        if (!currentReadinessData || !currentReadinessData.is_ready) {
-            alert('Pengajuan belum dapat dilakukan karena masih terdapat indikator kritis yang belum siap.');
-            return;
-        }
-
-        if (confirm('Apakah Anda yakin ingin mengajukan akreditasi ini ke lembaga akreditasi? Seluruh indikator telah siap.')) {
-            alert('Pengajuan akreditasi berhasil dikirim ke server!');
-            closeReadinessModal();
         }
     }
 

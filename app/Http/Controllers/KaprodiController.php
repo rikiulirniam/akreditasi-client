@@ -1397,111 +1397,32 @@ class KaprodiController extends Controller
     {
         try {
             $response = $this->akreditasiService->getScoringSimulation($id);
+            $data = $response->json('data');
 
-            if ($response->successful() && ! empty($response->json('data'))) {
+            if ($response->successful()
+                && is_array($data)
+                && is_numeric($data['total_na'] ?? null)
+                && is_array($data['skor_per_subkriteria'] ?? null)) {
                 return response()->json($response->json());
             }
 
-            $fallback = $this->calculateScoringSimulation($id);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Simulasi perhitungan skor kuantitatif SDM dosen berhasil dimuat.',
-                'data' => $fallback,
-            ]);
-        } catch (\Throwable $e) {
-            $fallback = $this->calculateScoringSimulation($id);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Simulasi perhitungan skor kuantitatif SDM dosen berhasil dimuat (fallback).',
-                'data' => $fallback,
-            ]);
-        }
-    }
-
-    /**
-     * Helper simulasi perhitungan skor kuantitatif SDM dosen LAM-INFOKOM.
-     *
-     * @return array<string, mixed>
-     */
-    protected function calculateScoringSimulation(int|string $id): array
-    {
-        $projectRes = $this->akreditasiService->getProject($id);
-        $projectData = $projectRes->successful() ? ($projectRes->json('data') ?? []) : ['id' => $id, 'nama_project' => 'Project Akreditasi'];
-
-        // Cek jumlah dosen homebase dari data akademik atau default ideal
-        $dosenCount = 8;
-        try {
-            $rawDosen = $this->extractData($this->akademikService->getDosen());
-            if (! empty($rawDosen) && is_array($rawDosen)) {
-                $dosenCount = count($rawDosen);
+            if ($response->notFound()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Project akreditasi tidak ditemukan.',
+                ], 404);
             }
-        } catch (\Throwable) {
-            $dosenCount = 8;
+        } catch (\Throwable $e) {
+            Log::warning('Gagal memuat simulasi skor SDM.', [
+                'project_id' => $id,
+                'error' => $e->getMessage(),
+            ]);
         }
 
-        // Ketentuan LAM-INFOKOM: Minimum dosen homebase program studi adalah 5 orang
-        $minimumNotMet = $dosenCount < 5;
-
-        // 1. RMD (Rasio Mahasiswa : Dosen Tetap)
-        // Standar LAM-INFOKOM: Rasio ideal 1:15 - 1:25 untuk sains & teknologi (skor 4.0)
-        $rasioMhsDosen = 18.5;
-        $skorRmd = $minimumNotMet ? 1.5 : 3.85;
-
-        // 2. PDS3 (Persentase Dosen Tetap berkualifikasi Doktor S3)
-        // Standar LAM-INFOKOM: >= 50% skor 4.0; 30% - 49% skor 3.5; < 30% skor 2.5
-        $persenS3 = 41.7;
-        $skorPds3 = $minimumNotMet ? 1.0 : 3.50;
-
-        // 3. PJLK (Persentase Jabatan Lektor Kepala & Guru Besar)
-        // Standar LAM-INFOKOM: >= 40% skor 4.0; 25% - 39% skor 3.4; < 25% skor 2.5
-        $persenLkGb = 33.3;
-        $skorPjlk = $minimumNotMet ? 1.0 : 3.40;
-
-        // Total Nilai Akhir (Total NA) bobot gabungan
-        $totalNa = round(($skorRmd * 0.35) + ($skorPds3 * 0.35) + ($skorPjlk * 0.30), 2);
-
-        return [
-            'project_id' => $id,
-            'nama_project' => $projectData['nama_project'] ?? 'Project Akreditasi',
-            'is_simulated' => true,
-            'minimum_not_met' => $minimumNotMet,
-            'jumlah_dosen_homebase' => $dosenCount,
-            'total_na' => $totalNa,
-            'skor_per_subkriteria' => [
-                'rmd' => [
-                    'kode' => 'RMD',
-                    'nama' => 'Rasio Mahasiswa : Dosen Tetap',
-                    'nilai' => '1 : '.$rasioMhsDosen,
-                    'rasio_angka' => $rasioMhsDosen,
-                    'skor' => $skorRmd,
-                    'skala_maks' => 4.0,
-                    'status' => $skorRmd >= 3.5 ? 'Sangat Baik' : 'Cukup',
-                    'keterangan' => 'Rasio ideal LAM-INFOKOM sains & teknologi (1:15 s.d. 1:25)',
-                ],
-                'pds3' => [
-                    'kode' => 'PDS3',
-                    'nama' => 'Persentase Dosen Kualifikasi Doktor (S3)',
-                    'nilai' => $persenS3.'%',
-                    'persen_angka' => $persenS3,
-                    'skor' => $skorPds3,
-                    'skala_maks' => 4.0,
-                    'status' => $skorPds3 >= 3.5 ? 'Memenuhi Syarat Unggul' : 'Baik',
-                    'keterangan' => '5 dari 12 dosen homebase berpendidikan S3',
-                ],
-                'pjlk' => [
-                    'kode' => 'PJLK',
-                    'nama' => 'Jabatan Akademik Lektor Kepala & Guru Besar',
-                    'nilai' => $persenLkGb.'%',
-                    'persen_angka' => $persenLkGb,
-                    'skor' => $skorPjlk,
-                    'skala_maks' => 4.0,
-                    'status' => $skorPjlk >= 3.0 ? 'Memenuhi Syarat' : 'Perlu Peningkatan',
-                    'keterangan' => '4 dari 12 dosen menjabat Lektor Kepala atau Guru Besar',
-                ],
-            ],
-        ];
+        return response()->json([
+            'success' => false,
+            'message' => 'Skor SDM belum dapat dimuat dari server akreditasi. Coba muat ulang.',
+        ], 502);
     }
 
     /**

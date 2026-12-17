@@ -221,12 +221,15 @@ class ReviewerDashboardTest extends TestCase
             ->assertSee('value="sedang_dinilai" selected', false)
             ->assertSee('value="2025" selected', false)
             ->assertSee('1 dari 2 project perlu direview')
+            ->assertDontSee('class="inline-flex whitespace-nowrap items-center justify-center rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-bold text-additional transition hover:border-additional hover:bg-blue-50">', false)
             ->assertSee('Project review 2025')
             ->assertSee('Penilaian Reviewer')
             ->assertSee(route('reviewer.dashboard'), false)
             ->assertDontSee(route('kaprodi.project'), false)
             ->assertDontSee('Project review 2024')
             ->assertDontSee('Project draft');
+        $this->assertSame(1, substr_count($response->getContent(), 'Ruang kerja reviewer'));
+        $this->assertSame(1, substr_count($response->getContent(), 'id="status-filter"'));
 
         $allStatuses = $this->withSession([
             'access_token' => 'reviewer-token',
@@ -272,7 +275,6 @@ class ReviewerDashboardTest extends TestCase
                 1 => 'Pending',
                 2 => 'Perlu revisi',
             ],
-            'evidence_action' => '1:Disetujui',
         ]);
 
         $save->assertRedirect(route('reviewer.assessment-detail', [

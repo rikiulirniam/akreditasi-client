@@ -1,14 +1,13 @@
 @extends('layouts.app')
 
 @section('title', 'Manajemen Bukti Dokumen')
+@section('subtitle', 'Simulasi penambahan tautan bukti pendukung per indikator.')
 
 @section('content')
 <div class="space-y-6">
-
-    {{-- Header --}}
-    <div class="border-b border-gray-200 pb-5">
-        <h1 class="text-2xl sm:text-3xl font-extrabold text-primary tracking-tight">Manajemen Bukti Dokumen</h1>
-        <p class="text-xs sm:text-sm text-gray-500 font-medium mt-1">Kelola tautan bukti pendukung untuk setiap butir indikator akreditasi.</p>
+    <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="note">
+        <p class="font-bold">Demo Manajemen Bukti Dokumen</p>
+        <p class="mt-1">Perubahan di halaman ini hanya berlaku sampai halaman dimuat ulang. Untuk dokumen mutu yang tersimpan, buka <a href="{{ route('spmi.evidence') }}" class="font-semibold underline">Evidence SPMI</a>.</p>
     </div>
 
     {{-- Form Tambahkan Link Bukti --}}
@@ -16,7 +15,7 @@
         <div class="flex items-center justify-between mb-5">
             <div>
                 <h3 class="text-base sm:text-lg font-bold text-gray-900 tracking-tight">Tambahkan Link Bukti</h3>
-                <p class="text-xs sm:text-sm text-gray-500 mt-0.5">Simpan tautan dokumen dari Google Drive, OneDrive, atau repositori lainnya.</p>
+                <p class="text-xs sm:text-sm text-gray-500 mt-0.5">Coba tambahkan tautan Google Drive, OneDrive, atau repositori lainnya.</p>
             </div>
             <div class="text-right">
                 <span id="totalDokumen" class="text-2xl sm:text-3xl font-extrabold text-primary">0</span>
@@ -63,7 +62,7 @@
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                     </svg>
-                    Simpan Link
+                    Tambah ke Demo
                 </button>
             </div>
         </div>
@@ -113,6 +112,21 @@
 <script>
     let dokumenList = @json($dokumens ?? []);
 
+    function escapeDemoText(value) {
+        const span = document.createElement('span');
+        span.textContent = value ?? '';
+        return span.innerHTML.replaceAll('"', '&quot;');
+    }
+
+    function demoLink(value) {
+        try {
+            const url = new URL(value);
+            return ['https:', 'http:'].includes(url.protocol) ? url.href : null;
+        } catch {
+            return null;
+        }
+    }
+
     function renderTabel() {
         const tbody = document.getElementById('tabelDokumenBody');
         const totalEl = document.getElementById('totalDokumen');
@@ -140,8 +154,8 @@
         tbody.innerHTML = dokumenList.map((item, index) => `
             <tr class="hover:bg-gray-50/80 transition-colors border-b border-gray-100 last:border-b-0">
                 <td class="py-4 px-4 sm:px-6 align-middle">
-                    <p class="font-semibold text-sm text-gray-900">${item.nama}</p>
-                    <a href="${item.url}" target="_blank" class="inline-flex items-center gap-1 text-xs text-primary font-medium hover:underline mt-0.5">
+                    <p class="font-semibold text-sm text-gray-900">${escapeDemoText(item.nama)}</p>
+                    <a href="${escapeDemoText(demoLink(item.url) || '#')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs text-primary font-medium hover:underline mt-0.5">
                         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
                         </svg>
@@ -149,19 +163,19 @@
                     </a>
                 </td>
                 <td class="py-4 px-4 sm:px-6 align-middle">
-                    <span class="font-mono font-bold text-sm text-primary">${item.indikator}</span>
+                    <span class="font-mono font-bold text-sm text-primary">${escapeDemoText(item.indikator)}</span>
                 </td>
                 <td class="py-4 px-4 sm:px-6 align-middle">
                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700">
-                        ${item.jenis}
+                        ${escapeDemoText(item.jenis)}
                     </span>
                 </td>
                 <td class="py-4 px-4 sm:px-6 align-middle text-sm text-gray-600 font-medium">
-                    ${item.masaBerlaku}
+                    ${escapeDemoText(item.masaBerlaku)}
                 </td>
                 <td class="py-4 px-4 sm:px-6 align-middle">
                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
-                        ${item.status}
+                        ${escapeDemoText(item.status)}
                     </span>
                 </td>
                 <td class="py-4 px-4 sm:px-6 align-middle text-right w-24">
@@ -182,8 +196,8 @@
         const nama = document.getElementById('inputNama').value;
         const url = document.getElementById('inputUrl').value;
 
-        if (!nama || !url || !indikator) {
-            alert('Mohon lengkapi indikator, nama dokumen, dan link dokumen.');
+        if (!nama || !demoLink(url) || !indikator) {
+            alert('Lengkapi indikator, nama dokumen, dan tautan HTTP atau HTTPS yang valid.');
             return;
         }
 

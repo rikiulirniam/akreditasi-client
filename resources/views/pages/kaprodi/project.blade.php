@@ -3,6 +3,40 @@
 @section('title', 'Project Akreditasi')
 
 @section('content')
+<style>
+    #data-state { container-type: inline-size; }
+    .project-list-table td:first-child { overflow-wrap: anywhere; }
+    .project-actions-popup {
+        position: fixed;
+        inset: auto;
+        margin: 0;
+        width: min(12rem, calc(100vw - 1rem));
+        max-height: calc(100dvh - 1rem);
+        overflow-y: auto;
+    }
+
+    @container (max-width: 760px) {
+        .project-list-table { min-width: 0; }
+        .project-list-table, .project-list-table tbody { display: block; }
+        .project-list-table thead {
+            position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+        }
+        .project-list-table tbody tr {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            column-gap: .75rem;
+            row-gap: .75rem;
+            align-items: center;
+            padding: 1rem;
+        }
+        .project-list-table tbody td { padding: 0; border-bottom: 0; }
+        .project-list-table tbody td:first-child,
+        .project-list-table .project-actions { grid-column: 1 / -1; }
+        .project-list-table tbody td:nth-child(3) > div { justify-content: flex-end; }
+        .project-list-table .project-actions > div { justify-content: flex-start; }
+    }
+</style>
+
 @php
     $sidebarUser = session('user', []);
     $userRole = strtolower((string) (($sidebarUser['role'] ?? null) ?: ($sidebarUser['role_name'] ?? '')));
@@ -150,7 +184,8 @@
                         @foreach ($qcEvidence as $evidenceItem)
                             @php
                                 $evidenceCode = $evidenceItem['kode_butir'] ?? $evidenceItem['kode_indikator'] ?? '-';
-                                $evidenceUrl = $evidenceItem['url'] ?? $evidenceItem['link'] ?? $evidenceItem['file_url'] ?? null;
+                                $rawEvidenceUrl = $evidenceItem['url'] ?? $evidenceItem['link'] ?? $evidenceItem['file_url'] ?? null;
+                                $evidenceUrl = \App\Support\EvidenceUrl::resolve(is_string($rawEvidenceUrl) ? $rawEvidenceUrl : null) ?? $rawEvidenceUrl;
                             @endphp
                             <div class="mb-1.5 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
                                 <span class="font-bold text-slate-700">{{ $evidenceCode }}</span>
@@ -170,13 +205,12 @@
         </section>
     @endif
 
-    <!-- Bagian Header Judul & Tombol -->
-    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-            <h1 class="text-2xl font-extrabold text-primary tracking-tight leading-tight">Dashboard Project Akreditasi</h1>
+    <!-- Deskripsi & aksi project -->
+    <div class="flex flex-col items-start gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div class="min-w-0">
             <p class="text-xs sm:text-sm text-[#5A6E85] mt-1">Monitoring status pengajuan akreditasi prodi dan manajemen data project akreditasi terintegrasi.</p>
         </div>
-        <div class="flex items-center gap-2.5 flex-wrap">
+        <div class="flex max-w-full flex-col items-start gap-2.5 sm:flex-row sm:items-center sm:whitespace-nowrap lg:shrink-0">
             <!-- Tombol Utama: Buat Cepat Project Sarjana 2.1 -->
             <form action="{{ route('kaprodi.project.quick-create') }}" method="POST" id="formQuickCreate" class="inline">
                 @csrf
@@ -308,12 +342,12 @@
 
     <!-- STATE 2: ADA DATA (TABEL DARI API MENGGUNAKAN X-TABLE) -->
     <div id="data-state" class="{{ $hasProjects ? '' : 'hidden' }} bg-white rounded-2xl border border-[#EAEAEA] shadow-xs overflow-hidden mt-6">
-        <x-table class="min-w-[980px] table-fixed">
+        <x-table class="project-list-table table-fixed">
             <x-slot:header>
-                <x-table.th class="w-[32%]">Program Studi / Project</x-table.th>
+                <x-table.th class="w-[43%]">Program Studi / Project</x-table.th>
                 <x-table.th class="w-[13%] whitespace-nowrap">Kelengkapan</x-table.th>
                 <x-table.th class="w-[21%] text-center whitespace-nowrap">Status Project</x-table.th>
-                <x-table.th class="w-[34%] text-right whitespace-nowrap">Aksi</x-table.th>
+                <x-table.th class="w-[23%] text-right whitespace-nowrap">Aksi</x-table.th>
             </x-slot:header>
 
             @foreach($projects as $item)
@@ -402,50 +436,9 @@
                         </div>
                     </x-table.cell>
 
-                    <!-- Action (Kesiapan, Plotting & Monitoring vertikal, Edit & Delete) -->
-                    <x-table.cell class="text-right min-w-[280px]">
-                        <div class="grid w-[264px] grid-cols-2 gap-2 ml-auto">
-                            <!-- Tombol Kesiapan Submit (Readiness Check) -->
-                            <button
-                                type="button"
-                                onclick="openReadinessModal({{ $id }}, '{{ addslashes($namaProject) }}')"
-                                class="inline-flex min-h-9 items-center justify-center gap-1 px-2 py-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 hover:shadow-sm border border-emerald-200 rounded-lg transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 active:scale-[.98]"
-                                title="Pengecekan Kesiapan Submit (Readiness Check)"
-                            >
-                                <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                </svg>
-                                <span>Kesiapan</span>
-                            </button>
-
-                            <!-- Tombol Simulasi Skor SDM Dosen LAM-INFOKOM -->
-                            <button
-                                type="button"
-                                onclick="openScoringSimulationModal({{ $id }}, '{{ addslashes($namaProject) }}')"
-                                class="inline-flex min-h-9 items-center justify-center gap-1 px-2 py-1 text-[11px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 hover:shadow-sm border border-indigo-200 rounded-lg transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 active:scale-[.98]"
-                                title="Simulasi Skor Kuantitatif SDM Dosen LAM-INFOKOM"
-                            >
-                                <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
-                                </svg>
-                                <span>Simulasi SDM</span>
-                            </button>
-
-                            <!-- Stack Vertikal Tombol Plotting & Monitoring -->
-                            <div class="contents">
-                                @if(Route::has('kaprodi.plotting'))
-                                <a
-                                    href="{{ route('kaprodi.plotting', ['project_id' => $id]) }}"
-                                    class="inline-flex min-h-9 items-center justify-center gap-1.5 px-2 py-1 text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 hover:shadow-sm border border-slate-200 rounded-lg transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 active:scale-[.98]"
-                                    title="Plotting Tim Akreditasi"
-                                >
-                                    <svg class="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z" />
-                                    </svg>
-                                    <span>Plotting</span>
-                                </a>
-                                @endif
-
+                    <x-table.cell class="project-actions text-right">
+                        @if ($id)
+                            <div class="flex flex-wrap items-start justify-end gap-2">
                                 <a
                                     href="{{ route('kaprodi.project.detail', $id) }}"
                                     class="inline-flex min-h-9 items-center justify-center gap-1.5 px-2 py-1 text-[11px] font-bold text-white bg-primary hover:bg-additional rounded-lg shadow-xs hover:shadow-sm transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 active:scale-[.98]"
@@ -456,41 +449,49 @@
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
                                     </svg>
                                 </a>
-                            </div>
-
-                            <!-- Tombol Edit & Delete -->
-                            <div class="contents">
-                                <button
-                                    type="button"
-                                    onclick="openEditModal({{ json_encode($item) }})"
-                                    class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2 text-[11px] font-semibold text-blue-700 transition hover:bg-blue-100 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[.98]"
-                                    title="Edit Project"
-                                >
-                                    <x-icon.edit class="w-3.5 h-3.5 shrink-0" />
-                                    <span>Edit</span>
+                                <button type="button" popovertarget="project-actions-{{ $loop->index }}"
+                                    class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-bold text-primary hover:bg-slate-100">
+                                        Aksi lain<span class="sr-only"> untuk {{ $namaProject }}</span>
+                                        <svg aria-hidden="true" class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
+                                        </svg>
                                 </button>
-
-                                @if($id)
-                                    <form
-                                        action="{{ route('kaprodi.project.destroy', $id) }}"
-                                        method="POST"
-                                        onsubmit="return confirm('Apakah Anda yakin ingin menghapus project ini dari server?');"
-                                        class="inline shrink-0 m-0"
-                                    >
-                                        @csrf
-                                        @method('DELETE')
-                                        <button
-                                            type="submit"
-                                            class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2 text-[11px] font-semibold text-rose-700 transition hover:bg-rose-100 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 active:scale-[.98]"
-                                            title="Hapus Project"
-                                        >
-                                            <x-icon.delete class="w-3.5 h-3.5 shrink-0" />
-                                            <span>Hapus</span>
+                                <div id="project-actions-{{ $loop->index }}" popover="auto"
+                                    class="project-actions-popup rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+                                    <div class="grid gap-1 text-left">
+                                        <button type="button"
+                                            onclick="this.closest('[popover]').hidePopover(); openReadinessModal(@js($id), @js($namaProject))"
+                                            class="cursor-pointer rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                                            Cek kesiapan
                                         </button>
-                                    </form>
-                                @endif
+                                        <button type="button"
+                                            onclick="this.closest('[popover]').hidePopover(); openScoringSimulationModal(@js($id), @js($namaProject))"
+                                            class="cursor-pointer rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                                            Simulasi SDM
+                                        </button>
+                                        @if (Route::has('kaprodi.plotting'))
+                                            <a href="{{ route('kaprodi.plotting', ['project_id' => $id]) }}"
+                                                class="rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                                                Plotting tim
+                                            </a>
+                                        @endif
+                                        <button type="button" onclick="this.closest('[popover]').hidePopover(); openEditModal(@js($item))"
+                                            class="cursor-pointer rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                                            Edit proyek
+                                        </button>
+                                        <form action="{{ route('kaprodi.project.destroy', $id) }}" method="POST"
+                                            onsubmit="return confirm('Apakah Anda yakin ingin menghapus project ini dari server?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit"
+                                                class="w-full cursor-pointer rounded-lg px-3 py-2 text-left text-xs font-semibold text-rose-700 hover:bg-rose-50">
+                                                Hapus proyek
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
                             </div>
-                        </div>
+                        @endif
                     </x-table.cell>
                 </x-table.row>
             @endforeach
@@ -776,6 +777,37 @@
 </div>
 
 <script>
+    (() => {
+        let positionOpenPopup = null;
+
+        document.querySelectorAll('[popovertarget^="project-actions-"]').forEach(trigger => {
+            const popup = trigger.popoverTargetElement;
+            if (!popup) return;
+            const positionPopup = () => {
+                const gap = 8;
+                const anchor = trigger.getBoundingClientRect();
+                const { width, height } = popup.getBoundingClientRect();
+                const maxX = document.documentElement.clientWidth - width - gap;
+                const maxY = window.innerHeight - height - gap;
+                const below = anchor.bottom + gap;
+                const above = anchor.top - height - gap;
+                popup.style.left = Math.max(gap, Math.min(anchor.right - width, maxX)) + 'px';
+                popup.style.top = Math.max(gap, below <= maxY ? below : above >= gap ? above : maxY) + 'px';
+            };
+            popup.addEventListener('toggle', event => {
+                if (event.newState === 'open') {
+                    positionOpenPopup = positionPopup;
+                    positionPopup();
+                } else if (positionOpenPopup === positionPopup) {
+                    positionOpenPopup = null;
+                }
+            });
+        });
+
+        window.addEventListener('resize', () => positionOpenPopup?.());
+        document.addEventListener('scroll', () => positionOpenPopup?.(), { capture: true, passive: true });
+    })();
+
     // --- KONFIRMASI QUICK-CREATE ---
     function openQuickCreateConfirm() {
         const modal = document.getElementById('modal-quick-create-confirm');

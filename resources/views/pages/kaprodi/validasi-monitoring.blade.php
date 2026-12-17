@@ -1,26 +1,17 @@
 @extends('layouts.app')
 
-@section('title', 'Validasi & Monitoring')
+@section('title', 'Validasi & Monitoring Formulir')
+@section('subtitle', 'Periksa narasi dan bukti dokumen dari tim sebelum mengirim project.')
 
 @section('content')
-<div class="space-y-6 max-w-[1098px] mx-auto">
-
-    {{-- Page Header --}}
-    <div>
-        <h2 class="text-2xl sm:text-3xl font-bold text-black tracking-tight">
-            Validasi & Monitoring Formulir
-        </h2>
-        <p class="text-base sm:text-lg text-black mt-2 leading-7">
-            Periksa narasi dan bukti dokumen dari tim, lalu kirim project ke Reviewer setelah semuanya siap.
-        </p>
-    </div>
+<div class="space-y-4 max-w-[1098px] mx-auto">
 
     {{-- Project selector: semua data di halaman ini berasal dari project yang dipilih --}}
     @if(!empty($projects))
-        <div class="bg-white rounded-xl border border-zinc-200 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+        <div class="bg-white rounded-xl border border-zinc-200 px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-3">
             <label for="validationProject" class="text-xs font-bold text-black/60 uppercase tracking-wider shrink-0">Project</label>
             <select id="validationProject" onchange="window.location.href='{{ route('validasi-monitoring.index') }}?project_id=' + this.value + '{{ $activeFilter !== 'semua' ? '&filter='.$activeFilter : '' }}'"
-                class="h-10 px-3 rounded-lg border border-zinc-300 text-sm text-black focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white">
+                class="h-9 px-3 rounded-lg border border-zinc-300 text-sm text-black focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white">
                 @foreach($projects as $project)
                     <option value="{{ $project['id'] }}" {{ (string) $project['id'] === (string) $projectId ? 'selected' : '' }}>
                         {{ $project['nama_project'] }}@if(!empty($project['status_project'])) · {{ $project['status_project'] }}@endif
@@ -40,57 +31,57 @@
     @endif
 
     {{-- Summary Cards --}}
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
 
         {{-- Siap Ditinjau --}}
-        <div class="bg-white rounded-xl shadow-md border border-[#EAEAEA] p-5 flex items-start gap-4 hover:shadow-lg transition-shadow duration-200">
-            <div class="w-11 h-11 rounded-lg bg-indigo-50 flex items-center justify-center shrink-0">
-                <svg class="w-5 h-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <div class="bg-white rounded-xl shadow-sm border border-[#EAEAEA] px-4 py-3 flex items-center gap-3 hover:shadow-md transition-shadow duration-200">
+            <div class="w-9 h-9 rounded-lg bg-indigo-50 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
             </div>
             <div class="min-w-0">
-                <p id="statSiapDitinjau" class="text-3xl font-bold text-primary leading-tight">{{ $summary['siap_ditinjau'] }}</p>
-                <p class="text-xs font-bold text-black tracking-wider uppercase mt-1">Siap Ditinjau</p>
+                <p id="statSiapDitinjau" class="text-2xl font-bold text-primary leading-tight">{{ $summary['siap_ditinjau'] }}</p>
+                <p class="text-[11px] font-bold text-black tracking-wider uppercase mt-0.5">Siap Ditinjau</p>
             </div>
         </div>
 
         {{-- Menunggu Validasi --}}
-        <div class="bg-white rounded-xl shadow-md border border-[#EAEAEA] p-5 flex items-start gap-4 hover:shadow-lg transition-shadow duration-200">
-            <div class="w-11 h-11 rounded-lg bg-indigo-50 flex items-center justify-center shrink-0">
-                <svg class="w-5 h-5 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <div class="bg-white rounded-xl shadow-sm border border-[#EAEAEA] px-4 py-3 flex items-center gap-3 hover:shadow-md transition-shadow duration-200">
+            <div class="w-9 h-9 rounded-lg bg-indigo-50 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
             </div>
             <div class="min-w-0">
-                <p id="statMenungguValidasi" class="text-3xl font-bold text-primary leading-tight">{{ $summary['menunggu_validasi'] }}</p>
-                <p class="text-xs font-bold text-black/60 tracking-wider uppercase mt-1">Menunggu Validasi</p>
+                <p id="statMenungguValidasi" class="text-2xl font-bold text-primary leading-tight">{{ $summary['menunggu_validasi'] }}</p>
+                <p class="text-[11px] font-bold text-black/60 tracking-wider uppercase mt-0.5">Menunggu Validasi</p>
             </div>
         </div>
 
         {{-- Perlu Revisi --}}
-        <div class="bg-white rounded-xl shadow-md border border-[#EAEAEA] p-5 flex items-start gap-4 hover:shadow-lg transition-shadow duration-200">
-            <div class="w-11 h-11 rounded-lg bg-indigo-50 flex items-center justify-center shrink-0">
-                <svg class="w-5 h-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <div class="bg-white rounded-xl shadow-sm border border-[#EAEAEA] px-4 py-3 flex items-center gap-3 hover:shadow-md transition-shadow duration-200">
+            <div class="w-9 h-9 rounded-lg bg-indigo-50 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
                 </svg>
             </div>
             <div class="min-w-0">
-                <p id="statPerluRevisi" class="text-3xl font-bold text-primary leading-tight">{{ $summary['perlu_revisi'] }}</p>
-                <p class="text-xs font-bold text-black/60 tracking-wider uppercase mt-1">Perlu Revisi</p>
+                <p id="statPerluRevisi" class="text-2xl font-bold text-primary leading-tight">{{ $summary['perlu_revisi'] }}</p>
+                <p class="text-[11px] font-bold text-black/60 tracking-wider uppercase mt-0.5">Perlu Revisi</p>
             </div>
         </div>
 
         {{-- Belum Lengkap --}}
-        <div class="bg-white rounded-xl shadow-md border border-[#EAEAEA] p-5 flex items-start gap-4 hover:shadow-lg transition-shadow duration-200">
-            <div class="w-11 h-11 rounded-lg bg-indigo-50 flex items-center justify-center shrink-0">
-                <svg class="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <div class="bg-white rounded-xl shadow-sm border border-[#EAEAEA] px-4 py-3 flex items-center gap-3 hover:shadow-md transition-shadow duration-200">
+            <div class="w-9 h-9 rounded-lg bg-indigo-50 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
                 </svg>
             </div>
             <div class="min-w-0">
-                <p id="statBelumLengkap" class="text-3xl font-bold text-primary leading-tight">{{ $summary['belum_lengkap'] }}</p>
-                <p class="text-xs font-bold text-black/60 tracking-wider uppercase mt-1">Belum Lengkap</p>
+                <p id="statBelumLengkap" class="text-2xl font-bold text-primary leading-tight">{{ $summary['belum_lengkap'] }}</p>
+                <p class="text-[11px] font-bold text-black/60 tracking-wider uppercase mt-0.5">Belum Lengkap</p>
             </div>
         </div>
     </div>
@@ -103,21 +94,21 @@
             @endphp
             <div id="progressBarFill" class="h-2 bg-primary rounded-full transition-all duration-500 ease-out" style="width: {{ $progressPercent }}%"></div>
         </div>
-        <p class="text-xs mt-2">
+        <p class="text-xs mt-1.5">
             <span id="progressReadyCount" class="text-green-700 font-bold">{{ $summary['siap_ditinjau'] }} dari {{ $total }}</span>
             <span class="text-black/60"> indikator siap ditinjau Reviewer</span>
         </p>
     </div>
 
     {{-- Main Content: Split Panel --}}
-    <div class="bg-white rounded-xl border border-zinc-300 overflow-hidden flex flex-col" style="min-height: 620px;">
+    <div class="bg-white rounded-xl border border-zinc-300 overflow-hidden flex flex-col">
         <div class="flex-1 flex flex-col lg:flex-row min-h-0">
 
             {{-- Left Panel: Filter Tabs + Indicator List --}}
-            <div class="w-full lg:w-[55%] xl:w-[50%] p-5 flex flex-col border-b lg:border-b-0 lg:border-r border-zinc-200 min-h-0">
+            <div class="w-full lg:w-[55%] xl:w-[50%] p-5 flex flex-col border-b lg:border-b-0 lg:border-r border-zinc-200 min-h-0 max-h-[340px] lg:max-h-none lg:h-[540px]">
 
                 {{-- Filter Tabs --}}
-                <div class="flex flex-wrap gap-2 mb-4" id="filterTabs">
+                <div class="flex flex-wrap gap-2 mb-4 shrink-0" id="filterTabs">
                     @php
                         $filters = [
                             'semua' => 'Semua',
@@ -143,7 +134,7 @@
                 </div>
 
                 {{-- Indicator List --}}
-                <div class="flex-1 overflow-y-auto space-y-1.5 pr-1" id="indikatorList">
+                <div class="flex-1 overflow-y-auto space-y-1.5 pr-1 min-h-0" id="indikatorList">
                     @forelse ($indikators as $index => $ind)
                         <button
                             type="button"
@@ -186,7 +177,7 @@
             </div>
 
             {{-- Right Panel: Detail View --}}
-            <div class="w-full lg:w-[45%] xl:w-[50%] bg-slate-50/60 p-5 flex flex-col min-h-0" id="detailPanel">
+            <div class="w-full lg:w-[45%] xl:w-[50%] bg-slate-50/60 p-5 flex flex-col lg:min-h-[540px]" id="detailPanel">
 
                 {{-- Empty State (default) --}}
                 <div id="detailEmpty" class="flex-1 flex items-center justify-center">
@@ -201,20 +192,20 @@
                 </div>
 
                 {{-- Detail Content (hidden initially, shown via JS) --}}
-                <div id="detailContent" class="flex-1 flex-col min-h-0 hidden">
+                <div id="detailContent" class="flex-1 flex-col hidden">
 
                     {{-- Detail Header --}}
-                    <div class="pb-4 border-b border-zinc-200 mb-4">
+                    <div class="pb-3 border-b border-zinc-200 mb-4 shrink-0">
                         <div class="flex items-center gap-2 mb-1">
                             <span id="detailKode" class="text-sm font-bold text-primary"></span>
                             <span id="detailStatusBadge" class="h-6 px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center"></span>
                         </div>
-                        <h3 id="detailNama" class="text-lg font-bold text-black"></h3>
+                        <h3 id="detailNama" class="text-base font-bold text-black leading-snug"></h3>
                         <p id="detailPic" class="text-xs text-black/50 mt-1"></p>
                     </div>
 
                     {{-- Detail Body --}}
-                    <div class="flex-1 overflow-y-auto space-y-5 pr-1">
+                    <div class="space-y-4">
 
                         {{-- Narasi Section --}}
                         <div>
@@ -248,9 +239,10 @@
                             </h4>
                             <div id="detailRevisi" class="text-sm text-red-700 leading-relaxed bg-red-50 rounded-lg p-4 border border-red-200"></div>
                         </div>
+                    </div>
 
-                        {{-- Validation Actions --}}
-                        <div id="detailActions" class="hidden pt-2">
+                    {{-- Validation Actions (pinned at bottom of detail panel) --}}
+                    <div id="detailActions" class="hidden shrink-0 pt-4 mt-3 border-t border-zinc-200">
                             <div class="flex flex-wrap gap-2.5">
                                 <button
                                     type="button"
@@ -272,7 +264,6 @@
                                     </svg>
                                     <span>Minta Revisi</span>
                                 </button>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -382,6 +373,24 @@ document.addEventListener('DOMContentLoaded', function () {
     // Indicator data passed from PHP
     const allIndikators = @json($allIndikators ?? []);
     const indikators = @json($indikators);
+    const evidenceOpenRoute = @json(route('evidence.open'));
+    const internalApiPrefixes = @json(\App\Support\EvidenceUrl::internalPrefixes());
+    function resolveEvidenceUrl(rawUrl) {
+        if (typeof rawUrl !== 'string' || rawUrl.trim() === '') return '#';
+        const trimmed = rawUrl.trim();
+        try {
+            const parsed = new URL(trimmed);
+            const host = parsed.hostname.toLowerCase();
+            const isInternalHost = host === 'tridharma.fayra.my.id' || host === 'akreditasi.fayra.my.id';
+            const matchesPrefix = internalApiPrefixes.some((prefix) => trimmed.toLowerCase().startsWith(prefix.toLowerCase()));
+            if (isInternalHost || matchesPrefix) {
+                return `${evidenceOpenRoute}?url=${encodeURIComponent(trimmed)}`;
+            }
+        } catch (e) {
+            return trimmed;
+        }
+        return trimmed;
+    }
     let selectedIndex = null;
 
     // Elements
@@ -517,6 +526,135 @@ document.addEventListener('DOMContentLoaded', function () {
         badge.innerHTML = `<span class="text-xs font-semibold ${s.text} whitespace-nowrap">${s.label}</span>`;
     }
 
+    function cleanNarasiText(text) {
+        return String(text)
+            .replace(/:\s*,+/g, ':')
+            .replace(/,\s*,+/g, ',')
+            .replace(/\s+,/g, ',')
+            .replace(/\.{2,}/g, '.')
+            .replace(/[ \t]{2,}/g, ' ')
+            .trim();
+    }
+
+    function splitNarasiItems(text) {
+        return text
+            .split(/\s*,\s*(?![^()]*\))/)
+            .map(item => item.replace(/^dan\s+/i, '').replace(/[.,;]+$/, '').trim())
+            .filter(Boolean);
+    }
+
+    function renderFormattedNarasi(container, rawText) {
+        container.replaceChildren();
+        container.classList.remove('italic', 'text-black/40');
+
+        const cleaned = cleanNarasiText(rawText || '');
+        if (!cleaned) {
+            container.textContent = 'Belum ada narasi yang ditulis.';
+            container.classList.add('italic', 'text-black/40');
+            return;
+        }
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'space-y-3 text-sm text-black/80 leading-relaxed';
+
+        // Pisahkan bagian "Syarat Unggul:" jika ada
+        const unggulMatch = cleaned.match(/(?:^|\.\s+|\n\s*)(Syarat\s+Unggul\s*:\s*[\s\S]+)$/i);
+        const mainText = unggulMatch
+            ? cleaned.slice(0, unggulMatch.index + (unggulMatch[0].startsWith('.') ? 1 : 0)).trim().replace(/\.+$/, '')
+            : cleaned;
+        const unggulText = unggulMatch
+            ? unggulMatch[1].replace(/^Syarat\s+Unggul\s*:\s*/i, '').trim().replace(/\.+$/, '')
+            : null;
+
+        // Render paragraf / aspek utama
+        const paragraphs = mainText.split(/\n+/).map(p => p.trim()).filter(Boolean);
+        paragraphs.forEach((para) => {
+            const aspekMatch = para.match(/^(Aspek\s+butir\s+[^:]+)\s*:\s*([\s\S]+)$/i);
+            if (aspekMatch) {
+                const section = document.createElement('div');
+                section.className = 'space-y-1.5';
+
+                const label = document.createElement('p');
+                label.className = 'text-xs font-bold uppercase tracking-wider text-primary';
+                label.textContent = aspekMatch[1].trim();
+                section.appendChild(label);
+
+                const bodyText = aspekMatch[2].trim();
+                const items = splitNarasiItems(bodyText);
+                if (items.length >= 3) {
+                    const ul = document.createElement('ul');
+                    ul.className = 'list-disc pl-5 space-y-1 text-sm text-black/80';
+                    items.forEach((item) => {
+                        const li = document.createElement('li');
+                        li.textContent = item;
+                        ul.appendChild(li);
+                    });
+                    section.appendChild(ul);
+                } else {
+                    const p = document.createElement('p');
+                    p.textContent = bodyText;
+                    section.appendChild(p);
+                }
+
+                wrapper.appendChild(section);
+                return;
+            }
+
+            const mencakupMatch = para.match(/^([\s\S]+?yang\s+mencakup)\s*:\s*([\s\S]+)$/i);
+            if (mencakupMatch) {
+                const section = document.createElement('div');
+                section.className = 'space-y-1.5';
+
+                const intro = document.createElement('p');
+                intro.textContent = `${mencakupMatch[1].trim()}:`;
+                section.appendChild(intro);
+
+                const items = splitNarasiItems(mencakupMatch[2]);
+                if (items.length >= 2) {
+                    const ul = document.createElement('ul');
+                    ul.className = 'list-disc pl-5 space-y-1 text-sm text-black/80';
+                    items.forEach((item) => {
+                        const li = document.createElement('li');
+                        li.textContent = item;
+                        ul.appendChild(li);
+                    });
+                    section.appendChild(ul);
+                } else {
+                    const p = document.createElement('p');
+                    p.textContent = mencakupMatch[2].trim();
+                    section.appendChild(p);
+                }
+
+                wrapper.appendChild(section);
+                return;
+            }
+
+            const p = document.createElement('p');
+            p.textContent = para;
+            wrapper.appendChild(p);
+        });
+
+        // Render bagian Syarat Unggul sebagai callout terpisah
+        if (unggulText) {
+            const box = document.createElement('div');
+            box.className = 'rounded-lg border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 space-y-1';
+
+            const title = document.createElement('p');
+            title.className = 'text-xs font-bold uppercase tracking-wider text-emerald-800';
+            title.textContent = 'Syarat Unggul';
+            box.appendChild(title);
+
+            const content = document.createElement('p');
+            content.className = 'text-xs sm:text-sm font-medium text-emerald-900 leading-relaxed';
+            content.textContent = unggulText;
+            box.appendChild(content);
+
+            wrapper.appendChild(box);
+        }
+
+        container.appendChild(wrapper);
+    }
+
     function showDetail(index) {
         const ind = indikators[index];
         if (!ind) return;
@@ -550,21 +688,16 @@ document.addEventListener('DOMContentLoaded', function () {
         detailStatusBadge.textContent = s.label;
 
         // Narasi
-        if (ind.narasi) {
-            detailNarasi.textContent = ind.narasi;
-            detailNarasi.classList.remove('italic', 'text-black/40');
-        } else {
-            detailNarasi.textContent = 'Belum ada narasi yang ditulis.';
-            detailNarasi.classList.add('italic', 'text-black/40');
-        }
+        renderFormattedNarasi(detailNarasi, ind.narasi);
 
         // Bukti
         detailBukti.innerHTML = '';
         if (ind.bukti && ind.bukti.length > 0) {
             ind.bukti.forEach(b => {
                 const el = document.createElement('a');
-                el.href = b.url || '#';
+                el.href = resolveEvidenceUrl(b.url);
                 el.target = '_blank';
+                el.rel = 'noopener noreferrer';
                 el.className = 'flex items-center gap-3 p-3 bg-white rounded-lg border border-zinc-200 hover:border-primary/30 hover:bg-primary/[0.02] transition-all duration-150 group';
                 el.innerHTML = `
                     <div class="w-9 h-9 rounded-lg bg-primary/5 flex items-center justify-center shrink-0 group-hover:bg-primary/10 transition-colors">

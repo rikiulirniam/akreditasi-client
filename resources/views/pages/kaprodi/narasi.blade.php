@@ -20,8 +20,7 @@
     <section class="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary via-additional to-sky-700 p-5 text-white shadow-sm" aria-label="Pengaturan narasi project">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div class="min-w-0">
-                <p class="text-xs font-bold uppercase tracking-wider text-sky-200">Pengaturan Narasi</p>
-                <h1 class="mt-1 text-xl font-extrabold">{{ $namaProject }}</h1>
+                <h2 class="text-xl font-extrabold">{{ $namaProject }}</h2>
                 <p class="mt-1 text-sm text-blue-100">{{ $namaProgramStudi !== '' ? $namaProgramStudi : 'Program studi belum tersedia dari API.' }}</p>
             </div>
             <a
@@ -208,6 +207,24 @@
         const narrativeAspects = document.getElementById('narrative-aspects');
         const narrativeUnggul = document.getElementById('narrative-unggul');
         const narrativeEvidence = document.getElementById('narrative-auto-evidence');
+        const evidenceOpenRoute = @json(route('evidence.open'));
+        const internalApiPrefixes = @json(\App\Support\EvidenceUrl::internalPrefixes());
+        function resolveEvidenceUrl(rawUrl) {
+            if (typeof rawUrl !== 'string' || rawUrl.trim() === '') return '';
+            const trimmed = rawUrl.trim();
+            try {
+                const parsed = new URL(trimmed);
+                const host = parsed.hostname.toLowerCase();
+                const isInternalHost = host === 'tridharma.fayra.my.id' || host === 'akreditasi.fayra.my.id';
+                const matchesPrefix = internalApiPrefixes.some((prefix) => trimmed.toLowerCase().startsWith(prefix.toLowerCase()));
+                if (isInternalHost || matchesPrefix) {
+                    return `${evidenceOpenRoute}?url=${encodeURIComponent(trimmed)}`;
+                }
+            } catch (e) {
+                return trimmed;
+            }
+            return trimmed;
+        }
         const narrativeText = document.getElementById('narrative-text');
         const narrativeEvidenceList = document.getElementById('narrative-evidence-list');
         const narrativeEvidenceAdd = document.getElementById('narrative-evidence-add');
@@ -494,7 +511,7 @@
                     ? (item.nama_bukti ?? item.jenis ?? item.nama ?? null)
                     : null;
                 const link = document.createElement('a');
-                link.href = url;
+                link.href = resolveEvidenceUrl(url);
                 link.target = '_blank';
                 link.rel = 'noopener noreferrer';
                 link.className = 'rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-sky-800 underline';

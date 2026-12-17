@@ -53,6 +53,9 @@ class DosenAssignmentDynamicTest extends TestCase
             ->assertSee('2.1.B')
             ->assertSee('Butir dari database backend.')
             ->assertSee('https://drive.google.com/drive/folders/from-database')
+            ->assertSee('id="tab-belum" aria-pressed="true"', false)
+            ->assertSee('id="tab-semua" aria-pressed="false"', false)
+            ->assertSee('style="display: none;"', false)
             ->assertSee('Narasi PIC tersimpan.')
             ->assertDontSee('sample-k11-vision')
             ->assertDontSee('Akreditasi LAM INFOKOM 2.1 Sarjana 2026', false)
@@ -130,5 +133,60 @@ class DosenAssignmentDynamicTest extends TestCase
             ->assertDontSee('sample-k11-vision')
             ->assertDontSee('data-code="K1.1"', false)
             ->assertDontSee('disimpan ke sesi lokal', false);
+    }
+
+    public function test_my_assignments_displays_revision_notes_from_api_or_validation_overview(): void
+    {
+        Http::fake([
+            'https://akreditasi.fayra.my.id/api/v1/dosen/my-assignments' => Http::response([
+                'success' => true,
+                'data' => [
+                    [
+                        'id_mapping' => 21,
+                        'role' => 'PIC',
+                        'id_project' => 9,
+                        'id_indikator' => 11,
+                        'kode_butir' => '1.1.A',
+                        'deskripsi' => 'Indikator dengan revisi langsung.',
+                        'has_bukti' => true,
+                        'status_validasi' => 'perlu_revisi',
+                        'catatan_revisi' => 'Lengkapi SK tim penyusun visi misi.',
+                        'evidence' => ['auto' => [], 'pic' => [['link' => 'https://drive.google.com/file/d/1']]],
+                    ],
+                    [
+                        'id_mapping' => 22,
+                        'role' => 'PIC',
+                        'id_project' => 9,
+                        'id_indikator' => 12,
+                        'kode_butir' => '1.2.A',
+                        'deskripsi' => 'Indikator revisi dari validation overview.',
+                        'has_bukti' => true,
+                        'evidence' => ['auto' => [], 'pic' => [['link' => 'https://drive.google.com/file/d/2']]],
+                    ],
+                ],
+            ], 200),
+            'https://akreditasi.fayra.my.id/api/v1/projects/9/validation-overview' => Http::response([
+                'success' => true,
+                'data' => [
+                    'items' => [
+                        [
+                            'id_indikator' => 12,
+                            'status' => 'perlu_revisi',
+                            'catatan_revisi' => 'Tambahkan bukti notulensi rapat sosialisasi.',
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $this->withSession([
+            'user' => ['id' => 55, 'nama' => 'Dosen PIC', 'role' => 'DOSEN'],
+            'access_token' => 'test-token',
+        ])->get('/dosen/my-assignments')
+            ->assertOk()
+            ->assertSee('Perlu Revisi')
+            ->assertSee('Catatan Revisi')
+            ->assertSee('Lengkapi SK tim penyusun visi misi.')
+            ->assertSee('Tambahkan bukti notulensi rapat sosialisasi.');
     }
 }
