@@ -771,10 +771,7 @@ class KaprodiController extends Controller
     }
 
     /**
-     * Ambil user berrole DOSEN dari endpoint akademik /api/users.
-     *
-     * Dokumentasi endpoint belum mencantumkan filter `role` atau `per_page`,
-     * jadi filter DOSEN dan pagination ditangani di sini.
+     * Ambil daftar dosen dari endpoint Akademik /api/users?role=DOSEN.
      *
      * @return array{users: array<int, array<string, mixed>>, error: string|null}
      */
@@ -796,8 +793,13 @@ class KaprodiController extends Controller
         $maxPages = 20;
 
         do {
+            $query = ['role' => 'DOSEN'];
+            if ($page > 1) {
+                $query['page'] = $page;
+            }
+
             try {
-                $response = $this->akademikService->getUserList($page > 1 ? ['page' => $page] : []);
+                $response = $this->akademikService->getUserList($query, $token);
             } catch (\Throwable) {
                 $error = 'Daftar pengguna dosen tidak dapat dimuat dari API akademik.';
                 break;
@@ -2675,10 +2677,7 @@ class KaprodiController extends Controller
                     || (string) ($mapping['id_project'] ?? $mapping['project_id'] ?? $mapping['project']['id']) === $projectId),
         )) : [];
 
-        // Penugasan PJ/PIC hanya boleh ditujukan ke user dengan role DOSEN.
-        // Sumber daftar dan validasi penugasan sama-sama /api/users dengan token login.
-        // Filter role dan pagination ditangani lokal karena /api/users belum
-        // mendokumentasikan query `role` maupun `per_page`.
+        // Daftar pilihan PJ/PIC dan validasi penugasan memakai daftar dosen yang sama dari Akademik.
         $dosenResult = $this->fetchDosenUsersFromAkademikApi();
         $dosenList = $dosenResult['users'];
         if ($dosenResult['error'] !== null) {
