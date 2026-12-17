@@ -7,7 +7,6 @@
     <!-- Page Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-extrabold text-primary tracking-tight">Lulusan</h1>
             <p class="text-xs sm:text-sm text-[#5A6E85] mt-1">
                 Visualisasi tren kelulusan, masa studi, distribusi IPK, dan data capaian kelulusan mahasiswa terintegrasi API.
             </p>

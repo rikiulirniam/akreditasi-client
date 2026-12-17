@@ -7,7 +7,6 @@
     <!-- Header Page & Stats -->
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-black text-gray-900 tracking-tight">Nilai Mahasiswa</h1>
             <p class="text-xs text-gray-500 mt-1">Kelola data nilai perkuliahan mahasiswa, unduh format template, dan impor berkas nilai Excel atau CSV.</p>
         </div>
 

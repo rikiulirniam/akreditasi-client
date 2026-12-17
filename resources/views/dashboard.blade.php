@@ -3,12 +3,58 @@
 @section('title', 'Dashboard')
 
 @section('content')
-<div class="space-y-6 max-w-[1140px]">
+<style>
+    .dashboard-layout { container: dashboard / inline-size; }
+    .dashboard-achievements { container: achievements / inline-size; }
+
+    @container dashboard (min-width: 440px) {
+        .dashboard-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    @container dashboard (min-width: 700px) {
+        .dashboard-tridharma { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        .dashboard-hero { flex-direction: row; align-items: center; }
+    }
+
+    @container dashboard (min-width: 960px) {
+        .dashboard-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    }
+
+    @container dashboard (min-width: 1080px) {
+        .dashboard-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .dashboard-achievements td { overflow-wrap: anywhere; }
+
+    @container achievements (max-width: 470px) {
+        .dashboard-achievements table, .dashboard-achievements tbody { display: block; }
+        .dashboard-achievements thead {
+            position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+        }
+        .dashboard-achievements .achievement-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto auto;
+            grid-template-areas: "student student action" "competition competition action" "level year action";
+            align-items: center;
+            gap: .25rem .75rem;
+            padding: .75rem 0;
+        }
+        .dashboard-achievements .achievement-row td { padding: 0; text-align: left; }
+        .dashboard-achievements .achievement-row td:nth-child(1) { display: none; }
+        .dashboard-achievements .achievement-row td:nth-child(2) { grid-area: student; font-weight: 700; }
+        .dashboard-achievements .achievement-row td:nth-child(3) { grid-area: competition; }
+        .dashboard-achievements .achievement-row td:nth-child(4) { grid-area: level; }
+        .dashboard-achievements .achievement-row td:nth-child(5) { grid-area: year; }
+        .dashboard-achievements .achievement-row td:nth-child(6) { grid-area: action; }
+    }
+</style>
+
+<div class="dashboard-layout w-full min-w-0 space-y-6">
 
     <!-- 1. Hero Banner: Pusat Kendali Sistem -->
     <div class="relative overflow-hidden rounded-2xl bg-[#0F3560] p-6 sm:p-8 text-white shadow-sm">
-        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-            <div class="max-w-2xl">
+        <div class="dashboard-hero relative z-10 flex flex-col justify-between gap-6">
+            <div class="min-w-0 max-w-2xl">
                 <p class="text-xs font-bold text-secondary uppercase tracking-wider mb-2">
                     PUSAT KENDALI SISTEM
                 </p>
@@ -21,8 +67,8 @@
             </div>
 
             <!-- Status Sistem Badge -->
-            <div class="shrink-0 self-start lg:self-center">
-                <div class="border border-white/25 rounded-xl px-5 py-3.5 bg-white/5 min-w-[200px]">
+            <div class="max-w-full shrink-0 self-start">
+                <div class="rounded-xl border border-white/25 bg-white/5 px-4 py-3.5 sm:px-5">
                     <p class="text-[11px] font-semibold text-white/70 uppercase tracking-wider mb-1">STATUS SISTEM</p>
                     <div class="flex items-center gap-2 text-xs sm:text-sm font-medium text-white">
                         <span class="w-2.5 h-2.5 rounded-full bg-secondary inline-block shrink-0"></span>
@@ -34,7 +80,7 @@
     </div>
 
     <!-- 2. Top 6 KPI Cards Grid -->
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
+    <div class="dashboard-kpis grid grid-cols-2 gap-2.5 sm:gap-3">
 
         <!-- KPI 1: Mahasiswa Aktif -->
         <div class="p-3 sm:p-3.5 rounded-2xl bg-[#D6DEE5] border border-[#CAD5DE] border-b-[3px] border-b-[#B8C6D4] shadow-[0_8px_16px_-2px_rgba(15,23,42,0.12),0_3px_6px_-2px_rgba(15,23,42,0.08),inset_0_1px_0_0_rgba(255,255,255,0.7)] hover:-translate-y-1 hover:shadow-[0_12px_24px_-4px_rgba(15,23,42,0.16),0_6px_10px_-3px_rgba(15,23,42,0.1),inset_0_1px_0_0_rgba(255,255,255,0.8)] transition-all duration-200 flex flex-col justify-between group min-h-[140px]">
@@ -49,9 +95,9 @@
                 </div>
             </div>
             <div class="mt-2.5 sm:mt-3 min-w-0">
-                <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-700 uppercase tracking-tight block whitespace-nowrap" title="Mahasiswa Aktif">Mahasiswa Aktif</span>
+                <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-700 uppercase tracking-tight block" title="Mahasiswa Aktif">Mahasiswa Aktif</span>
                 <p class="text-2xl sm:text-[28px] font-black text-[#183A5F] tracking-tight mt-0.5 leading-none">{{ $kpi['mahasiswa_aktif'] ?? 425 }}</p>
-                <p class="text-[8.5px] sm:text-[9px] font-semibold text-gray-500 uppercase tracking-tight mt-1 whitespace-nowrap">SEMESTER BERJALAN</p>
+                <p class="text-[8.5px] sm:text-[9px] font-semibold text-gray-500 uppercase tracking-tight mt-1">SEMESTER BERJALAN</p>
             </div>
         </div>
 
@@ -68,9 +114,9 @@
                 </div>
             </div>
             <div class="mt-2.5 sm:mt-3 min-w-0">
-                <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-700 uppercase tracking-tight block whitespace-nowrap" title="Mahasiswa Baru">Mahasiswa Baru</span>
+                <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-700 uppercase tracking-tight block" title="Mahasiswa Baru">Mahasiswa Baru</span>
                 <p class="text-2xl sm:text-[28px] font-black text-[#183A5F] tracking-tight mt-0.5 leading-none">{{ $kpi['mahasiswa_baru'] ?? 112 }}</p>
-                <p class="text-[8.5px] sm:text-[9px] font-semibold text-gray-500 uppercase tracking-tight mt-1 whitespace-nowrap">ANGKATAN 2026</p>
+                <p class="text-[8.5px] sm:text-[9px] font-semibold text-gray-500 uppercase tracking-tight mt-1">ANGKATAN 2026</p>
             </div>
         </div>
 
@@ -85,9 +131,9 @@
                 </div>
             </div>
             <div class="mt-2.5 sm:mt-3 min-w-0">
-                <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-700 uppercase tracking-tight block whitespace-nowrap" title="Lulus Tepat Waktu">Lulus Tepat Waktu</span>
+                <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-700 uppercase tracking-tight block" title="Lulus Tepat Waktu">Lulus Tepat Waktu</span>
                 <p class="text-2xl sm:text-[28px] font-black text-[#183A5F] tracking-tight mt-0.5 leading-none">{{ $kpi['lulus_tepat_waktu'] ?? 87 }} %</p>
-                <p class="text-[8.5px] sm:text-[9px] font-semibold text-gray-500 uppercase tracking-tight mt-1 whitespace-nowrap">TARGET MINIMUM : 85%</p>
+                <p class="text-[8.5px] sm:text-[9px] font-semibold text-gray-500 uppercase tracking-tight mt-1">TARGET MINIMUM : 85%</p>
             </div>
         </div>
 
@@ -104,9 +150,9 @@
                 </div>
             </div>
             <div class="mt-2.5 sm:mt-3 min-w-0">
-                <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-700 uppercase tracking-tight block whitespace-nowrap" title="Rata-Rata IPK">Rata-Rata IPK</span>
+                <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-700 uppercase tracking-tight block" title="Rata-Rata IPK">Rata-Rata IPK</span>
                 <p class="text-2xl sm:text-[28px] font-black text-[#183A5F] tracking-tight mt-0.5 leading-none">{{ number_format($kpi['rata_rata_ipk'] ?? 3.78, 2) }}</p>
-                <p class="text-[8.5px] sm:text-[9px] font-semibold text-gray-500 uppercase tracking-tight mt-1 whitespace-nowrap">SKALA 4.00</p>
+                <p class="text-[8.5px] sm:text-[9px] font-semibold text-gray-500 uppercase tracking-tight mt-1">SKALA 4.00</p>
             </div>
         </div>
 
@@ -123,9 +169,9 @@
                 </div>
             </div>
             <div class="mt-2.5 sm:mt-3 min-w-0">
-                <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-700 uppercase tracking-tight block whitespace-nowrap" title="Prestasi Nasional">Prestasi Nasional</span>
+                <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-700 uppercase tracking-tight block" title="Prestasi Nasional">Prestasi Nasional</span>
                 <p class="text-2xl sm:text-[28px] font-black text-[#183A5F] tracking-tight mt-0.5 leading-none">{{ $kpi['prestasi_nasional'] ?? 97 }}</p>
-                <p class="text-[8.5px] sm:text-[9px] font-semibold text-gray-500 uppercase tracking-tight mt-1 whitespace-nowrap">TAHUN 2026</p>
+                <p class="text-[8.5px] sm:text-[9px] font-semibold text-gray-500 uppercase tracking-tight mt-1">TAHUN 2026</p>
             </div>
         </div>
 
@@ -143,9 +189,9 @@
                 </div>
             </div>
             <div class="mt-2.5 sm:mt-3 min-w-0">
-                <span class="text-[9px] sm:text-[9.5px] font-semibold text-gray-700 uppercase tracking-tight block whitespace-nowrap" title="Prestasi Internasional">Prestasi Internasional</span>
+                <span class="text-[9px] sm:text-[9.5px] font-semibold text-gray-700 uppercase tracking-tight block" title="Prestasi Internasional">Prestasi Internasional</span>
                 <p class="text-2xl sm:text-[28px] font-black text-[#183A5F] tracking-tight mt-0.5 leading-none">{{ $kpi['prestasi_internasional'] ?? 34 }}</p>
-                <p class="text-[8.5px] sm:text-[9px] font-semibold text-gray-500 uppercase tracking-tight mt-1 whitespace-nowrap">TAHUN 2026</p>
+                <p class="text-[8.5px] sm:text-[9px] font-semibold text-gray-500 uppercase tracking-tight mt-1">TAHUN 2026</p>
             </div>
         </div>
 
@@ -156,7 +202,7 @@
         <h3 class="text-base sm:text-lg font-black text-[#183A5F] tracking-tight uppercase">RINGKASAN TRI DHARMA</h3>
 
         <!-- 8 Cards Grid (4x2 on desktop) -->
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
+        <div class="dashboard-tridharma grid grid-cols-2 gap-2.5 sm:gap-3">
 
             <!-- Card 1: DTPS -->
             <div class="p-3 sm:p-3.5 rounded-2xl bg-[#D6DEE5] border border-[#CAD5DE] border-b-[3px] border-b-[#B8C6D4] shadow-[0_8px_16px_-2px_rgba(15,23,42,0.12),0_3px_6px_-2px_rgba(15,23,42,0.08),inset_0_1px_0_0_rgba(255,255,255,0.7)] hover:-translate-y-1 hover:shadow-[0_12px_24px_-4px_rgba(15,23,42,0.16),0_6px_10px_-3px_rgba(15,23,42,0.1),inset_0_1px_0_0_rgba(255,255,255,0.8)] transition-all duration-200 flex items-center gap-3 sm:gap-3.5 group min-h-[88px]">
@@ -167,7 +213,7 @@
                     </svg>
                 </div>
                 <div class="min-w-0 flex-1">
-                    <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-600 uppercase tracking-tight block truncate" title="DTPS">DTPS</span>
+                    <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-600 uppercase tracking-tight block" title="DTPS">DTPS</span>
                     <p class="text-2xl sm:text-[28px] font-black text-[#183A5F] tracking-tight mt-0.5 leading-none">{{ $tridharma['dtps'] ?? 20 }}</p>
                 </div>
             </div>
@@ -181,7 +227,7 @@
                     </svg>
                 </div>
                 <div class="min-w-0 flex-1">
-                    <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-600 uppercase tracking-tight block truncate" title="Dosen S3">Dosen S3</span>
+                    <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-600 uppercase tracking-tight block" title="Dosen S3">Dosen S3</span>
                     <p class="text-2xl sm:text-[28px] font-black text-[#183A5F] tracking-tight mt-0.5 leading-none">{{ $tridharma['dosen_s3'] ?? 8 }}</p>
                 </div>
             </div>
@@ -196,7 +242,7 @@
                     </svg>
                 </div>
                 <div class="min-w-0 flex-1">
-                    <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-600 uppercase tracking-tight block truncate" title="Lektor Kepala">Lektor Kepala</span>
+                    <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-600 uppercase tracking-tight block" title="Lektor Kepala">Lektor Kepala</span>
                     <p class="text-2xl sm:text-[28px] font-black text-[#183A5F] tracking-tight mt-0.5 leading-none">{{ $tridharma['lektor_kepala'] ?? 3 }}</p>
                 </div>
             </div>
@@ -213,7 +259,7 @@
                     </svg>
                 </div>
                 <div class="min-w-0 flex-1">
-                    <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-600 uppercase tracking-tight block truncate" title="Penelitian">Penelitian</span>
+                    <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-600 uppercase tracking-tight block" title="Penelitian">Penelitian</span>
                     <p class="text-2xl sm:text-[28px] font-black text-[#183A5F] tracking-tight mt-0.5 leading-none">{{ $tridharma['penelitian'] ?? 35 }}</p>
                 </div>
             </div>
@@ -229,7 +275,7 @@
                     </svg>
                 </div>
                 <div class="min-w-0 flex-1">
-                    <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-600 uppercase tracking-tight block truncate" title="Publikasi Scopus">Publikasi Scopus</span>
+                    <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-600 uppercase tracking-tight block" title="Publikasi Scopus">Publikasi Scopus</span>
                     <p class="text-2xl sm:text-[28px] font-black text-[#183A5F] tracking-tight mt-0.5 leading-none">{{ $tridharma['publikasi_scopus'] ?? 14 }}</p>
                 </div>
             </div>
@@ -243,7 +289,7 @@
                     </svg>
                 </div>
                 <div class="min-w-0 flex-1">
-                    <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-600 uppercase tracking-tight block truncate" title="HKI">HKI</span>
+                    <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-600 uppercase tracking-tight block" title="HKI">HKI</span>
                     <p class="text-2xl sm:text-[28px] font-black text-[#183A5F] tracking-tight mt-0.5 leading-none">{{ $tridharma['hki'] ?? 8 }}</p>
                 </div>
             </div>
@@ -258,7 +304,7 @@
                     </svg>
                 </div>
                 <div class="min-w-0 flex-1">
-                    <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-600 uppercase tracking-tight block truncate" title="PKM">PKM</span>
+                    <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-600 uppercase tracking-tight block" title="PKM">PKM</span>
                     <p class="text-2xl sm:text-[28px] font-black text-[#183A5F] tracking-tight mt-0.5 leading-none">{{ $tridharma['pkm'] ?? 22 }}</p>
                 </div>
             </div>
@@ -271,7 +317,7 @@
                     </svg>
                 </div>
                 <div class="min-w-0 flex-1">
-                    <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-600 uppercase tracking-tight block truncate" title="Kerja Sama Aktif">Kerja Sama Aktif</span>
+                    <span class="text-[9.5px] sm:text-[10px] font-semibold text-gray-600 uppercase tracking-tight block" title="Kerja Sama Aktif">Kerja Sama Aktif</span>
                     <p class="text-2xl sm:text-[28px] font-black text-[#183A5F] tracking-tight mt-0.5 leading-none">{{ $tridharma['kerjasama_aktif'] ?? 17 }}</p>
                 </div>
             </div>
@@ -280,7 +326,7 @@
     </div>
 
     <!-- 4. Bottom Grid: Tren Chart & Prestasi Mahasiswa Terbaru -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+    <div class="dashboard-details grid grid-cols-1 gap-4 sm:gap-6">
 
         <!-- Left: Tren Rata-Rata IPK & Kelulusan -->
         <div class="bg-[#D6DEE5] rounded-2xl border border-[#CAD5DE] border-b-[3px] border-b-[#B8C6D4] p-5 sm:p-6 shadow-[0_8px_16px_-2px_rgba(15,23,42,0.12),0_3px_6px_-2px_rgba(15,23,42,0.08),inset_0_1px_0_0_rgba(255,255,255,0.7)] flex flex-col justify-between">
@@ -390,8 +436,8 @@
                 </h3>
 
                 <!-- Table -->
-                <div class="mt-4 w-full overflow-x-auto">
-                    <table class="w-full min-w-[560px] text-left text-[11px] sm:text-xs">
+                <div class="dashboard-achievements mt-4 w-full">
+                    <table class="w-full text-left text-[11px] sm:text-xs">
                         <thead>
                             <tr class="border-y border-[#CAD5DE] text-[#2D3748] font-bold whitespace-nowrap">
                                 <th class="py-2.5 px-1.5 sm:px-2 font-bold w-7 text-left">No</th>
@@ -404,7 +450,7 @@
                         </thead>
                         <tbody class="divide-y divide-[#CAD5DE]">
                             @forelse($prestasiTerbaru as $item)
-                                <tr class="hover:bg-white/30 transition border-b border-[#CAD5DE] whitespace-nowrap">
+                                <tr class="achievement-row border-b border-[#CAD5DE] transition hover:bg-white/30">
                                     <td class="py-2.5 px-1.5 sm:px-2 text-gray-700 font-medium">{{ $item['no'] }}.</td>
                                     <td class="py-2.5 px-1.5 sm:px-2 text-[#1E293B] font-medium">{{ $item['nama'] }}</td>
                                     <td class="py-2.5 px-1.5 sm:px-2 text-gray-700 font-medium" title="{{ $item['lomba'] }}">

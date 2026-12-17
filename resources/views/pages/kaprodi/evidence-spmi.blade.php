@@ -34,9 +34,6 @@
     {{-- 1. Header Section --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="space-y-1">
-            <h2 class="text-2xl sm:text-3xl font-bold text-black tracking-tight">
-                Evidence SPMI
-            </h2>
             <p class="text-base sm:text-lg text-black/80 font-normal leading-7">
                 Kelola dan unggah bukti mutu operasional program studi per project akreditasi.
             </p>

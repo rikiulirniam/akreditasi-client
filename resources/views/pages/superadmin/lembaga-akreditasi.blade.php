@@ -33,9 +33,6 @@
             <p class="text-xs sm:text-sm font-bold uppercase tracking-wider text-additional">
                 Master Data Instrumen
             </p>
-            <h2 class="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-primary">
-                Lembaga Akreditasi
-            </h2>
             <p class="mt-1 text-xs sm:text-sm text-gray-500 font-medium">
                 {{ count($lembagas ?? []) }} data terkait
             </p>

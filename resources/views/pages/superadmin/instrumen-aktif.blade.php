@@ -26,9 +26,6 @@
             <p class="text-xs sm:text-sm font-bold uppercase tracking-wider text-secondary">
                 MASTER DATA STATIS
             </p>
-            <h2 class="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight">
-                Hierarki Instrumen LAM-INFOKOM 2.1 Sarjana
-            </h2>
             <p class="mt-2 text-xs sm:text-sm text-white/80 leading-relaxed max-w-3xl">
                 Struktur hierarki resmi instrumen akreditasi aktif: Kriteria 1–9 &rarr; Subkriteria &rarr; Butir Indikator Penilaian. Seluruh data dipetakan langsung dari endpoint statis backend tanpa pengisian lembar kerja manual.
             </p>

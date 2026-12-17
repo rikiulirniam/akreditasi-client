@@ -150,10 +150,7 @@
         }
     @endphp
 
-    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-            <h1 class="text-2xl font-extrabold text-primary tracking-tight leading-tight">Detail Project Akreditasi</h1>
-        </div>
+    <div class="flex justify-end">
         <div class="flex items-center gap-3">
             <a
                 href="{{ route('kaprodi.project') }}"

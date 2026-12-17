@@ -10,7 +10,6 @@
 
     <!-- Header -->
     <div>
-        <h1 class="text-2xl font-extrabold text-primary tracking-tight">Dashboard</h1>
         <p class="text-xs sm:text-sm text-[#5A6E85] mt-1">Monitoring progress pengisian borang prodi dan rekap skor sementara dari server akreditasi.</p>
         @if(!empty($projectName))
             <p class="text-xs text-gray-500 mt-1">Project aktif: <strong class="text-primary">{{ $projectName }}</strong></p>

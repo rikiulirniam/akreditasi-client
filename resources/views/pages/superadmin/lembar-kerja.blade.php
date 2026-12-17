@@ -8,7 +8,6 @@
     {{-- Header --}}
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-gray-200 pb-5">
         <div>
-            <h1 class="text-2xl sm:text-3xl font-extrabold text-primary tracking-tight">Lembar Kerja Prodi</h1>
             <p class="text-xs sm:text-sm text-gray-500 font-medium mt-1">Tulis narasi pemenuhan dan deskripsi capaian setiap indikator akreditasi.</p>
         </div>
         

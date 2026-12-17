@@ -8,16 +8,16 @@
     {{-- 1. Header Section --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="space-y-1">
-            <div class="flex items-center gap-2.5">
-                <h2 class="text-2xl sm:text-3xl font-bold text-black tracking-tight">
-                    Rekapitulasi Dokumen Evidence
-                </h2>
-                @if($isReadOnly)
+            @if($isReadOnly)
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <h1 class="text-2xl sm:text-3xl font-bold text-black tracking-tight">
+                        Rekapitulasi Dokumen Evidence
+                    </h1>
                     <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200">
                         Mode Asesor Eksternal (Read-Only)
                     </span>
-                @endif
-            </div>
+                </div>
+            @endif
             <p class="text-base sm:text-lg text-black/80 font-normal leading-7">
                 Ringkasan dokumen 4 pilar penjaminan mutu program studi untuk keperluan verifikasi asesor.
             </p>
