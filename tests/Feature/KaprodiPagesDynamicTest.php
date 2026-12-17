@@ -466,14 +466,6 @@ class KaprodiPagesDynamicTest extends TestCase
                     ]],
                 ],
             ]),
-            '*/api/v1/spmi-audit' => Http::response([
-                'success' => true,
-                'data' => [[
-                    'kode_standar' => 'STD-DINAMIS',
-                    'deskripsi_temuan' => 'Temuan dari database.',
-                    'status' => 'Menunggu tanggapan',
-                ]],
-            ]),
         ]);
 
         $this->withSession($this->kaprodiSession())
@@ -484,7 +476,7 @@ class KaprodiPagesDynamicTest extends TestCase
             ->assertSee('Kriteria Dinamis Dashboard')
             ->assertSee('Kriteria C - Kriteria Dinamis Dashboard')
             ->assertSee('3 dari 4 indikator berbukti')
-            ->assertSee('STD-DINAMIS')
+            ->assertDontSee('Status audit SPMI')
             ->assertDontSee('3,08', false)
             ->assertDontSee('61%', false)
             ->assertDontSee('Gerald Manunggal Fauzi', false)
@@ -500,7 +492,7 @@ class KaprodiPagesDynamicTest extends TestCase
             ->assertOk()
             ->assertSee('Skor self-assessment belum tersedia untuk project ini.')
             ->assertSee('Progres pengisian tidak tersedia')
-            ->assertSee('Tidak ada temuan audit SPMI yang tercatat di server.')
+            ->assertDontSee('Status audit SPMI')
             ->assertDontSee('3,08', false)
             ->assertDontSee('Gerald Manunggal Fauzi', false);
     }

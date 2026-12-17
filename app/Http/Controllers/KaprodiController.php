@@ -192,25 +192,6 @@ class KaprodiController extends Controller
             ];
         }
 
-        $spmiAuditResponse = $this->akreditasiService->getSpmiAudit();
-        $spmiAuditList = $this->extractData($spmiAuditResponse);
-        $spmiAuditList = is_array($spmiAuditList) ? array_values(array_filter($spmiAuditList, 'is_array')) : [];
-        if (! $spmiAuditResponse->successful()) {
-            $dataErrors[] = 'Status audit SPMI tidak dapat dimuat dari server.';
-        }
-
-        $auditStats = ['terbuka' => 0, 'menunggu' => 0, 'selesai' => 0];
-        foreach ($spmiAuditList as $audit) {
-            $statusAudit = strtolower((string) ($audit['status'] ?? $audit['status_tindak_lanjut'] ?? ''));
-            if (str_contains($statusAudit, 'selesai') || str_contains($statusAudit, 'closed')) {
-                $auditStats['selesai']++;
-            } elseif (str_contains($statusAudit, 'menunggu') || str_contains($statusAudit, 'pending')) {
-                $auditStats['menunggu']++;
-            } else {
-                $auditStats['terbuka']++;
-            }
-        }
-
         $selfAssessment = $this->extractData($this->akreditasiService->getSelfAssessment());
 
         return view('pages.kaprodi.dashboard', [
@@ -218,8 +199,6 @@ class KaprodiController extends Controller
             'projectName' => $projectName,
             'projects' => is_array($projects) ? $projects : [],
             'kriteriaProgress' => $kriteriaProgress,
-            'spmiAuditList' => $spmiAuditList,
-            'auditStats' => $auditStats,
             'selfAssessment' => $selfAssessment,
             'totalIndikator' => $totalIndikator,
             'indikatorTerisi' => $indikatorTerisi,

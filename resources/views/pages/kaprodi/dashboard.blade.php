@@ -11,7 +11,7 @@
     <!-- Header -->
     <div>
         <h1 class="text-2xl font-extrabold text-primary tracking-tight">Dashboard</h1>
-        <p class="text-xs sm:text-sm text-[#5A6E85] mt-1">Monitoring progress pengisian borang prodi, rekap skor sementara, dan status audit SPMI terintegrasi API.</p>
+        <p class="text-xs sm:text-sm text-[#5A6E85] mt-1">Monitoring progress pengisian borang prodi dan rekap skor sementara dari server akreditasi.</p>
         @if(!empty($projectName))
             <p class="text-xs text-gray-500 mt-1">Project aktif: <strong class="text-primary">{{ $projectName }}</strong></p>
         @endif
@@ -26,10 +26,8 @@
     <!-- Ringkasan data akreditasi dari endpoint lokal /kaprodi/project/{project_id}/data-summary -->
     <x-data-summary :project-id="$projectId" />
 
-    <!-- Grid (2 Kolom): Rekap Skor Sementara & Status Audit SPMI -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        
-        <!-- Card 2: Rekap Skor Sementara -->
+    <!-- Rekap Skor Sementara -->
+    <div class="grid grid-cols-1 gap-6">
         <div class="bg-white rounded-2xl border border-[#EAEAEA] p-6 shadow-xs flex flex-col justify-between">
             <div>
                 <div class="flex justify-between items-start mb-6">
@@ -71,48 +69,6 @@
                 @else
                     <div class="bg-gray-50 rounded-xl p-5 text-sm text-gray-500 text-center">
                         Skor self-assessment belum tersedia untuk project ini.
-                    </div>
-                @endif
-            </div>
-        </div>
-
-        <!-- Card 3: Status Audit SPMI -->
-        <div class="bg-white rounded-2xl border border-[#EAEAEA] p-6 shadow-xs">
-            <h2 class="text-base font-extrabold text-primary tracking-tight">Status audit SPMI</h2>
-            <p class="text-xs text-gray-500 mt-1">Siklus PPEPP, AMI, dan RTM</p>
-
-            <div class="grid grid-cols-3 gap-3 mt-5 mb-6">
-                <div class="bg-gray-50 p-3.5 rounded-xl border border-gray-100 text-center">
-                    <div class="text-2xl font-extrabold text-primary">{{ $auditStats['terbuka'] }}</div>
-                    <div class="text-[11px] text-gray-500 mt-1 font-medium">Temuan terbuka</div>
-                </div>
-                <div class="bg-gray-50 p-3.5 rounded-xl border border-gray-100 text-center">
-                    <div class="text-2xl font-extrabold text-primary">{{ $auditStats['menunggu'] }}</div>
-                    <div class="text-[11px] text-gray-500 mt-1 font-medium">Menunggu tanggapan</div>
-                </div>
-                <div class="bg-gray-50 p-3.5 rounded-xl border border-gray-100 text-center">
-                    <div class="text-2xl font-extrabold text-primary">{{ $auditStats['selesai'] }}</div>
-                    <div class="text-[11px] text-gray-500 mt-1 font-medium">Selesai</div>
-                </div>
-            </div>
-
-            <div class="space-y-3">
-                @if(!empty($spmiAuditList))
-                    @foreach($spmiAuditList as $audit)
-                        <div class="bg-gray-50 p-4 rounded-xl border border-gray-100 flex flex-col sm:flex-row justify-between sm:items-center gap-3">
-                            <div class="flex-1">
-                                <div class="text-xs font-bold text-additional">{{ $audit['kode_standar'] ?? 'STD-SPMI' }} <span class="font-medium text-gray-700">{{ $audit['deskripsi_temuan'] ?? 'Temuan audit SPMI' }}</span></div>
-                                <div class="text-[11px] text-gray-400 mt-1">Tenggat {{ $audit['tenggat_waktu'] ?? 'Segera' }}</div>
-                            </div>
-                            <div class="flex items-center gap-2 shrink-0">
-                                <span class="px-2 py-1 bg-amber-50 text-amber-600 text-[10px] font-bold rounded border border-amber-100 whitespace-nowrap">{{ $audit['status'] ?? 'Menunggu tanggapan' }}</span>
-                                <button type="button" class="px-4 py-1.5 bg-additional hover:bg-primary text-white text-xs font-bold rounded-lg transition-colors cursor-pointer shadow-xs">Tanggapi</button>
-                            </div>
-                        </div>
-                    @endforeach
-                @else
-                    <div class="bg-gray-50 p-5 rounded-xl border border-gray-100 text-sm text-gray-500 text-center">
-                        Tidak ada temuan audit SPMI yang tercatat di server.
                     </div>
                 @endif
             </div>
