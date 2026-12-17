@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Services\TridharmaService;
+use App\Support\EvidenceUrl;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -254,5 +255,158 @@ class EvidenceTest extends TestCase
                 'status_validasi' => 'Valid',
                 'catatan_validasi' => null,
             ]);
+    }
+
+    public function test_open_proxies_kelompok_2_evidence_url_with_bearer_token(): void
+    {
+        $targetUrl = 'https://tridharma.fayra.my.id/api/evidence/99/download';
+
+        Http::fake([
+            $targetUrl => Http::response('%PDF-1.4 fake pdf content', 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="bukti-99.pdf"',
+            ]),
+        ]);
+
+        $response = $this->authenticate()->get(route('evidence.open', ['url' => $targetUrl]));
+
+        $response->assertOk();
+        $response->assertHeader('Content-Type', 'application/pdf');
+        $response->assertHeader('Content-Disposition', 'inline; filename="bukti-99.pdf"');
+        $this->assertSame('%PDF-1.4 fake pdf content', $response->getContent());
+
+        Http::assertSent(fn (HttpRequest $request): bool => $request->url() === $targetUrl
+            && $request->hasHeader('Authorization', 'Bearer test-token'));
+    }
+
+    public function test_open_follows_kelompok_2_redirect_to_external_drive_url(): void
+    {
+        $targetUrl = 'https://tridharma.fayra.my.id/api/evidence/55/download';
+        $driveUrl = 'https://drive.google.com/file/d/abc123/view';
+
+        Http::fake([
+            $targetUrl => Http::response('', 302, ['Location' => $driveUrl]),
+        ]);
+
+        $response = $this->authenticate()->get(route('evidence.open', ['url' => $targetUrl]));
+
+        $response->assertRedirect($driveUrl);
+        Http::assertSent(fn (HttpRequest $request): bool => $request->url() === $targetUrl
+            && $request->hasHeader('Authorization', 'Bearer test-token'));
+    }
+
+    public function test_open_rejects_non_kelompok_2_urls(): void
+    {
+        $response = $this->authenticate()->get(route('evidence.open', [
+            'url' => 'https://evil.example.com/secret',
+        ]));
+
+        $response->assertForbidden();
+    }
+
+    public function test_download_proxies_kelompok_2_drive_url_with_bearer_token(): void
+    {
+        $k2FileUrl = 'https://tridharma.fayra.my.id/api/evidence/77/file';
+
+        Http::fake([
+            '*/api/evidence/77' => Http::response([
+                'success' => true,
+                'data' => [
+                    'id_evidence' => 77,
+                    'nama_file' => 'Sertifikat K2',
+                    'url_drive' => $k2FileUrl,
+                ],
+            ], 200),
+            $k2FileUrl => Http::response('binary-content', 200, [
+                'Content-Type' => 'application/pdf',
+            ]),
+        ]);
+
+        $response = $this->authenticate()->get(route('evidence.download', 77));
+
+        $response->assertOk();
+        $this->assertSame('binary-content', $response->getContent());
+
+        Http::assertSent(fn (HttpRequest $request): bool => $request->url() === $k2FileUrl
+            && $request->hasHeader('Authorization', 'Bearer test-token'));
+    }
+
+    public function test_evidence_url_helper_only_proxies_kelompok_2_urls(): void
+    {
+        $k2Url = 'https://tridharma.fayra.my.id/api/evidence/12/download';
+        $driveUrl = 'https://drive.google.com/file/d/xyz/view';
+
+        $this->assertSame(route('evidence.open', ['url' => $k2Url]), EvidenceUrl::resolve($k2Url));
+        $this->assertSame($driveUrl, EvidenceUrl::resolve($driveUrl));
+        $this->assertNull(EvidenceUrl::resolve(null));
+    }
+
+    public function test_open_redirects_directly_when_kelompok_2_returns_json_with_drive_link(): void
+    {
+        $targetUrl = 'https://tridharma.fayra.my.id/api/evidence/88';
+        $driveUrl = 'https://drive.google.com/file/d/drive88/view';
+
+        Http::fake([
+            $targetUrl => Http::response([
+                'success' => true,
+                'data' => [
+                    [
+                        'id' => 88,
+                        'link_dokumen' => $driveUrl,
+                    ],
+                ],
+            ], 200, ['Content-Type' => 'application/json']),
+        ]);
+
+        $response = $this->authenticate()->get(route('evidence.open', ['url' => $targetUrl]));
+
+        $response->assertRedirect($driveUrl);
+    }
+
+    public function test_open_extracts_tridharma_luaran_and_ignores_pagination_urls(): void
+    {
+        $targetUrl = 'https://tridharma.fayra.my.id/api/luaran';
+        $luaranUrl = 'https://journal.example.org/paper/123';
+
+        Http::fake([
+            $targetUrl => Http::response([
+                'success' => true,
+                'data' => [
+                    'data' => [
+                        ['id' => 1, 'url_luaran' => $luaranUrl],
+                    ],
+                    'first_page_url' => 'https://tridharma.fayra.my.id/api/luaran?page=1',
+                    'next_page_url' => 'https://tridharma.fayra.my.id/api/luaran?page=2',
+                ],
+            ], 200, ['Content-Type' => 'application/json']),
+        ]);
+
+        $response = $this->authenticate()->get(route('evidence.open', ['url' => $targetUrl]));
+
+        $response->assertRedirect($luaranUrl);
+    }
+
+    public function test_open_proxies_akreditasi_api_evidence_url_with_bearer_token(): void
+    {
+        $akreditasiUrl = 'https://akreditasi.fayra.my.id/api/v1/evidence-spmi/15';
+        $driveUrl = 'https://drive.google.com/file/d/spmi15/view';
+
+        Http::fake([
+            $akreditasiUrl => Http::response([
+                'success' => true,
+                'data' => [
+                    'id' => 15,
+                    'link_dokumen' => $driveUrl,
+                ],
+            ], 200, ['Content-Type' => 'application/json']),
+        ]);
+
+        $this->assertSame(route('evidence.open', ['url' => $akreditasiUrl]), EvidenceUrl::resolve($akreditasiUrl));
+
+        $response = $this->authenticate()->get(route('evidence.open', ['url' => $akreditasiUrl]));
+
+        $response->assertRedirect($driveUrl);
+        Http::assertSent(fn (HttpRequest $request): bool => $request->url() === $akreditasiUrl
+            && $request->hasHeader('Authorization', 'Bearer test-token'));
     }
 }

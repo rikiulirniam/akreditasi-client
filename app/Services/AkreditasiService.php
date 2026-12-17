@@ -1314,4 +1314,12 @@ class AkreditasiService
             'Penjelasan program studi gagal disimpan ke server akreditasi.',
         );
     }
+
+    /**
+     * Fetch an arbitrary Kelompok 3 (Akreditasi) API URL with authenticated headers.
+     */
+    public function fetchExternalUrl(string $url, ?string $token = null): Response
+    {
+        return $this->http($token)->withoutRedirecting()->get($url);
+    }
 }

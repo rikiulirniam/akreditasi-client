@@ -356,6 +356,7 @@ Route::middleware('auth.akademik')->group(function () {
 
         // Modul Evidence (Kelompok 2: SDM & Tri Dharma)
         Route::get('/evidence', [EvidenceController::class, 'index'])->name('evidence.index');
+        Route::get('/evidence/open', [EvidenceController::class, 'open'])->name('evidence.open');
         Route::post('/evidence', [EvidenceController::class, 'store'])->name('evidence.store');
         Route::get('/evidence/{id}', [EvidenceController::class, 'show'])->whereNumber('id')->name('evidence.show');
         Route::put('/evidence/{id}', [EvidenceController::class, 'update'])->whereNumber('id')->name('evidence.update');

@@ -204,7 +204,8 @@
                 @php
                     $evidenceId = $item['id_evidence'] ?? $item['id'] ?? null;
                     $namaFile = $item['_display_file_name'] ?? 'Dokumen Tanpa Judul';
-                    $driveUrl = $item['_drive_url'] ?? '';
+                    $rawDriveUrl = $item['_drive_url'] ?? '';
+                    $driveUrl = \App\Support\EvidenceUrl::resolve($rawDriveUrl) ?? $rawDriveUrl;
                     $jenisDokumen = $item['jenis_dokumen'] ?? '-';
                     $tanggalUpload = $item['_formatted_date'] ?? '-';
                     $rawDateInput = $item['_raw_date_input'] ?? '';

@@ -1518,6 +1518,14 @@ class TridharmaService
 
     public function downloadEvidence(int|string $id, ?string $token = null): Response
     {
-        return $this->http($token)->get($this->evidenceUrl("evidence/{$id}/download"));
+        return $this->http($token)->withoutRedirecting()->get($this->evidenceUrl("evidence/{$id}/download"));
+    }
+
+    /**
+     * Fetch an arbitrary Kelompok 2 (Tridharma) API URL with authenticated headers.
+     */
+    public function fetchExternalUrl(string $url, ?string $token = null): Response
+    {
+        return $this->http($token)->withoutRedirecting()->get($url);
     }
 }

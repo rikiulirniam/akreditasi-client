@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AkreditasiService;
 use App\Services\TridharmaService;
+use App\Support\EvidenceUrl;
 use Carbon\Carbon;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -31,6 +34,7 @@ class EvidenceController extends Controller
 
     public function __construct(
         protected TridharmaService $tridharmaService,
+        protected ?AkreditasiService $akreditasiService = null,
     ) {}
 
     /**
@@ -610,18 +614,46 @@ class EvidenceController extends Controller
     }
 
     /**
+     * Proxy pembukaan URL evidence dari API internal (Kelompok 2 Tridharma / Kelompok 3 Akreditasi)
+     * dengan menyertakan token autentikasi.
+     */
+    public function open(Request $request): HttpResponse|RedirectResponse
+    {
+        $url = trim((string) $request->query('url', ''));
+
+        if ($url === '' || filter_var($url, FILTER_VALIDATE_URL) === false) {
+            abort(400, 'URL evidence tidak valid.');
+        }
+
+        if (! EvidenceUrl::isInternalApiUrl($url)) {
+            abort(403, 'URL evidence tidak berasal dari API yang diizinkan.');
+        }
+
+        return $this->proxyInternalUrl($url);
+    }
+
+    /**
      * Unduh atau buka tautan dokumen evidence.
      */
-    public function download(int|string $id): RedirectResponse
+    public function download(int|string $id): HttpResponse|RedirectResponse
     {
         try {
             $response = $this->tridharmaService->getEvidenceById($id);
             if ($response->successful() && $response->json('success') !== false) {
                 $evidence = $this->presentEvidence($response->json('data', []));
-                if (! empty($evidence['_drive_url'])) {
-                    return redirect()->away($evidence['_drive_url']);
+                $driveUrl = $evidence['_drive_url'] ?? null;
+                if (is_string($driveUrl) && $driveUrl !== '') {
+                    if (EvidenceUrl::isInternalApiUrl($driveUrl)) {
+                        return $this->proxyInternalUrl($driveUrl, $id);
+                    }
+
+                    return redirect()->away($driveUrl);
                 }
             }
+
+            $downloadResponse = $this->tridharmaService->downloadEvidence($id);
+
+            return $this->handleInternalFileResponse($downloadResponse, null, $id);
         } catch (\Throwable) {
             // fallback
         }
@@ -631,6 +663,210 @@ class EvidenceController extends Controller
             'title' => 'Tautan Tidak Tersedia',
             'message' => 'Tautan berkas dokumen evidence tidak ditemukan.',
         ]);
+    }
+
+    /**
+     * Follow up to 3 internal API redirects with auth token and stream/redirect the final resource.
+     */
+    private function proxyInternalUrl(string $url, int|string|null $evidenceId = null, int $remainingHops = 3): HttpResponse|RedirectResponse
+    {
+        $currentUrl = $url;
+
+        for ($hop = 0; $hop < $remainingHops; $hop++) {
+            try {
+                if (EvidenceUrl::isAkreditasiUrl($currentUrl) && ! EvidenceUrl::isTridharmaUrl($currentUrl)) {
+                    $akreditasi = $this->akreditasiService ?? app(AkreditasiService::class);
+                    $response = $akreditasi->fetchExternalUrl($currentUrl);
+                } else {
+                    $response = $this->tridharmaService->fetchExternalUrl($currentUrl);
+                }
+            } catch (ConnectionException) {
+                abort(502, 'Tidak dapat terhubung ke server API.');
+            }
+
+            if (in_array($response->status(), [301, 302, 303, 307, 308], true)) {
+                $location = trim((string) $response->header('Location'));
+                if ($location !== '' && EvidenceUrl::isInternalApiUrl($location)) {
+                    $currentUrl = $location;
+
+                    continue;
+                }
+
+                if (preg_match('#^https?://#i', $location) && filter_var($location, FILTER_VALIDATE_URL) !== false) {
+                    return redirect()->away($location);
+                }
+            }
+
+            return $this->handleInternalFileResponse($response, $currentUrl, $evidenceId, $remainingHops - $hop - 1);
+        }
+
+        abort(502, 'Terlalu banyak pengalihan saat mengakses evidence.');
+    }
+
+    private function handleInternalFileResponse(Response $response, ?string $sourceUrl = null, int|string|null $evidenceId = null, int $remainingHops = 3): HttpResponse|RedirectResponse
+    {
+        if (in_array($response->status(), [401, 403], true)) {
+            $message = 'Akses ke evidence ditolak (Unauthorized). Silakan login ulang untuk memperbarui token.';
+            if ($evidenceId !== null) {
+                return redirect()->route('evidence.show', $evidenceId)->with('toast', [
+                    'type' => 'error',
+                    'title' => 'Akses Ditolak',
+                    'message' => $message,
+                ]);
+            }
+
+            abort($response->status(), $message);
+        }
+
+        if (! $response->successful()) {
+            $message = $response->json('message') ?? 'Gagal memuat dokumen evidence dari server.';
+            if ($evidenceId !== null) {
+                return redirect()->route('evidence.show', $evidenceId)->with('toast', [
+                    'type' => 'error',
+                    'title' => 'Tautan Tidak Tersedia',
+                    'message' => is_string($message) ? $message : 'Dokumen evidence tidak ditemukan.',
+                ]);
+            }
+
+            abort($response->status(), is_string($message) ? $message : 'Gagal memuat dokumen evidence.');
+        }
+
+        $contentType = strtolower((string) $response->header('Content-Type'));
+        if (str_contains($contentType, 'application/json')) {
+            $json = $response->json();
+            if (is_array($json)) {
+                $urls = $this->extractUrlsFromJson($json, $sourceUrl);
+                if (count($urls) === 1) {
+                    $targetUrl = $urls[0];
+                    if (EvidenceUrl::isInternalApiUrl($targetUrl)) {
+                        return $this->proxyInternalUrl($targetUrl, $evidenceId, $remainingHops);
+                    }
+
+                    return redirect()->away($targetUrl);
+                }
+
+                if (count($urls) > 1) {
+                    $nonInternal = array_values(array_filter($urls, static fn (string $u): bool => ! EvidenceUrl::isInternalApiUrl($u)));
+                    if (count($nonInternal) === 1) {
+                        return redirect()->away($nonInternal[0]);
+                    }
+
+                    $linksHtml = '';
+                    foreach ($urls as $index => $u) {
+                        $resolved = e(EvidenceUrl::resolve($u) ?? $u);
+                        $label = e($u);
+                        $num = $index + 1;
+                        $linksHtml .= "<li style=\"margin-bottom:8px;\"><a href=\"{$resolved}\" style=\"color:#183A5F;font-weight:600;text-decoration:underline;word-break:break-all;\">Dokumen {$num}: {$label}</a></li>";
+                    }
+
+                    return response(
+                        "<!DOCTYPE html><html lang=\"id\"><head><meta charset=\"utf-8\"><title>Daftar Tautan Evidence</title></head><body style=\"font-family:sans-serif;padding:24px;max-width:720px;margin:0 auto;color:#1e293b;\"><h2 style=\"margin-bottom:12px;\">Daftar Tautan Evidence</h2><ul style=\"padding-left:20px;\">{$linksHtml}</ul></body></html>",
+                        200,
+                        ['Content-Type' => 'text/html; charset=UTF-8']
+                    );
+                }
+
+                return response(
+                    '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Tautan Evidence Tidak Tersedia</title></head><body style="font-family:sans-serif;padding:24px;max-width:640px;margin:0 auto;color:#1e293b;"><h2 style="margin-bottom:8px;">Tautan Dokumen Evidence Belum Tersedia</h2><p style="color:#475569;font-size:14px;">API mengembalikan data tanpa tautan file/Google Drive yang dapat dibuka langsung.</p></body></html>',
+                    404,
+                    ['Content-Type' => 'text/html; charset=UTF-8']
+                );
+            }
+        }
+
+        $headers = [
+            'Content-Type' => $response->header('Content-Type') ?: 'application/octet-stream',
+            'X-Content-Type-Options' => 'nosniff',
+        ];
+        if (str_contains($contentType, 'html') || str_contains($contentType, 'xml')) {
+            $headers['Content-Security-Policy'] = "sandbox; default-src 'none'";
+        }
+        $disposition = $response->header('Content-Disposition');
+        if (is_string($disposition) && $disposition !== '') {
+            $headers['Content-Disposition'] = $disposition;
+        }
+
+        return response($response->body(), 200, $headers);
+    }
+
+    /**
+     * Extract valid document URLs from a Kelompok 2 JSON payload.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<int, string>
+     */
+    private function extractUrlsFromJson(array $payload, ?string $sourceUrl = null): array
+    {
+        $urlKeys = [
+            'url_drive',
+            'url_evidence',
+            'url_google_drive',
+            'url_dokumen',
+            'url_luaran',
+            'url_sertifikasi',
+            'url_publikasi',
+            'bukti_dokumen',
+            'tautan_jurnal',
+            'tautan_buku',
+            'tautan_seminar',
+            'tautan_hki',
+            'tautan_produk',
+            'drive_url',
+            'evidence_url',
+            'link_evidence',
+            'link_dokumen',
+            'link_drive',
+            'link',
+            'url',
+            'file_url',
+            'file_path',
+            'evidence',
+        ];
+
+        $ignoredKeys = [
+            'first_page_url',
+            'last_page_url',
+            'next_page_url',
+            'prev_page_url',
+            'path',
+            'links',
+        ];
+
+        $urls = [];
+        $fallbackUrls = [];
+        $walk = function (mixed $node) use (&$walk, &$urls, &$fallbackUrls, $urlKeys, $ignoredKeys, $sourceUrl): void {
+            if (! is_array($node)) {
+                return;
+            }
+
+            foreach ($urlKeys as $key) {
+                $val = $node[$key] ?? null;
+                if (is_string($val)) {
+                    $trimmed = trim($val);
+                    if ($trimmed !== $sourceUrl && preg_match('#^https?://#i', $trimmed) && filter_var($trimmed, FILTER_VALIDATE_URL) !== false) {
+                        $urls[$trimmed] = $trimmed;
+                    }
+                }
+            }
+
+            foreach ($node as $key => $child) {
+                if (is_string($key) && in_array($key, $ignoredKeys, true)) {
+                    continue;
+                }
+                if (is_array($child)) {
+                    $walk($child);
+                } elseif (is_string($child)) {
+                    $trimmed = trim($child);
+                    if ($trimmed !== '' && $trimmed !== $sourceUrl && preg_match('#^https?://#i', $trimmed) && filter_var($trimmed, FILTER_VALIDATE_URL) !== false) {
+                        $fallbackUrls[$trimmed] = $trimmed;
+                    }
+                }
+            }
+        };
+
+        $walk($payload);
+
+        return $urls !== [] ? array_values($urls) : array_values($fallbackUrls);
     }
 
     /**

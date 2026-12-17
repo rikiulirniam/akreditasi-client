@@ -8,7 +8,8 @@
 @php
     $evidenceId = $evidence['id_evidence'] ?? $evidence['id'] ?? null;
     $namaFile = $evidence['_display_file_name'] ?? 'Dokumen Tanpa Judul';
-    $driveUrl = $evidence['_drive_url'] ?? null;
+    $rawDriveUrl = $evidence['_drive_url'] ?? null;
+    $driveUrl = \App\Support\EvidenceUrl::resolve(is_string($rawDriveUrl) ? $rawDriveUrl : null) ?? $rawDriveUrl;
     $jenisDokumen = $evidence['jenis_dokumen'] ?? '-';
     $tanggalUpload = $evidence['_formatted_date'] ?? '-';
     $status = trim((string) ($evidence['status_validasi'] ?? 'Menunggu Validasi'));
