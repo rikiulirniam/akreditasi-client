@@ -5,7 +5,7 @@
 @section('content')
 @php
     $programStudiOptions = collect($assignmentOptions)->unique('prodi_id')->sortBy('prodi')->values();
-    $jenisOptions = count($jenisOptions) > 0 ? $jenisOptions : ['Akademik', 'Non-Akademik'];
+    $jenisOptions = ['Akademik', 'Non-Akademik'];
 @endphp
 
 <div class="space-y-6">
@@ -178,12 +178,11 @@
                     <select id="prestasiKelasSelect" required disabled class="w-full appearance-none rounded-md bg-gray-200 px-4 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-70">
                         <option value="">Pilih Kelas</option>
                     </select>
-                </div>
-                <div>
-                    <label for="prestasiAngkatanSelect" class="mb-1 block text-xs font-bold text-gray-900">Angkatan</label>
-                    <select id="prestasiAngkatanSelect" required disabled class="w-full appearance-none rounded-md bg-gray-200 px-4 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-70">
-                        <option value="">Pilih Angkatan</option>
-                    </select>
+                    @if(!empty($activeTaLabel))
+                        <p class="mt-1.5 text-[11px] text-gray-500">
+                            Menggunakan kelas pada Tahun Akademik berjalan: <span class="font-bold text-primary">{{ $activeTaLabel }}</span>
+                        </p>
+                    @endif
                 </div>
                 <div class="grid grid-cols-2 gap-3 pt-4">
                     <button type="button" id="cancelPrestasiWizardBtn" class="w-full rounded-md bg-gray-200 px-5 py-2.5 text-sm font-bold text-gray-900 transition hover:bg-gray-300">Batal</button>
@@ -286,7 +285,6 @@
         const form = document.getElementById('prestasiForm');
         const prodiSelect = document.getElementById('prestasiProdiSelect');
         const kelasSelect = document.getElementById('prestasiKelasSelect');
-        const angkatanSelect = document.getElementById('prestasiAngkatanSelect');
         const cohortInput = document.getElementById('prestasiAngkatanKelasId');
         const mahasiswaSelect = document.getElementById('prestasiMahasiswaSelect');
         const stepOne = document.getElementById('prestasiStepOne');
@@ -326,8 +324,6 @@
             document.getElementById('prestasiStepTwoIndicator').className = 'flex h-6 w-6 items-center justify-center rounded-full bg-gray-300 text-xs font-bold text-gray-700';
             kelasSelect.replaceChildren(new Option('Pilih Kelas', ''));
             kelasSelect.disabled = true;
-            angkatanSelect.replaceChildren(new Option('Pilih Angkatan', ''));
-            angkatanSelect.disabled = true;
             mahasiswaSelect.replaceChildren(new Option('Pilih NIM – Nama', ''));
             mahasiswaSelect.disabled = true;
             cohortInput.value = '';
@@ -351,21 +347,14 @@
         prodiSelect.addEventListener('change', function () {
             const matchingAssignments = assignmentOptions.filter(item => item.prodi_id === this.value);
             setOptions(kelasSelect, 'Pilih Kelas', matchingAssignments, 'kelas_id', 'kelas');
-            angkatanSelect.replaceChildren(new Option('Pilih Angkatan', ''));
-            angkatanSelect.disabled = true;
+            mahasiswaSelect.replaceChildren(new Option('Pilih NIM – Nama', ''));
+            mahasiswaSelect.disabled = true;
+            cohortInput.value = '';
             nextButton.disabled = true;
         });
 
         kelasSelect.addEventListener('change', function () {
-            const matchingAssignments = assignmentOptions.filter(item => item.prodi_id === prodiSelect.value && item.kelas_id === this.value);
-            setOptions(angkatanSelect, 'Pilih Angkatan', matchingAssignments, 'angkatan_id', 'angkatan');
-            nextButton.disabled = true;
-        });
-
-        angkatanSelect.addEventListener('change', function () {
-            const assignment = assignmentOptions.find(item => item.prodi_id === prodiSelect.value
-                && item.kelas_id === kelasSelect.value
-                && item.angkatan_id === this.value);
+            const assignment = assignmentOptions.find(item => item.prodi_id === prodiSelect.value && item.kelas_id === this.value);
             cohortInput.value = assignment?.id ?? '';
             const students = studentOptions.filter(item => item.assignment_id === cohortInput.value);
             setOptions(mahasiswaSelect, 'Pilih NIM – Nama', students, 'id', 'label');
@@ -373,7 +362,7 @@
         });
 
         nextButton.addEventListener('click', function () {
-            if (!prodiSelect.value || !kelasSelect.value || !angkatanSelect.value || !cohortInput.value || mahasiswaSelect.disabled) return;
+            if (!prodiSelect.value || !kelasSelect.value || !cohortInput.value || mahasiswaSelect.disabled) return;
             stepOne.classList.add('hidden');
             stepTwo.classList.remove('hidden');
             document.getElementById('prestasiStepOneIndicator').className = 'flex h-6 w-6 items-center justify-center rounded-full bg-gray-300 text-xs font-bold text-gray-700';
@@ -410,7 +399,15 @@
                 editForm.action = this.dataset.action;
                 document.getElementById('editPrestasiMahasiswa').value = this.dataset.mahasiswaId;
                 document.getElementById('editPrestasiAktivitas').value = this.dataset.aktivitas;
-                document.getElementById('editPrestasiJenis').value = this.dataset.jenis;
+                const editJenisSelect = document.getElementById('editPrestasiJenis');
+                const rawJenis = (this.dataset.jenis || '').toLowerCase().trim();
+                if (rawJenis.includes('non') || rawJenis === 'non-akademik') {
+                    editJenisSelect.value = 'Non-Akademik';
+                } else if (rawJenis.includes('akad') || rawJenis === 'akademik') {
+                    editJenisSelect.value = 'Akademik';
+                } else {
+                    editJenisSelect.value = this.dataset.jenis || '';
+                }
                 document.getElementById('editPrestasiTahun').value = this.dataset.tahun;
                 document.getElementById('editPrestasiEvidence').value = this.dataset.evidence || '';
                 const existingEvidence = document.getElementById('editPrestasiExistingEvidence');

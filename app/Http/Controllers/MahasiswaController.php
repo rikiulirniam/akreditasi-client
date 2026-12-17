@@ -36,8 +36,9 @@ class MahasiswaController extends Controller
         $statusFilter = trim((string) $request->query('status', ''));
         $tahunFilter = trim((string) $request->query('tahun', ''));
         $jenisFilter = trim((string) $request->query('jenis', ''));
+        $kategoriFilter = trim((string) $request->query('kategori', ''));
 
-        $hasFilter = ($search !== '' || $statusFilter !== '' || $tahunFilter !== '' || $jenisFilter !== '');
+        $hasFilter = ($search !== '' || $statusFilter !== '' || $tahunFilter !== '' || $jenisFilter !== '' || $kategoriFilter !== '');
 
         $apiParams = [
             'page' => $hasFilter ? 1 : $page,
@@ -45,6 +46,9 @@ class MahasiswaController extends Controller
         ];
         if ($search !== '') {
             $apiParams['search'] = $search;
+        }
+        if ($kategoriFilter !== '') {
+            $apiParams['kategori'] = $kategoriFilter;
         }
 
         $response = $this->akademikService->getMahasiswaList($apiParams);
@@ -201,6 +205,13 @@ class MahasiswaController extends Controller
                 }));
             }
 
+            if ($kategoriFilter !== '') {
+                $katLower = mb_strtolower($kategoriFilter);
+                $mahasiswaList = array_values(array_filter($mahasiswaList, function ($item) use ($katLower) {
+                    return mb_strtolower((string) ($item['jenis_pendaftaran'] ?? '')) === $katLower;
+                }));
+            }
+
             // Paginate filtered results
             $total = count($mahasiswaList);
             $lastPage = max(1, (int) ceil($total / $perPage));
@@ -248,24 +259,29 @@ class MahasiswaController extends Controller
         }
 
         $jenisPendaftaranOptions = [
+            'baru',
+            'transfer',
+            'asing',
             'SNBP',
             'SNBT',
             'Mandiri',
             'Reguler',
-            'Transfer',
             'Kerjasama',
         ];
+        $prodiList = $this->fetchProdiList();
 
         return view('mahasiswa.index', [
             'mahasiswaList' => $mahasiswaList,
             'pagination' => $pagination,
             'tahunOptions' => $tahunOptions,
             'jenisPendaftaranOptions' => $jenisPendaftaranOptions,
+            'prodiList' => $prodiList,
             'statusOptions' => self::STATUS_OPTIONS,
             'search' => $search,
             'selectedStatus' => $statusFilter,
             'selectedTahun' => $tahunFilter,
             'selectedJenis' => $jenisFilter,
+            'selectedKategori' => $kategoriFilter,
         ]);
     }
 
@@ -281,6 +297,9 @@ class MahasiswaController extends Controller
             'nim' => ['required', 'string', 'max:50'],
             'tahun_masuk' => ['required', 'integer'],
             'jenis_pendaftaran' => ['required', 'string', 'max:100'],
+            'prodi_id' => ['nullable', 'integer'],
+            'kewarganegaraan' => ['nullable', 'string', 'max:100'],
+            'asal_transfer' => ['nullable', 'string', 'max:255'],
             'tanggal_kelulusan' => ['nullable', 'date'],
             'masa_studi_bulan' => ['nullable', 'integer', 'min:1', 'max:120'],
         ], [
@@ -306,6 +325,9 @@ class MahasiswaController extends Controller
             'nim' => $numericNim,
             'tahun_masuk' => (int) $validated['tahun_masuk'],
             'jenis_pendaftaran' => trim($validated['jenis_pendaftaran']),
+            'prodi_id' => isset($validated['prodi_id']) ? (int) $validated['prodi_id'] : null,
+            'kewarganegaraan' => isset($validated['kewarganegaraan']) ? trim($validated['kewarganegaraan']) : null,
+            'asal_transfer' => isset($validated['asal_transfer']) ? trim($validated['asal_transfer']) : null,
             'tanggal_kelulusan' => ! empty($validated['tanggal_kelulusan']) ? $validated['tanggal_kelulusan'] : null,
             'masa_studi_bulan' => ! empty($validated['masa_studi_bulan']) ? (int) $validated['masa_studi_bulan'] : 48,
         ];
@@ -371,16 +393,29 @@ class MahasiswaController extends Controller
             ]);
         }
 
-        // Fetch enrollment for this mahasiswa to find angkatan_kelas
-        $enrollmentDetail = $this->fetchEnrollmentByMahasiswaId($id);
+        // Fetch semua enrollment mahasiswa ini (terurut dari yang terbaru / Tahun Akademik aktif)
+        $enrollments = $this->fetchEnrollmentsByMahasiswaId($id);
+        $enrollmentDetail = $enrollments[0] ?? $this->fetchEnrollmentByMahasiswaId($id);
+        $enrollmentMap = collect($enrollments)->keyBy(fn ($e) => (string) ($e['id'] ?? ''));
 
-        // Fetch history status mahasiswa via enrollment
+        // Fetch history status mahasiswa across semua enrollment mahasiswa ini
         $statusHistory = [];
         $enrollmentId = $enrollmentDetail['id'] ?? null;
+        $enrollmentIds = collect($enrollments)
+            ->pluck('id')
+            ->filter()
+            ->map(fn ($v) => (string) $v)
+            ->all();
+        if (empty($enrollmentIds) && $enrollmentId) {
+            $enrollmentIds = [(string) $enrollmentId];
+        }
 
-        if ($enrollmentId) {
+        if (! empty($enrollmentIds)) {
             try {
-                $statusRes = $this->akademikService->getStatusMahasiswaList(['per_page' => 100]);
+                $statusRes = $this->akademikService->getStatusMahasiswaList([
+                    'id_mahasiswa' => $id,
+                    'per_page' => 200,
+                ]);
                 if ($statusRes->successful()) {
                     $rawStatus = $statusRes->json('data') ?? [];
                     $allStatus = is_array($rawStatus)
@@ -388,40 +423,77 @@ class MahasiswaController extends Controller
                         : [];
 
                     foreach ($allStatus as $s) {
-                        if ((string) ($s['id_enrollment_mahasiswa_angkatan_kelas'] ?? '') === (string) $enrollmentId) {
+                        $sEnrId = (string) ($s['id_enrollment_mahasiswa_angkatan_kelas'] ?? '');
+                        if (in_array($sEnrId, $enrollmentIds, true)) {
+                            $matchedEnr = $enrollmentMap->get($sEnrId);
+                            if (empty($s['tahun_akademik']) && ! empty($matchedEnr['tahun_akademik'])) {
+                                $s['tahun_akademik'] = $matchedEnr['tahun_akademik'];
+                            }
+                            if (empty($s['tahun_akademik_id']) && ! empty($matchedEnr['tahun_akademik_id'])) {
+                                $s['tahun_akademik_id'] = $matchedEnr['tahun_akademik_id'];
+                            }
+                            if (empty($s['semester']) && ! empty($matchedEnr['semester'])) {
+                                $s['semester'] = $matchedEnr['semester'];
+                            }
+                            if (empty($s['kelas']) && ! empty($matchedEnr['nama_kelas'])) {
+                                $s['kelas'] = $matchedEnr['nama_kelas'];
+                            }
                             $statusHistory[] = $s;
                         }
                     }
+
+                    session()->forget([
+                        'custom_status_mahasiswa_'.$id,
+                        'deleted_status_mahasiswa_'.$id.'_ids',
+                    ]);
                 }
             } catch (\Throwable) {
                 // Silent fallback
             }
         }
 
-        // Merge custom session status items
-        $customStatus = session('custom_status_mahasiswa_'.$id, []);
-        $deletedStatusIds = session('deleted_status_mahasiswa_'.$id.'_ids', []);
-
-        if (! empty($deletedStatusIds)) {
-            $statusHistory = array_values(array_filter($statusHistory, fn ($s) => ! in_array((string) ($s['id'] ?? ''), array_map('strval', $deletedStatusIds))));
-        }
-
-        foreach ($customStatus as $cs) {
-            $found = false;
-            foreach ($statusHistory as $idx => $s) {
-                if ((string) ($s['id'] ?? '') === (string) ($cs['id'] ?? '')) {
-                    $statusHistory[$idx] = array_merge($statusHistory[$idx], $cs);
-                    $found = true;
-                    break;
-                }
-            }
-            if (! $found) {
-                $statusHistory[] = $cs;
-            }
-        }
-
         // Fetch tahun akademik list for modal dropdown
         $tahunAkademikList = $this->fetchTahunAkademikList();
+        $prodiList = $this->fetchProdiList();
+
+        // Tentukan default Tahun Akademik dari kelas mahasiswa saat ini (misal TI-1A -> 2026/2027 Ganjil)
+        $currentClassTaId = $enrollmentDetail['tahun_akademik_id']
+            ?? ($enrollmentDetail['tahun_akademik']['id'] ?? null);
+        $currentClassTaSemester = $enrollmentDetail['semester']
+            ?? ($enrollmentDetail['tahun_akademik']['semester'] ?? null);
+        $defaultTahunAkademikOption = '';
+        $defaultTahunAkademikLabel = '';
+
+        if ($currentClassTaId) {
+            $normClassSem = match (strtolower(trim((string) $currentClassTaSemester))) {
+                'ganjil', 'gasal' => 'gasal',
+                'genap' => 'genap',
+                default => strtolower(trim((string) $currentClassTaSemester)),
+            };
+
+            foreach ($tahunAkademikList as $taItem) {
+                if ((string) ($taItem['id'] ?? '') === (string) $currentClassTaId) {
+                    $normItemSem = match (strtolower(trim((string) ($taItem['semester'] ?? '')))) {
+                        'ganjil', 'gasal' => 'gasal',
+                        'genap' => 'genap',
+                        default => strtolower(trim((string) ($taItem['semester'] ?? ''))),
+                    };
+                    $semMatch = $normClassSem === '' || $normItemSem === '' || $normItemSem === $normClassSem;
+                    if ($semMatch) {
+                        $defaultTahunAkademikOption = (string) ($taItem['option_key'] ?? ($taItem['id'].(! empty($taItem['semester']) ? '_'.$taItem['semester'] : '')));
+                        $defaultTahunAkademikLabel = trim(($taItem['tahun'] ?? $taItem['tahun_akademik'] ?? '').' '.($currentClassTaSemester ?: ($taItem['semester'] ?? '')));
+                        break;
+                    }
+                }
+            }
+            if ($defaultTahunAkademikOption === '') {
+                $defaultTahunAkademikOption = (string) $currentClassTaId;
+            }
+            if ($defaultTahunAkademikLabel === '' && ! empty($enrollmentDetail['tahun_akademik'])) {
+                $taArr = $enrollmentDetail['tahun_akademik'];
+                $defaultTahunAkademikLabel = trim(($taArr['tahun'] ?? $taArr['nama_tahun_akademik'] ?? '').' '.($taArr['semester'] ?? ''));
+            }
+        }
 
         // Fetch angkatan/tahun for dropdown
         $tahunOptions = [];
@@ -455,13 +527,36 @@ class MahasiswaController extends Controller
             $tahunOptions = array_values(array_unique($tahunOptions));
         }
 
+        // Fetch prestasi mahasiswa untuk mahasiswa ini & master jenis prestasi
+        $prestasiList = [];
+        try {
+            $prestasiRes = $this->akademikService->getPrestasiMahasiswaList(['id_mahasiswa' => $id]);
+            if ($prestasiRes->successful()) {
+                $rawPrestasi = $prestasiRes->json('data') ?? [];
+                $allPrestasi = is_array($rawPrestasi)
+                    ? (isset($rawPrestasi['data']) && is_array($rawPrestasi['data']) ? $rawPrestasi['data'] : $rawPrestasi)
+                    : [];
+                $prestasiList = array_values(array_filter(
+                    $allPrestasi,
+                    fn ($p) => is_array($p) && (string) ($p['id_mahasiswa'] ?? ($p['mahasiswa']['id'] ?? '')) === (string) $id
+                ));
+            }
+        } catch (\Throwable) {
+            $prestasiList = [];
+        }
+
         return view('mahasiswa.show', [
             'mahasiswa' => $mahasiswaData,
             'enrollmentDetail' => $enrollmentDetail,
             'statusHistory' => $statusHistory,
+            'prestasiList' => $prestasiList,
+            'jenisPrestasiOptions' => ['Akademik', 'Non-Akademik'],
             'statusOptions' => self::STATUS_OPTIONS,
             'semesterOptions' => self::SEMESTER_OPTIONS,
             'tahunAkademikList' => $tahunAkademikList,
+            'defaultTahunAkademikOption' => $defaultTahunAkademikOption,
+            'defaultTahunAkademikLabel' => $defaultTahunAkademikLabel,
+            'prodiList' => $prodiList,
             'tahunOptions' => $tahunOptions,
         ]);
     }
@@ -478,6 +573,9 @@ class MahasiswaController extends Controller
             'nim' => ['required', 'string', 'max:50'],
             'tahun_masuk' => ['required', 'integer'],
             'jenis_pendaftaran' => ['required', 'string', 'max:100'],
+            'prodi_id' => ['nullable', 'integer'],
+            'kewarganegaraan' => ['nullable', 'string', 'max:100'],
+            'asal_transfer' => ['nullable', 'string', 'max:255'],
             'tanggal_kelulusan' => ['nullable', 'date'],
             'masa_studi_bulan' => ['nullable', 'integer', 'min:1', 'max:120'],
         ], [
@@ -503,6 +601,9 @@ class MahasiswaController extends Controller
             'nim' => $numericNim,
             'tahun_masuk' => (int) $validated['tahun_masuk'],
             'jenis_pendaftaran' => trim($validated['jenis_pendaftaran']),
+            'prodi_id' => isset($validated['prodi_id']) ? (int) $validated['prodi_id'] : null,
+            'kewarganegaraan' => isset($validated['kewarganegaraan']) ? trim($validated['kewarganegaraan']) : null,
+            'asal_transfer' => isset($validated['asal_transfer']) ? trim($validated['asal_transfer']) : null,
             'tanggal_kelulusan' => ! empty($validated['tanggal_kelulusan']) ? $validated['tanggal_kelulusan'] : null,
             'masa_studi_bulan' => ! empty($validated['masa_studi_bulan']) ? (int) $validated['masa_studi_bulan'] : 48,
         ];
@@ -750,21 +851,158 @@ class MahasiswaController extends Controller
     }
 
     /**
-     * Fetch enrollment by mahasiswa ID to get enrollment ID and class/angkatan info.
-     *
-     * @return array<string, mixed>
+     * Tambahkan prestasi langsung dari halaman detail mahasiswa.
      */
-    protected function fetchEnrollmentByMahasiswaId(int|string $mahasiswaId): array
+    public function storePrestasi(Request $request, int|string $mahasiswaId): RedirectResponse
+    {
+        $validated = $request->validate([
+            'nama_aktivitas' => ['required', 'string', 'max:255'],
+            'jenis' => ['required', 'string', 'in:Akademik,Non-Akademik'],
+            'tahun' => ['required', 'integer', 'min:1900', 'max:2100'],
+            'evidence_url' => ['nullable', 'url', 'max:2048'],
+            'evidence_judul' => ['nullable', 'string', 'max:255'],
+        ], [
+            'nama_aktivitas.required' => 'Nama aktivitas/prestasi wajib diisi.',
+            'jenis.required' => 'Jenis prestasi wajib dipilih.',
+            'jenis.in' => 'Jenis prestasi harus Akademik atau Non-Akademik.',
+            'tahun.required' => 'Tahun perolehan prestasi wajib diisi.',
+            'tahun.integer' => 'Tahun harus berupa angka yang valid.',
+            'evidence_url.url' => 'Link sertifikat/evidence harus berupa URL yang valid (https://...).',
+        ]);
+
+        $idJenisPrestasi = $this->resolveJenisPrestasiId($validated['jenis']);
+
+        $payload = [
+            'id_mahasiswa' => (int) $mahasiswaId,
+            'nama_aktivitas' => trim($validated['nama_aktivitas']),
+            'tahun' => (int) $validated['tahun'],
+        ];
+
+        if ($idJenisPrestasi !== null) {
+            $payload['id_jenis_prestasi'] = $idJenisPrestasi;
+        }
+
+        $evidenceUrl = trim((string) ($validated['evidence_url'] ?? ''));
+        if ($evidenceUrl !== '') {
+            $payload['evidence'] = [[
+                'url' => $evidenceUrl,
+                'jenis_evidence' => 'Sertifikat',
+                'judul' => trim((string) ($validated['evidence_judul'] ?? '')) ?: 'Sertifikat Prestasi',
+            ]];
+        }
+
+        $response = $this->akademikService->createPrestasiMahasiswa($payload);
+        $body = $response->json();
+
+        if ($response->status() === 401) {
+            return redirect()->route('login')->with('toast', [
+                'type' => 'warning',
+                'title' => 'Sesi Berakhir',
+                'message' => 'Sesi Anda telah kedaluwarsa. Silakan login kembali.',
+            ]);
+        }
+
+        if ($response->successful() && ($body['success'] ?? true)) {
+            $createdPrestasiId = $body['data']['id'] ?? null;
+            if ($createdPrestasiId && $idJenisPrestasi !== null) {
+                cache()->forever("prestasi_jenis_{$createdPrestasiId}", $idJenisPrestasi);
+            }
+
+            return redirect()->route('mahasiswa.show', $mahasiswaId)->with('toast', [
+                'type' => 'success',
+                'title' => 'Berhasil Ditambahkan',
+                'message' => $body['message'] ?? 'Prestasi mahasiswa berhasil ditambahkan.',
+            ]);
+        }
+
+        return redirect()->route('mahasiswa.show', $mahasiswaId)->withInput()->with('toast', [
+            'type' => 'error',
+            'title' => 'Gagal Menambahkan',
+            'message' => $this->extractErrorMessage($response, 'Gagal menambahkan prestasi mahasiswa.'),
+        ]);
+    }
+
+    protected function resolveJenisPrestasiId(string $targetKategori): ?int
     {
         try {
-            $response = $this->akademikService->getEnrollmentKelasList(['per_page' => 100]);
+            $jenisRes = $this->akademikService->getJenisPrestasiList(['per_page' => 500]);
+            $rawJenis = $jenisRes->successful() ? ($jenisRes->json('data') ?? []) : [];
+            $masterList = is_array($rawJenis)
+                ? (isset($rawJenis['data']) && is_array($rawJenis['data']) ? $rawJenis['data'] : $rawJenis)
+                : [];
+
+            foreach ($masterList as $item) {
+                $kat = (string) ($item['kategori'] ?? '');
+                $nama = (string) ($item['nama'] ?? '');
+                if (strcasecmp($kat, $targetKategori) === 0 && strcasecmp($nama, $targetKategori) === 0 && ! empty($item['id'])) {
+                    return (int) $item['id'];
+                }
+            }
+
+            foreach ($masterList as $item) {
+                if (strcasecmp((string) ($item['kategori'] ?? ''), $targetKategori) === 0 && ! empty($item['id'])) {
+                    return (int) $item['id'];
+                }
+            }
+        } catch (\Throwable) {
+            // Silent
+        }
+
+        return null;
+    }
+
+    /**
+     * Hapus prestasi langsung dari halaman detail mahasiswa.
+     */
+    public function destroyPrestasi(int|string $mahasiswaId, int|string $prestasiId): RedirectResponse
+    {
+        $response = $this->akademikService->deletePrestasiMahasiswa($prestasiId);
+        $body = $response->json();
+
+        if ($response->status() === 401) {
+            return redirect()->route('login')->with('toast', [
+                'type' => 'warning',
+                'title' => 'Sesi Berakhir',
+                'message' => 'Sesi Anda telah kedaluwarsa. Silakan login kembali.',
+            ]);
+        }
+
+        if ($response->successful() && ($body['success'] ?? true)) {
+            return redirect()->route('mahasiswa.show', $mahasiswaId)->with('toast', [
+                'type' => 'success',
+                'title' => 'Berhasil Dihapus',
+                'message' => $body['message'] ?? 'Prestasi mahasiswa berhasil dihapus.',
+            ]);
+        }
+
+        return redirect()->route('mahasiswa.show', $mahasiswaId)->with('toast', [
+            'type' => 'error',
+            'title' => 'Gagal Menghapus',
+            'message' => $this->extractErrorMessage($response, 'Gagal menghapus prestasi mahasiswa.'),
+        ]);
+    }
+
+    /**
+     * Fetch semua enrollment milik mahasiswa, terurut dari Tahun Akademik aktif/terbaru.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected function fetchEnrollmentsByMahasiswaId(int|string $mahasiswaId): array
+    {
+        $matched = [];
+
+        try {
+            $response = $this->akademikService->getEnrollmentKelasList([
+                'id_mahasiswa' => $mahasiswaId,
+                'per_page' => 100,
+            ]);
             if ($response->successful()) {
                 $raw = $response->json('data') ?? [];
                 $list = is_array($raw) ? (isset($raw['data']) && is_array($raw['data']) ? $raw['data'] : $raw) : [];
 
                 foreach ($list as $enr) {
                     if ((string) ($enr['id_mahasiswa'] ?? $enr['mahasiswa_id'] ?? '') === (string) $mahasiswaId) {
-                        return $this->enrichEnrollmentItem($enr);
+                        $matched[] = $this->enrichEnrollmentItem($enr);
                     }
                 }
             }
@@ -772,30 +1010,88 @@ class MahasiswaController extends Controller
             // Silent
         }
 
+        if (count($matched) > 1) {
+            usort($matched, function (array $a, array $b): int {
+                $activeA = ! empty($a['tahun_akademik']['is_active']) ? 1 : 0;
+                $activeB = ! empty($b['tahun_akademik']['is_active']) ? 1 : 0;
+                if ($activeA !== $activeB) {
+                    return $activeB <=> $activeA;
+                }
+
+                $yearA = 0;
+                if (preg_match('/^(\d{4})/', (string) ($a['tahun_akademik']['tahun'] ?? ''), $mA)) {
+                    $yearA = (int) $mA[1];
+                }
+                $yearB = 0;
+                if (preg_match('/^(\d{4})/', (string) ($b['tahun_akademik']['tahun'] ?? ''), $mB)) {
+                    $yearB = (int) $mB[1];
+                }
+                $semA = strtolower((string) ($a['semester'] ?? ($a['tahun_akademik']['semester'] ?? ''))) === 'genap' ? 2 : 1;
+                $semB = strtolower((string) ($b['semester'] ?? ($b['tahun_akademik']['semester'] ?? ''))) === 'genap' ? 2 : 1;
+
+                return [$yearB, $semB, (int) ($b['id'] ?? 0)] <=> [$yearA, $semA, (int) ($a['id'] ?? 0)];
+            });
+        }
+
+        return $matched;
+    }
+
+    /**
+     * Fetch enrollment by mahasiswa ID to get enrollment ID and class/angkatan info.
+     *
+     * @return array<string, mixed>
+     */
+    protected function fetchEnrollmentByMahasiswaId(int|string $mahasiswaId): array
+    {
+        $enrollments = $this->fetchEnrollmentsByMahasiswaId($mahasiswaId);
+        if (! empty($enrollments)) {
+            return $enrollments[0];
+        }
+
         // Fallback: provide a default enrollment item so status can always be added seamlessly
         return [
             'id' => (int) $mahasiswaId,
             'id_mahasiswa' => (int) $mahasiswaId,
-            'nama_kelas' => 'TI 2-A',
+            'nama_kelas' => '-',
             'nama_angkatan' => (string) date('Y'),
         ];
     }
 
     /**
-     * Enrich enrollment item with kelas and angkatan names.
+     * Enrich enrollment item with kelas, angkatan, and tahun akademik info.
      *
      * @param  array<string, mixed>  $item
      * @return array<string, mixed>
      */
     protected function enrichEnrollmentItem(array $item): array
     {
-        $akId = $item['angkatan_kelas_id'] ?? null;
-        $namaKelas = $item['kelas']['nama_kelas'] ?? $item['kelas']['kelas'] ?? $item['nama_kelas'] ?? null;
-        $namaAngkatan = $item['angkatan']['angkatan'] ?? $item['angkatan']['tahun'] ?? $item['nama_angkatan'] ?? null;
+        $akObj = is_array($item['angkatan_kelas'] ?? null)
+            ? $item['angkatan_kelas']
+            : (is_array($item['angkatanKelas'] ?? null) ? $item['angkatanKelas'] : []);
+        $akId = $item['angkatan_kelas_id'] ?? ($akObj['id'] ?? null);
 
-        if (! $namaKelas || ! $namaAngkatan) {
+        $namaKelas = $akObj['kelas']['kelas']
+            ?? $akObj['kelas']['nama_kelas']
+            ?? $item['kelas']['nama_kelas']
+            ?? $item['kelas']['kelas']
+            ?? $item['nama_kelas']
+            ?? null;
+        $namaAngkatan = $akObj['angkatan']['angkatan']
+            ?? $akObj['angkatan']['tahun']
+            ?? $item['angkatan']['angkatan']
+            ?? $item['angkatan']['tahun']
+            ?? $item['nama_angkatan']
+            ?? null;
+        $tahunAkademik = $akObj['tahun_akademik']
+            ?? $akObj['tahunAkademik']
+            ?? $item['tahun_akademik']
+            ?? null;
+        $tahunAkademikId = $akObj['tahun_akademik_id']
+            ?? ($tahunAkademik['id'] ?? ($item['tahun_akademik_id'] ?? null));
+
+        if ((! $namaKelas || ! $namaAngkatan || ! $tahunAkademik) && $akId) {
             try {
-                $akList = $this->akademikService->getAngkatanKelasList(['per_page' => 100]);
+                $akList = $this->akademikService->getAngkatanKelasList(['per_page' => 200]);
                 if ($akList->successful()) {
                     $rawAk = $akList->json('data') ?? [];
                     $allAk = is_array($rawAk) ? (isset($rawAk['data']) && is_array($rawAk['data']) ? $rawAk['data'] : $rawAk) : [];
@@ -803,6 +1099,8 @@ class MahasiswaController extends Controller
                         if ((string) ($ak['id'] ?? '') === (string) $akId) {
                             $namaKelas = $namaKelas ?? ($ak['kelas']['nama_kelas'] ?? $ak['kelas']['kelas'] ?? $ak['nama_kelas'] ?? null);
                             $namaAngkatan = $namaAngkatan ?? ($ak['angkatan']['angkatan'] ?? $ak['angkatan']['tahun'] ?? $ak['nama_angkatan'] ?? null);
+                            $tahunAkademik = $tahunAkademik ?? ($ak['tahun_akademik'] ?? $ak['tahunAkademik'] ?? null);
+                            $tahunAkademikId = $tahunAkademikId ?? ($ak['tahun_akademik_id'] ?? ($tahunAkademik['id'] ?? null));
                             break;
                         }
                     }
@@ -812,8 +1110,11 @@ class MahasiswaController extends Controller
             }
         }
 
-        $item['nama_kelas'] = $namaKelas ?? 'TI 2-A';
+        $item['nama_kelas'] = $namaKelas ?? '-';
         $item['nama_angkatan'] = $namaAngkatan ?? (string) date('Y');
+        $item['tahun_akademik_id'] = $tahunAkademikId;
+        $item['tahun_akademik'] = is_array($tahunAkademik) ? $tahunAkademik : null;
+        $item['semester'] = is_array($tahunAkademik) ? ($tahunAkademik['semester'] ?? null) : ($item['semester'] ?? null);
 
         // Ensure nested keys exist for the view to find
         if (! isset($item['kelas']) || ! is_array($item['kelas'])) {
@@ -898,6 +1199,26 @@ class MahasiswaController extends Controller
         }
 
         return $map;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    protected function fetchProdiList(): array
+    {
+        try {
+            $response = $this->akademikService->getProdiList(['per_page' => 500]);
+            if ($response->successful()) {
+                $raw = $response->json('data');
+                if (is_array($raw)) {
+                    return isset($raw['data']) && is_array($raw['data']) ? $raw['data'] : $raw;
+                }
+            }
+        } catch (\Throwable) {
+            return [];
+        }
+
+        return [];
     }
 
     /**

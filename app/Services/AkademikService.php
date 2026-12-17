@@ -38,7 +38,6 @@ class AkademikService
 
         $client = Http::acceptJson()
             ->asJson()
-            ->withoutVerifying() // kalau-commit-dihapus
             ->timeout(20);
 
         if (! empty($resolvedToken)) {
@@ -167,6 +166,11 @@ class AkademikService
     public function getUserList(array $query = [], ?string $token = null): Response
     {
         return $this->get('users', $query, $token);
+    }
+
+    public function getUsersList(array $query = [], ?string $token = null): Response
+    {
+        return $this->getUserList($query, $token);
     }
 
     public function getUserById(int|string $userId, ?string $token = null): Response
@@ -502,6 +506,55 @@ class AkademikService
         return $this->delete("angkatan/{$id}", [], $token);
     }
 
+    public function assignAngkatanKurikulum(int|string $id, array $data, ?string $token = null): Response
+    {
+        return $this->put("angkatan/{$id}/kurikulum", $data, $token);
+    }
+
+    public function syncAngkatanKelasMataKuliah(int|string $angkatanKelasId, ?string $token = null): Response
+    {
+        return $this->post("angkatan-kelas/{$angkatanKelasId}/sync-mata-kuliah", [], $token);
+    }
+
+    public function storeAngkatanKelasMahasiswa(int|string $angkatanKelasId, array $data, ?string $token = null): Response
+    {
+        return $this->post("angkatan-kelas/{$angkatanKelasId}/mahasiswa", $data, $token);
+    }
+
+    public function importAngkatanKelasMahasiswa(int|string $angkatanKelasId, mixed $file, ?string $token = null): Response
+    {
+        $resolvedToken = $token ?? $this->token ?? (string) session('access_token');
+        $url = $this->buildUrl("angkatan-kelas/{$angkatanKelasId}/mahasiswa/import");
+
+        $client = Http::acceptJson()
+            ->timeout(120);
+
+        if (! empty($resolvedToken)) {
+            $client = $client->withToken($resolvedToken);
+        }
+
+        if ($file instanceof UploadedFile) {
+            $client = $client->attach(
+                'file',
+                file_get_contents($file->getRealPath()),
+                $file->getClientOriginalName()
+            );
+        } elseif (is_string($file) && file_exists($file)) {
+            $client = $client->attach(
+                'file',
+                file_get_contents($file),
+                basename($file)
+            );
+        }
+
+        return $client->post($url);
+    }
+
+    public function deleteAngkatanKelasMahasiswa(int|string $angkatanKelasId, int|string $enrollmentId, ?string $token = null): Response
+    {
+        return $this->delete("angkatan-kelas/{$angkatanKelasId}/mahasiswa/{$enrollmentId}", [], $token);
+    }
+
     /*
     |==========================================================================
     | MODUL: KEMAHASISWAAN - KELAS (/api/kelas/*)
@@ -572,6 +625,16 @@ class AkademikService
     {
         return $this->delete("tahun-akademik/{$id}", [], $token);
     }
+
+    public function previewNaikTingkat(int|string $tahunAkademikId, array $query = [], ?string $token = null): Response
+    {
+        return $this->get("tahun-akademik/{$tahunAkademikId}/preview-naik-tingkat", $query, $token);
+    }
+
+    public function naikTingkat(int|string $tahunAkademikId, array $data = [], ?string $token = null): Response
+    {
+        return $this->post("tahun-akademik/{$tahunAkademikId}/naik-tingkat", $data, $token);
+    }
     /*
         |==========================================================================
         | MODUL: KEMAHASISWAAN - ANGKATAN KELAS (/api/angkatan-kelas/*)
@@ -603,6 +666,11 @@ class AkademikService
         return $this->delete("angkatan-kelas/{$id}", [], $token);
     }
 
+    public function storeAngkatanKelasMataKuliah(int|string $angkatanKelasId, array $data, ?string $token = null): Response
+    {
+        return $this->post("angkatan-kelas/{$angkatanKelasId}/mata-kuliah", $data, $token);
+    }
+
     /*
     |==========================================================================
     | MODUL: KEMAHASISWAAN - MAHASISWA (/api/mahasiswa/*)
@@ -612,6 +680,11 @@ class AkademikService
     public function getMahasiswaList(array $query = [], ?string $token = null): Response
     {
         return $this->get('mahasiswa', $query, $token);
+    }
+
+    public function getMahasiswaTren(array $query = [], ?string $token = null): Response
+    {
+        return $this->get('mahasiswa/tren', $query, $token);
     }
 
     public function getMahasiswaById(int|string $id, ?string $token = null): Response
@@ -632,6 +705,22 @@ class AkademikService
     public function deleteMahasiswa(int|string $id, ?string $token = null): Response
     {
         return $this->delete("mahasiswa/{$id}", [], $token);
+    }
+
+    /*
+    |==========================================================================
+    | MODUL: KEMAHASISWAAN - DATA LULUSAN (/api/lulusan/*)
+    |==========================================================================
+    */
+
+    public function getLulusanList(array $query = [], ?string $token = null): Response
+    {
+        return $this->get('lulusan', $query, $token);
+    }
+
+    public function getLulusanRingkasan(array $query = [], ?string $token = null): Response
+    {
+        return $this->get('lulusan/ringkasan', $query, $token);
     }
 
     public function getPrestasiMahasiswaList(array $query = [], ?string $token = null): Response
@@ -743,6 +832,31 @@ class AkademikService
     public function getMataKuliahByKurikulumId(int|string $kurikulumId, array $query = [], ?string $token = null): Response
     {
         return $this->get("kurikulum/{$kurikulumId}/mata-kuliah", $query, $token);
+    }
+
+    public function getSemesterKurikulumList(int|string $kurikulumId, array $query = [], ?string $token = null): Response
+    {
+        return $this->get("kurikulum/{$kurikulumId}/semester", $query, $token);
+    }
+
+    public function createSemesterKurikulum(int|string $kurikulumId, array $data, ?string $token = null): Response
+    {
+        return $this->post("kurikulum/{$kurikulumId}/semester", $data, $token);
+    }
+
+    public function updateSemesterKurikulum(int|string $kurikulumId, int|string $semesterId, array $data, ?string $token = null): Response
+    {
+        return $this->put("kurikulum/{$kurikulumId}/semester/{$semesterId}", $data, $token);
+    }
+
+    public function deleteSemesterKurikulum(int|string $kurikulumId, int|string $semesterId, ?string $token = null): Response
+    {
+        return $this->delete("kurikulum/{$kurikulumId}/semester/{$semesterId}", [], $token);
+    }
+
+    public function createMataKuliahBySemester(int|string $kurikulumId, int|string $semesterId, array $data, ?string $token = null): Response
+    {
+        return $this->post("kurikulum/{$kurikulumId}/semester/{$semesterId}/mata-kuliah", $data, $token);
     }
 
     /*
@@ -920,6 +1034,21 @@ class AkademikService
         return $this->post('mata-kuliah-angkatan-kelas', $data, $token);
     }
 
+    public function updateMataKuliahAngkatanKelas(int|string $id, array $data, ?string $token = null): Response
+    {
+        return $this->put("mata-kuliah-angkatan-kelas/{$id}", $data, $token);
+    }
+
+    public function updateMataKuliahAngkatanKelasDosen(int|string $id, array $data, ?string $token = null): Response
+    {
+        return $this->patch("mata-kuliah-angkatan-kelas/{$id}/dosen", $data, $token);
+    }
+
+    public function getMataKuliahAngkatanKelasNilai(int|string $id, ?string $token = null): Response
+    {
+        return $this->get("mata-kuliah-angkatan-kelas/{$id}/nilai", [], $token);
+    }
+
     public function deleteMataKuliahAngkatanKelas(int|string $id, ?string $token = null): Response
     {
         return $this->delete("mata-kuliah-angkatan-kelas/{$id}", [], $token);
@@ -928,6 +1057,16 @@ class AkademikService
     public function getDosenList(array $query = [], ?string $token = null): Response
     {
         return $this->get('dosen', $query, $token);
+    }
+
+    public function getDosenMataKuliahList(int|string $dosenId, array $query = [], ?string $token = null): Response
+    {
+        return $this->get("dosen/{$dosenId}/mata-kuliah", $query, $token);
+    }
+
+    public function getMyDosenMataKuliahList(array $query = [], ?string $token = null): Response
+    {
+        return $this->get('dosen/mata-kuliah', $query, $token);
     }
 
     /*
@@ -1107,5 +1246,94 @@ class AkademikService
     public function deleteStatusMahasiswa(int|string $id, ?string $token = null): Response
     {
         return $this->delete("status-mahasiswa/{$id}", [], $token);
+    }
+
+    /*
+    |==========================================================================
+    | MODUL: RPS MATA KULIAH (/api/rps/* & /api/mata-kuliah/{id}/rps)
+    |==========================================================================
+    */
+
+    public function getRpsList(array $query = [], ?string $token = null): Response
+    {
+        return $this->get('rps', $query, $token);
+    }
+
+    public function getRpsById(int|string $id, ?string $token = null): Response
+    {
+        return $this->get("rps/{$id}", [], $token);
+    }
+
+    public function getRpsByMataKuliahId(int|string $mataKuliahId, array $query = [], ?string $token = null): Response
+    {
+        return $this->get("mata-kuliah/{$mataKuliahId}/rps", $query, $token);
+    }
+
+    public function createRps(array $data, ?string $token = null): Response
+    {
+        return $this->post('rps', $data, $token);
+    }
+
+    public function createMataKuliahRps(int|string $mataKuliahId, array $data, ?string $token = null): Response
+    {
+        return $this->post("mata-kuliah/{$mataKuliahId}/rps", $data, $token);
+    }
+
+    public function updateRps(int|string $id, array $data, ?string $token = null): Response
+    {
+        return $this->put("rps/{$id}", $data, $token);
+    }
+
+    public function deleteRps(int|string $id, ?string $token = null): Response
+    {
+        return $this->delete("rps/{$id}", [], $token);
+    }
+
+    /*
+    |==========================================================================
+    | MODUL: ASSESSMENT CAPAIAN CPL & GAP ANALYSIS (/api/assessment/*)
+    |==========================================================================
+    */
+
+    public function getAssessmentCpl(array $query = [], ?string $token = null): Response
+    {
+        return $this->get('assessment/cpl', $query, $token);
+    }
+
+    public function getAssessmentPendidikanGap(array $query = [], ?string $token = null): Response
+    {
+        return $this->get('assessment/pendidikan/gap', $query, $token);
+    }
+
+    /*
+    |==========================================================================
+    | MODUL: DASHBOARD KPI PENDIDIKAN (/api/dashboard/pendidikan)
+    |==========================================================================
+    */
+
+    public function getDashboardPendidikan(array $query = [], ?string $token = null): Response
+    {
+        return $this->get('dashboard/pendidikan', $query, $token);
+    }
+
+    /*
+    |==========================================================================
+    | MODUL: EVIDENCE KE INDIKATOR LAM INFOKOM (/api/evidence-indikator/*)
+    |==========================================================================
+    */
+
+    public function getEvidenceIndikatorByIndikator(int|string $idIndikator, array $query = [], ?string $token = null): Response
+    {
+        return $this->get("evidence-indikator/{$idIndikator}", $query, $token);
+    }
+
+    public function createEvidenceIndikator(array $data, ?string $token = null): Response
+    {
+        return $this->post('evidence-indikator', $data, $token);
+    }
+
+    public function deleteEvidenceIndikator(int|string $id, ?string $token = null): Response
+    {
+        return $this->delete("evidence-indikator/{$id}", [], $token);
     }
 }

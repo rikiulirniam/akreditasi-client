@@ -39,7 +39,9 @@
             <x-slot:header>
                 <x-table.th class="w-16">No</x-table.th>
                 <x-table.th>Tahun Angkatan</x-table.th>
-                <x-table.th class="w-48">Daftar Kelas</x-table.th>
+                <x-table.th>Kurikulum</x-table.th>
+                <x-table.th class="w-36">Semester Aktif</x-table.th>
+                <x-table.th class="w-36">Daftar Kelas</x-table.th>
                 <x-table.th class="w-28 text-right">Action</x-table.th>
             </x-slot:header>
 
@@ -48,6 +50,14 @@
                     $rowNumber = $index + 1 + (($pagination['current_page'] - 1) * $pagination['per_page']);
                     $tahun = $item['angkatan'] ?? $item['tahun'] ?? '-';
                     $kelasCount = $kelasCountByAngkatan[(string) ($item['id'] ?? '')] ?? 0;
+                    $kurikulumId = $item['id_kurikulum'] ?? ($item['kurikulum']['id'] ?? null);
+                    $kurikulumNama = $item['kurikulum']['nama_kurikulum'] ?? null;
+                    $semesterAktif = $item['semester_aktif'] ?? null;
+                    $tingkatAktif = $item['tingkat_aktif'] ?? null;
+                    $maxSemester = (int) ($item['max_semester'] ?? 8);
+                    $isLulus = ! empty($item['is_lulus'])
+                        || ($item['status_angkatan'] ?? '') === 'Lulus'
+                        || ($semesterAktif !== null && (int) $semesterAktif > $maxSemester);
                 @endphp
                 <x-table.row class="angkatan-row">
                     <!-- No -->
@@ -67,8 +77,34 @@
                         </div>
                     </x-table.cell>
 
+                    <!-- Kurikulum -->
+                    <x-table.cell>
+                        @if($kurikulumNama)
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                {{ $kurikulumNama }}
+                            </span>
+                        @else
+                            <span class="text-xs text-gray-400 italic">Belum ditetapkan</span>
+                        @endif
+                    </x-table.cell>
+
+                    <!-- Semester Aktif -->
+                    <x-table.cell class="w-36">
+                        @if($isLulus)
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                Lulus
+                            </span>
+                        @elseif($semesterAktif)
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                Smt {{ $semesterAktif }} (Tk {{ $tingkatAktif }})
+                            </span>
+                        @else
+                            <span class="text-xs text-gray-400">-</span>
+                        @endif
+                    </x-table.cell>
+
                     <!-- Daftar Kelas -->
-                    <x-table.cell class="w-48">
+                    <x-table.cell class="w-36">
                         <a 
                             href="{{ route('angkatan.show', $item['id']) }}" 
                             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#E8F1F5] text-additional hover:bg-additional hover:text-white transition group cursor-pointer"
@@ -97,6 +133,7 @@
                                 title="Edit Angkatan"
                                 data-id="{{ $item['id'] }}"
                                 data-angkatan="{{ $tahun }}"
+                                data-kurikulum-id="{{ $kurikulumId ?? '' }}"
                                 data-action="{{ route('angkatan.update', $item['id']) }}"
                             >
                                 <x-icon.edit class="w-5 h-5" />
@@ -109,8 +146,8 @@
                                 title="Hapus Angkatan"
                                 data-confirm-delete
                                 data-action="{{ route('angkatan.destroy', $item['id']) }}"
-                                data-title="Hapus Angkatan?"
-                                data-message="Apakah Anda yakin ingin menghapus data angkatan {{ $tahun }}? Tindakan ini bersifat permanen dan data tidak dapat dikembalikan."
+                                data-title="Hapus Angkatan {{ $tahun }}?"
+                                data-message="Menghapus Angkatan {{ $tahun }} juga akan menghapus seluruh kelas, mahasiswa, status, dan nilai yang berkaitan dengan angkatan ini secara permanen. Lanjutkan?"
                             >
                                 <x-icon.delete class="w-5 h-5" />
                             </button>
@@ -118,7 +155,7 @@
                     </x-table.cell>
                 </x-table.row>
             @empty
-                <x-table.empty colspan="4" message="Belum ada data angkatan" submessage="Silakan klik tombol Tambah Angkatan untuk menambahkan data baru." />
+                <x-table.empty colspan="6" message="Belum ada data angkatan" submessage="Silakan klik tombol Tambah Angkatan untuk menambahkan data baru." />
             @endforelse
         </x-table>
 
@@ -160,6 +197,23 @@
                     required 
                     class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none placeholder:text-gray-500"
                 >
+            </div>
+
+            <!-- Field: Kurikulum Angkatan -->
+            <div>
+                <label for="createKurikulumAngkatanSelect" class="block text-xs font-bold text-gray-900 mb-1.5">
+                    Kurikulum Angkatan
+                </label>
+                <select 
+                    name="id_kurikulum" 
+                    id="createKurikulumAngkatanSelect" 
+                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none cursor-pointer"
+                >
+                    <option value="">Pilih Kurikulum (Opsional)</option>
+                    @foreach($kurikulumList ?? [] as $k)
+                        <option value="{{ $k['id'] ?? '' }}">{{ $k['nama_kurikulum'] ?? ('Kurikulum #'.($k['id'] ?? '')) }}</option>
+                    @endforeach
+                </select>
             </div>
 
             <!-- Modal Action Buttons (Batal & Simpan) -->
@@ -215,6 +269,23 @@
                     required 
                     class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none placeholder:text-gray-500"
                 >
+            </div>
+
+            <!-- Field: Kurikulum Angkatan -->
+            <div>
+                <label for="editKurikulumAngkatanSelect" class="block text-xs font-bold text-gray-900 mb-1.5">
+                    Kurikulum Angkatan
+                </label>
+                <select 
+                    name="id_kurikulum" 
+                    id="editKurikulumAngkatanSelect" 
+                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none cursor-pointer"
+                >
+                    <option value="">Belum ditetapkan</option>
+                    @foreach($kurikulumList ?? [] as $k)
+                        <option value="{{ $k['id'] ?? '' }}">{{ $k['nama_kurikulum'] ?? ('Kurikulum #'.($k['id'] ?? '')) }}</option>
+                    @endforeach
+                </select>
             </div>
 
             <!-- Modal Action Buttons (Batal & Perbarui) -->
@@ -292,14 +363,17 @@
         const editModal = document.getElementById('editAngkatanModal');
         const editForm = document.getElementById('editAngkatanForm');
         const editInput = document.getElementById('editAngkatanInput');
+        const editKurikulum = document.getElementById('editKurikulumAngkatanSelect');
 
         document.querySelectorAll('.open-edit-angkatan-btn').forEach(btn => {
             btn.addEventListener('click', function () {
                 const action = this.getAttribute('data-action');
                 const angkatan = this.getAttribute('data-angkatan');
+                const kurikulumId = this.getAttribute('data-kurikulum-id');
 
                 if (editForm) editForm.action = action;
                 if (editInput) editInput.value = angkatan || '';
+                if (editKurikulum) editKurikulum.value = kurikulumId || '';
 
                 showModal(editModal);
                 setTimeout(() => editInput?.focus(), 100);

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\AkademikService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -120,6 +121,8 @@ class TahunAkademikController extends Controller
             'tahun' => ['required', 'string', 'max:20'],
             'semester' => ['required', 'in:Ganjil,Genap'],
             'is_active' => ['nullable', 'boolean'],
+            'auto_naik_tingkat' => ['nullable', 'boolean'],
+            'auto_lulus' => ['nullable', 'boolean'],
         ], [
             'tahun.required' => 'Tahun akademik wajib diisi.',
             'tahun.max' => 'Tahun akademik maksimal 20 karakter.',
@@ -130,12 +133,18 @@ class TahunAkademikController extends Controller
         $tahun = trim($validated['tahun']);
         $semester = $validated['semester'];
         $isActive = $request->boolean('is_active');
+        $autoNaikTingkat = $request->boolean('auto_naik_tingkat');
 
         $payload = [
             'tahun' => $tahun,
             'semester' => $semester,
             'is_active' => $isActive,
         ];
+
+        if ($autoNaikTingkat) {
+            $payload['auto_naik_tingkat'] = true;
+            $payload['auto_lulus'] = $request->has('auto_lulus') ? $request->boolean('auto_lulus') : true;
+        }
 
         $response = $this->akademikService->createTahunAkademik($payload);
         $body = $response->json();
@@ -146,10 +155,22 @@ class TahunAkademikController extends Controller
             $custom[] = array_merge($payload, ['id' => $createdId]);
             session(['custom_tahun_akademik_list' => $custom]);
 
+            $promo = $body['data']['kenaikan_tingkat'] ?? null;
+            $message = $body['message'] ?? 'Tahun akademik berhasil ditambahkan.';
+            if (is_array($promo)) {
+                $message = sprintf(
+                    'Tahun akademik ditambahkan & kenaikan tingkat selesai: %d kelas baru, %d mahasiswa naik, %d lulus, %d MK ditawarkan.',
+                    (int) ($promo['kelas_dibuat'] ?? 0),
+                    (int) ($promo['mahasiswa_dipromosikan'] ?? 0),
+                    (int) ($promo['mahasiswa_diluluskan'] ?? 0),
+                    (int) ($promo['mata_kuliah_ditawarkan'] ?? 0)
+                );
+            }
+
             return redirect()->route('tahun-akademik.index')->with('toast', [
                 'type' => 'success',
                 'title' => 'Berhasil Ditambahkan',
-                'message' => $body['message'] ?? 'Tahun akademik berhasil ditambahkan.',
+                'message' => $message,
             ]);
         }
 
@@ -272,6 +293,76 @@ class TahunAkademikController extends Controller
         }
 
         return (string) ($body['message'] ?? $fallback);
+    }
+
+    /**
+     * Simulasi (preview) kenaikan tingkat otomatis via JSON untuk modal konfirmasi.
+     */
+    public function previewNaikTingkat(Request $request, int|string $id): JsonResponse
+    {
+        $query = array_filter([
+            'source_tahun_akademik_id' => $request->query('source_tahun_akademik_id'),
+            'enroll_mata_kuliah' => $request->query('enroll_mata_kuliah', 1),
+            'auto_lulus' => $request->query('auto_lulus', 1),
+            'tanggal_kelulusan' => $request->query('tanggal_kelulusan'),
+        ], fn ($v) => $v !== null && $v !== '');
+
+        $response = $this->akademikService->previewNaikTingkat($id, $query);
+
+        return response()->json($response->json() ?? ['success' => false, 'message' => 'Gagal memuat simulasi.'], $response->status());
+    }
+
+    /**
+     * Menjalankan kenaikan tingkat & lulus otomatis untuk Tahun Akademik terpilih.
+     */
+    public function naikTingkat(Request $request, int|string $id): RedirectResponse
+    {
+        $validated = $request->validate([
+            'source_tahun_akademik_id' => ['nullable', 'integer'],
+            'activate_target' => ['nullable', 'boolean'],
+            'enroll_mata_kuliah' => ['nullable', 'boolean'],
+            'auto_lulus' => ['nullable', 'boolean'],
+            'tanggal_kelulusan' => ['nullable', 'date'],
+        ]);
+
+        $payload = [
+            'activate_target' => $request->boolean('activate_target'),
+            'enroll_mata_kuliah' => $request->has('enroll_mata_kuliah') ? $request->boolean('enroll_mata_kuliah') : true,
+            'auto_lulus' => $request->has('auto_lulus') ? $request->boolean('auto_lulus') : true,
+        ];
+
+        if (! empty($validated['source_tahun_akademik_id'])) {
+            $payload['source_tahun_akademik_id'] = (int) $validated['source_tahun_akademik_id'];
+        }
+        if (! empty($validated['tanggal_kelulusan'])) {
+            $payload['tanggal_kelulusan'] = $validated['tanggal_kelulusan'];
+        }
+
+        $response = $this->akademikService->naikTingkat($id, $payload);
+        $body = $response->json();
+
+        if ($response->successful() && ($body['success'] ?? true)) {
+            $data = $body['data'] ?? [];
+            $message = sprintf(
+                'Kenaikan tingkat selesai: %d kelas baru dibuat, %d mahasiswa dipromosikan, %d mahasiswa tingkat akhir lulus, %d mata kuliah ditawarkan.',
+                (int) ($data['kelas_dibuat'] ?? 0),
+                (int) ($data['mahasiswa_dipromosikan'] ?? 0),
+                (int) ($data['mahasiswa_diluluskan'] ?? 0),
+                (int) ($data['mata_kuliah_ditawarkan'] ?? 0)
+            );
+
+            return redirect()->route('tahun-akademik.index')->with('toast', [
+                'type' => 'success',
+                'title' => 'Kenaikan Tingkat Berhasil',
+                'message' => $message,
+            ]);
+        }
+
+        return redirect()->route('tahun-akademik.index')->with('toast', [
+            'type' => 'error',
+            'title' => 'Gagal Naik Tingkat',
+            'message' => $this->extractErrorMessage($response, 'Proses kenaikan tingkat otomatis gagal dijalankan.'),
+        ]);
     }
 
     /**
