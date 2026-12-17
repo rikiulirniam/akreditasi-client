@@ -150,16 +150,10 @@
         }
     @endphp
 
-    <div class="flex justify-end">
-        <div class="flex items-center gap-3">
-            <a
-                href="{{ route('kaprodi.project') }}"
-                class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition-colors cursor-pointer"
-            >
-                &larr; Kembali ke Daftar Project
-            </a>
-        </div>
-    </div>
+    <a href="{{ route('kaprodi.project') }}"
+        class="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-primary transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        <span aria-hidden="true">&larr;</span> Kembali ke Daftar Project
+    </a>
 
     <section aria-label="Ringkasan composite project">
         <article class="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary via-additional to-sky-700 p-5 text-white shadow-sm">
@@ -200,54 +194,46 @@
                 <h2 class="mt-1 text-xl font-extrabold text-white">Project Akreditasi</h2>
             @endif
 
-            <div class="mt-4 flex flex-wrap justify-end items-center gap-2 border-t border-white/20 pt-4">
-                <a
-                    href="{{ route('kaprodi.project') }}"
-                    class="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-white/25"
-                >
-                    &larr; Kembali ke Daftar Project
-                </a>
-                @if ($id && Route::has('reviewer.review-summary'))
-                    <a
-                        href="{{ route('reviewer.review-summary', ['projectId' => $id]) }}"
-                        class="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-primary transition-colors hover:bg-blue-50"
-                    >
-                        Lihat Review Summary
-                    </a>
-                @endif
-                @if (Route::has('kaprodi.plotting'))
-                    <a
-                        href="{{ route('kaprodi.plotting', ['project_id' => $id]) }}"
-                        class="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-primary transition-colors hover:bg-blue-50"
-                    >
-                        Plotting Tim
-                    </a>
-                @endif
-                @if ($id && Route::has('kaprodi.narasi'))
-                    <a
-                        href="{{ route('kaprodi.narasi', ['project_id' => $id]) }}"
-                        class="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-white/20"
-                    >
-                        Pengaturan Narasi
-                    </a>
-                @endif
-                @if ($isKaprodi && $id)
+            @php
+                $projectActionClass = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-white/30 px-3 py-2 text-center text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
+            @endphp
+            <div class="mt-4 flex flex-wrap justify-between gap-x-6 gap-y-3 border-t border-white/20 pt-4">
+                <nav aria-label="Pintasan project" class="flex min-w-0 flex-wrap gap-2">
+                    @if (Route::has('kaprodi.plotting'))
+                        <a href="{{ route('kaprodi.plotting', ['project_id' => $id]) }}"
+                            class="{{ $projectActionClass }} bg-white text-primary hover:bg-sky-50">
+                            Plotting Tim
+                        </a>
+                    @endif
+                    @if ($id && Route::has('kaprodi.narasi'))
+                        <a href="{{ route('kaprodi.narasi', ['project_id' => $id]) }}"
+                            class="{{ $projectActionClass }} bg-white/10 text-white hover:bg-white/20">
+                            Pengaturan Narasi
+                        </a>
+                    @endif
+                    @if ($id && Route::has('reviewer.review-summary'))
+                        <a href="{{ route('reviewer.review-summary', ['projectId' => $id]) }}"
+                            class="{{ $projectActionClass }} bg-white/10 text-white hover:bg-white/20">
+                            Ringkasan Penilaian
+                        </a>
+                    @endif
+                </nav>
+
+                <div role="group" aria-label="Pengelolaan project" class="flex flex-wrap gap-2">
+                    @if ($isKaprodi && $id)
+                        <button type="button" onclick="openStatusModal(@js($profile ?: $project))"
+                            class="{{ $projectActionClass }} cursor-pointer bg-transparent text-white hover:bg-white/15">
+                            Ubah Status
+                        </button>
+                    @endif
                     <button
                         type="button"
-                        onclick="openStatusModal({{ json_encode($profile ?: $project) }})"
-                        class="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-primary transition-colors hover:bg-blue-50"
-                        title="Ubah Lifecycle Status Project"
+                        onclick="openEditModal(@js($project))"
+                        class="{{ $projectActionClass }} cursor-pointer bg-transparent text-white hover:bg-white/15"
                     >
-                        Ubah Status
+                        Edit Project
                     </button>
-                @endif
-                <button
-                    type="button"
-                    onclick="openEditModal({{ json_encode($project) }})"
-                    class="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-white/20"
-                >
-                    Edit Project
-                </button>
+                </div>
             </div>
         </article>
     </section>
