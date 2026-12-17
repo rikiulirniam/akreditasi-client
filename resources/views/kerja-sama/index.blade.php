@@ -68,7 +68,7 @@
                         </button>
                         <div id="kerja-sama-status-menu" class="hidden absolute left-0 top-full mt-1.5 max-h-52 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white py-1.5 shadow-lg z-40" data-filter-menu>
                             <button type="button" class="w-full text-left px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition cursor-pointer select-none" data-filter-value="" data-filter-label="Semua Status">Semua Status</button>
-                            @foreach(['Aktif', 'Non-aktif', 'Sedang proses'] as $status)
+                            @foreach(['aktif', 'nonaktif', 'selesai', 'kedaluwarsa'] as $status)
                                 <button type="button" class="w-full text-left px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition cursor-pointer select-none" data-filter-value="{{ $status }}" data-filter-label="{{ $status }}">{{ $status }}</button>
                             @endforeach
                         </div>
@@ -203,8 +203,9 @@
                             $status = $cooperation['status'] ?? '-';
                             $statusClass = match (strtolower((string) $status)) {
                                 'aktif' => 'text-emerald-600',
-                                'sedang proses' => 'text-amber-600',
-                                'non-aktif' => 'text-red-700',
+                                'selesai' => 'text-blue-800',
+                                'nonaktif' => 'text-red-600',
+                                'kedaluwarsa' => 'text-gray-500',
                                 default => 'text-gray-700',
                             };
                         @endphp
@@ -374,7 +375,7 @@
                     <label for="status" class="mb-1 block text-xs font-bold text-gray-900">Status Kerja Sama</label>
                     <select id="status" name="status" required class="{{ $inputClass }} {{ $fieldClass('status') }}">
                         <option value="">Pilih status kerja sama</option>
-                        @foreach(['Aktif', 'Non-aktif', 'Sedang proses'] as $status)
+                        @foreach(['aktif', 'nonaktif', 'selesai', 'kedaluwarsa'] as $status)
                             <option value="{{ $status }}" @selected(old('status', $editing['status'] ?? '') === $status)>{{ $status }}</option>
                         @endforeach
                     </select>

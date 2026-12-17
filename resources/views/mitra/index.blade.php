@@ -29,41 +29,48 @@
         </div>
     @else
         @if(count($mitras) > 0 || $hasActiveFilters || $isEditing)
-            <form method="GET" action="{{ route('mitra.index') }}" class="flex flex-col gap-3 sm:flex-row sm:items-center" id="mitra-filter-form">
-                <div class="flex flex-1 flex-wrap items-center gap-2">
-                    <div class="group flex h-[34px] w-[248px] max-w-full shrink-0 overflow-hidden rounded-md border border-primary bg-white-form p-[2px]">
-                        <label class="sr-only" for="mitra-search">Cari Mitra</label>
-                        <input id="mitra-search" type="text" name="search" value="{{ $searchTerm }}" placeholder="Cari nama" class="min-w-0 flex-1 border-0 bg-transparent px-3 py-1 text-xs text-gray-900 placeholder:text-gray-600 focus:outline-none focus:ring-0" />
-                        <button type="submit" class="inline-flex h-full w-[34px] shrink-0 items-center justify-center rounded-[5px] text-black transition {{ filled($searchTerm) ? 'border border-primary bg-[#ffc800]' : 'border border-transparent bg-transparent' }}" data-search-button aria-label="Cari">
-                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <form method="GET" action="{{ route('mitra.index') }}" class="mb-2 flex flex-col items-stretch justify-between gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:gap-2" id="mitra-filter-form">
+                <div class="flex min-w-0 flex-wrap items-center gap-2 lg:flex-1">
+                    <div class="relative w-full min-w-0 sm:w-[248px] sm:shrink-0">
+                        <label class="sr-only" for="mitra-search">Cari mitra</label>
+                        <input
+                            id="mitra-search"
+                            type="text"
+                            name="search"
+                            value="{{ $searchTerm }}"
+                            placeholder="Cari nama"
+                            class="h-[34px] w-[248px] max-w-full rounded-lg border border-transparent bg-gray-100 pl-10 pr-3 text-xs font-medium text-gray-800 placeholder:text-gray-800 focus:border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/10 transition"
+                        >
+                        <button type="submit" class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-gray-400 transition hover:text-primary cursor-pointer" data-search-button aria-label="Cari">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                             </svg>
                         </button>
                     </div>
-                    <input type="hidden" name="jenis" value="{{ $selectedJenis }}" id="mitra-jenis-value" />
-                    <div class="relative">
-                        <button type="button" class="flex h-[34px] w-[140px] shrink-0 items-center justify-between overflow-hidden rounded-md border border-primary bg-white-form text-left text-[11px] text-gray-900" data-filter-trigger aria-expanded="false" aria-controls="mitra-jenis-menu">
-                            <span class="min-w-0 flex-1 truncate px-2">{{ $selectedJenis !== '' ? $selectedJenis : 'Semua Jenis' }}</span>
-                            <span class="mx-[2px] my-[2px] flex h-[26px] w-7 shrink-0 items-center justify-center rounded-[5px] border border-primary bg-[#ffc800]">
-                                <svg class="h-4 w-4 transition-transform" data-filter-chevron fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
-                                </svg>
-                            </span>
+
+                    <input type="hidden" name="jenis" value="{{ $selectedJenis }}" id="mitra-jenis-value">
+                    <div class="relative w-full min-w-0 sm:w-44 sm:shrink-0">
+                        <button type="button" class="flex h-10 w-full cursor-pointer select-none items-center justify-between gap-2 rounded-lg border border-transparent bg-gray-100 px-3 text-xs font-semibold text-gray-800 transition focus:outline-none focus:ring-2 focus:ring-primary/10" data-filter-trigger aria-expanded="false" aria-controls="mitra-jenis-menu">
+                            <span class="min-w-0 flex-1 leading-tight">{{ $selectedJenis !== '' ? $selectedJenis : 'Semua Jenis' }}</span>
+                            <svg class="h-4 w-4 shrink-0 text-gray-500 transition-transform duration-200" data-filter-chevron fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="m6 9 6 6 6-6" />
+                            </svg>
                         </button>
-                        <div id="mitra-jenis-menu" class="absolute left-0 top-full z-20 mt-1 hidden w-full rounded-md border border-primary bg-white-form p-1.5 shadow-sm" data-filter-menu>
-                            <button type="button" class="block w-full rounded px-1.5 py-0.5 text-left text-[10px] text-gray-700 hover:text-gray-950 hover:underline" data-filter-value="" data-filter-label="Semua Jenis">Semua Jenis</button>
+                        <div id="mitra-jenis-menu" class="hidden absolute left-0 top-full mt-1.5 max-h-52 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white py-1.5 shadow-lg z-40" data-filter-menu>
+                            <button type="button" class="w-full text-left px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition cursor-pointer select-none" data-filter-value="" data-filter-label="Semua Jenis">Semua Jenis</button>
                             @foreach(['Universitas', 'Lembaga', 'Perusahaan'] as $jenis)
-                                <button type="button" class="block w-full rounded px-1.5 py-0.5 text-left text-[10px] text-gray-700 hover:text-gray-950 hover:underline" data-filter-value="{{ $jenis }}" data-filter-label="{{ $jenis }}">{{ $jenis }}</button>
+                                <button type="button" class="w-full text-left px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition cursor-pointer select-none" data-filter-value="{{ $jenis }}" data-filter-label="{{ $jenis }}">{{ $jenis }}</button>
                             @endforeach
                         </div>
                     </div>
                 </div>
-                <button type="button" onclick="window.location='{{ route('mitra.index', request()->only(['search','jenis','page']) + ['create' => 1]) }}'" class="inline-flex h-[34px] shrink-0 items-center justify-center gap-1.5 rounded-md bg-additional px-3 text-xs font-bold text-white transition hover:bg-primary">
-                    <span class="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-white text-additional">
-                        <svg class="h-2.5 w-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m7-7H5"/></svg>
-                    </span>
-                    Tambah Mitra
-                </button>
+                <a href="{{ route('mitra.index', request()->only(['search','jenis','page']) + ['create' => 1]) }}" class="inline-flex h-10 w-full min-w-0 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-primary px-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-additional sm:w-auto" style="background-color: #0F294A; color: #FFFFFF;">
+                    <svg class="w-4 h-4 stroke-[2.5] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8.5v7m3.5-3.5h-7" />
+                    </svg>
+                    <span>Tambah Mitra</span>
+                </a>
             </form>
 
             <x-table id="mitra-table" class="!border-collapse !border-spacing-0 text-left text-[13px]">
@@ -81,31 +88,31 @@
                         $rowNumber = $startNumber + $index;
                         $mitraId = $mitra['id'] ?? $mitra['id_mitra'] ?? null;
                     @endphp
-                    <tr class="border-b border-gray-200 even:bg-gray-50">
-                        <td class="py-3.5 px-4 sm:px-6 text-sm text-gray-900">{{ $rowNumber }}</td>
-                        <td class="py-3.5 px-4 sm:px-6 text-sm text-gray-900">{{ $mitra['nama_mitra'] ?? '-' }}</td>
-                        <td class="py-3.5 px-4 sm:px-6 text-sm text-gray-900">{{ $mitra['jenis_mitra'] ?? '-' }}</td>
-                        <td class="py-3.5 px-4 sm:px-6 text-sm text-gray-900">{{ $mitra['alamat'] ?? '-' }}</td>
-                        <td class="py-3.5 px-4 sm:px-6 text-sm text-gray-900">{{ $mitra['email'] ?? '-' }}</td>
-                        <td class="py-3.5 px-4 sm:px-6 text-sm text-gray-900">{{ $mitra['telepon'] ?? '-' }}</td>
-                        <td class="py-3.5 px-4 sm:px-6 text-center text-sm font-medium">
+                    <x-table.row class="bg-white transition-colors hover:bg-gray-50/40">
+                        <x-table.cell class="!rounded-none !border-x-0 border-y border-gray-300 !px-3 !py-3.5 text-center text-sm text-gray-900">{{ $rowNumber }}.</x-table.cell>
+                        <x-table.cell class="!rounded-none !border-x-0 border-y border-gray-300 !px-4 !py-3.5 !text-sm font-medium text-gray-900">{{ $mitra['nama_mitra'] ?? '-' }}</x-table.cell>
+                        <x-table.cell class="!rounded-none !border-x-0 border-y border-gray-300 !px-4 !py-3.5 !text-sm text-gray-900">{{ $mitra['jenis_mitra'] ?? '-' }}</x-table.cell>
+                        <x-table.cell class="!rounded-none !border-x-0 border-y border-gray-300 !px-4 !py-3.5 !text-sm text-gray-900">{{ $mitra['alamat'] ?? '-' }}</x-table.cell>
+                        <x-table.cell class="!rounded-none !border-x-0 border-y border-gray-300 !px-4 !py-3.5 !text-sm text-gray-900">{{ $mitra['email'] ?? '-' }}</x-table.cell>
+                        <x-table.cell class="!rounded-none !border-x-0 border-y border-gray-300 !px-4 !py-3.5 !text-sm text-gray-900">{{ $mitra['telepon'] ?? '-' }}</x-table.cell>
+                        <x-table.cell class="!rounded-none !border-x-0 border-y border-gray-300 !px-4 !py-3.5">
                             <div class="flex items-center justify-center gap-4">
-                                <a href="{{ route('mitra.index', request()->only(['search','jenis','page']) + ['edit' => $mitraId]) }}" class="inline-flex items-center text-amber-500 transition hover:text-amber-700" title="Edit mitra" aria-label="Edit mitra">
+                                <a href="{{ route('mitra.index', request()->only(['search','jenis','page']) + ['edit' => $mitraId]) }}" class="text-amber-500 transition hover:text-amber-700" title="Edit mitra" aria-label="Edit mitra">
                                     <x-icon.edit class="h-5 w-5" />
                                 </a>
-                                <form method="POST" action="{{ route('mitra.destroy', $mitraId) }}" class="inline-flex items-center" onsubmit="return confirm('Anda yakin ingin menghapus Mitra ini?');">
+                                <form method="POST" action="{{ route('mitra.destroy', $mitraId) }}" data-confirm-delete data-title="Hapus Mitra?" data-message="Apakah Anda yakin ingin menghapus mitra ini? Tindakan ini bersifat permanen dan data tidak dapat dikembalikan.">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="inline-flex items-center text-red-600 transition hover:text-red-800 cursor-pointer" title="Hapus mitra" aria-label="Hapus mitra">
+                                    <button type="submit" class="text-red-600 transition hover:text-red-800 cursor-pointer" title="Hapus mitra" aria-label="Hapus mitra">
                                         <x-icon.delete class="h-5 w-5" />
                                     </button>
                                 </form>
-                                <a href="{{ route('mitra.show', $mitraId) }}" class="inline-flex items-center text-primary transition hover:text-additional" title="Lihat detail mitra" aria-label="Lihat detail mitra">
+                                <a href="{{ route('mitra.show', $mitraId) }}" class="text-primary transition hover:text-additional" title="Lihat detail mitra" aria-label="Lihat detail mitra">
                                     <x-icon.detail class="h-5 w-5" />
                                 </a>
                             </div>
-                        </td>
-                    </tr>
+                        </x-table.cell>
+                    </x-table.row>
                 @empty
                     <tr><td colspan="7" class="py-4 text-center text-gray-600">Tidak ada data Mitra.</td></tr>
                 @endforelse
@@ -176,10 +183,9 @@
         if (searchInput && searchButton) {
             const updateSearchButton = function () {
                 const isSearching = searchInput.value.trim() !== '' || document.activeElement === searchInput;
+                searchButton.classList.toggle('text-primary', isSearching);
+                searchButton.classList.toggle('text-gray-400', !isSearching);
                 searchButton.classList.toggle('bg-[#ffc800]', isSearching);
-                searchButton.classList.toggle('bg-transparent', !isSearching);
-                searchButton.classList.toggle('border-primary', isSearching);
-                searchButton.classList.toggle('border-transparent', !isSearching);
             };
             searchInput.addEventListener('input', updateSearchButton);
             searchInput.addEventListener('focus', updateSearchButton);

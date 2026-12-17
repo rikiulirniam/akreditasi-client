@@ -443,7 +443,7 @@ class KerjaSamaController extends Controller
             'tanggal_selesai' => ['required', 'date', 'after_or_equal:tanggal_mulai'],
             'bukti_dokumen' => ['nullable', 'url', 'max:2048'],
             'nomor_dokumen' => ['nullable', 'string', 'max:255'],
-            'status' => ['required', 'in:Aktif,Non-aktif,Sedang proses'],
+            'status' => ['required', 'in:aktif,nonaktif,selesai,kedaluwarsa'],
         ];
     }
 
