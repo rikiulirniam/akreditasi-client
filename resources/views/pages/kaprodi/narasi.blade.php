@@ -89,96 +89,108 @@
                 {{ $narrativeIndicatorsError }}
             </p>
         @else
-            <div class="mt-5 max-w-3xl space-y-5">
+            <div class="@container mt-5 space-y-4">
                 <div>
                     <label for="narrative-indicator" class="mb-1.5 block text-sm font-bold text-slate-700">Indikator</label>
                     <select id="narrative-indicator" class="block w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" title="Pilih indikator atau butir untuk mengisi narasi PIC">
                         @foreach ($narrativeIndicators as $indicator)
+                            @php
+                                $code = trim($indicator['kode']);
+                                $name = trim($indicator['nama']);
+                                $label = $code === '' || $name === $code || preg_match('/^'.preg_quote($code, '/').'\s*[-–—]/u', $name)
+                                    ? $name
+                                    : ($name === '' ? $code : $code.' — '.$name);
+                            @endphp
                             <option
                                 value="{{ $indicator['id'] }}"
                                 data-nama-subkriteria="{{ $indicator['nama_subkriteria'] }}"
                                 data-nama-kriteria="{{ $indicator['nama_kriteria'] }}"
-                                title="{{ trim($indicator['kode'].' — '.$indicator['nama']) }}"
-                            >{{ trim($indicator['kode'].' — '.$indicator['nama']) }}</option>
+                                title="{{ $label }}"
+                            >{{ $label }}</option>
                         @endforeach
                     </select>
                 </div>
                 <div id="narrative-status" class="hidden rounded-lg border px-3 py-2 text-sm" role="status" aria-live="polite"></div>
+                <button type="button" id="narrative-retry" class="hidden rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-primary hover:bg-slate-50">Muat ulang narasi</button>
 
-                <details class="rounded-xl border border-slate-200 bg-slate-50">
-                    <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-primary">Panduan indikator</summary>
-                    <div class="border-t border-slate-200 p-4">
-                        <div class="grid gap-3 sm:grid-cols-2">
-                            <div class="min-w-0">
-                                <p class="text-xs font-extrabold text-slate-700">Aspek yang perlu dipenuhi</p>
-                                <ol id="narrative-aspects" class="mt-2 space-y-1.5 text-xs text-slate-600"></ol>
-                            </div>
-                            <div class="min-w-0">
-                                <p class="text-xs font-extrabold text-slate-700">Syarat Unggul</p>
-                                <p id="narrative-unggul" class="mt-2 text-xs leading-relaxed text-slate-600">-</p>
-                            </div>
+                <div class="grid items-start gap-5 @min-[850px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                    <div class="min-w-0 space-y-4">
+                        <div class="space-y-2">
+                            <label for="narrative-text" class="block text-sm font-bold text-slate-700">Narasi PIC</label>
+                            <textarea id="narrative-text" rows="5" disabled class="block w-full resize-y rounded-xl border border-slate-200 bg-white px-3 disabled:bg-slate-100 py-3 text-sm leading-relaxed text-slate-700 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" placeholder="Jelaskan kondisi prodi dan bukti yang mendukung indikator ini."></textarea>
                         </div>
-                    </div>
-                </details>
-
-                <div class="space-y-2">
-                    <label for="narrative-text" class="block text-sm font-bold text-slate-700">Narasi PIC</label>
-                    <textarea id="narrative-text" rows="5" class="block w-full resize-y rounded-xl border border-slate-200 px-3 py-3 text-sm leading-relaxed text-slate-700 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" placeholder="Jelaskan kondisi prodi dan bukti yang mendukung indikator ini."></textarea>
-                </div>
-                <div class="space-y-2">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <p class="text-sm font-bold text-slate-700">Tautan bukti PIC</p>
-                        <button type="button" id="narrative-evidence-add" class="rounded-lg border border-sky-200 px-2.5 py-1 text-[11px] font-bold text-sky-700 hover:bg-sky-50">+ Tambah tautan</button>
-                    </div>
-                    <div id="narrative-evidence-list" class="mt-1 space-y-2"></div>
-                </div>
-
-                <details class="text-sm">
-                    <summary class="cursor-pointer font-semibold text-primary">Catatan revisi <span class="font-normal text-slate-500">(opsional)</span></summary>
-                    <label for="narrative-revisi" class="sr-only">Catatan revisi</label>
-                    <input type="text" id="narrative-revisi" class="mt-2 block w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" placeholder="Ringkas perubahan yang dilakukan.">
-                </details>
-
-                <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
-                    <p id="narrative-hint" class="text-xs text-slate-500" aria-live="polite">Pilih indikator untuk memuat narasi.</p>
-                    <div class="flex items-center gap-2">
-                        <button type="button" id="narrative-cancel" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-                        <button type="button" id="narrative-save" class="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60">Simpan Narasi PIC</button>
-                    </div>
-                </div>
-
-                <details class="rounded-xl border border-slate-200 bg-slate-50">
-                    <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-primary">Kalimat dan bukti otomatis</summary>
-                    <div class="space-y-4 border-t border-slate-200 p-4">
-                        <div>
+                        <div class="space-y-2">
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <label for="narrative-auto" class="text-xs font-extrabold text-slate-700">Kalimat otomatis (baca saja)</label>
-                                <span id="narrative-auto-status" class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600">-</span>
+                                <p class="text-sm font-bold text-slate-700">Tautan bukti PIC</p>
+                                <button type="button" id="narrative-evidence-add" disabled class="rounded-lg border border-sky-200 px-2.5 py-1 text-[11px] font-bold text-sky-700 hover:bg-sky-50">+ Tambah tautan</button>
                             </div>
-                            <textarea id="narrative-auto" rows="3" readonly class="mt-2 block w-full resize-y rounded-lg border border-slate-200 bg-slate-100 px-3 py-2.5 text-sm leading-relaxed text-slate-600"></textarea>
-                            <p id="narrative-auto-empty" class="mt-1 hidden text-[10px] leading-relaxed text-amber-700">Kalimat otomatis belum tersedia untuk indikator ini.</p>
+                            <div id="narrative-evidence-list" class="mt-1 space-y-2"></div>
                         </div>
-                        <div class="border-t border-slate-200 pt-3">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <h3 class="text-sm font-semibold text-slate-700">Bukti yang tercatat</h3>
-                                @if ($canManageAutoEvidence)
-                                    <button type="button" id="narrative-refresh" class="shrink-0 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[11px] font-bold text-sky-800 hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-60">
-                                        Segarkan bukti otomatis
-                                    </button>
-                                @endif
+
+                        <details class="text-sm">
+                            <summary class="cursor-pointer font-semibold text-primary">Catatan revisi <span class="font-normal text-slate-500">(opsional)</span></summary>
+                            <label for="narrative-revisi" class="sr-only">Catatan revisi</label>
+                            <input type="text" id="narrative-revisi" disabled class="mt-2 block w-full rounded-lg border border-slate-200 bg-white px-3 disabled:bg-slate-100 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" placeholder="Ringkas perubahan yang dilakukan.">
+                        </details>
+
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
+                            <p id="narrative-hint" class="text-xs text-slate-500" aria-live="polite">Pilih indikator untuk memuat narasi.</p>
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="narrative-cancel" disabled class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
+                                <button type="button" id="narrative-save" disabled class="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60">Simpan Narasi PIC</button>
                             </div>
-                            <div id="narrative-auto-evidence" class="mt-2 flex flex-wrap gap-2 text-sm text-slate-600">Belum dimuat.</div>
                         </div>
-                        <details id="narasi-auto-template-panel" class="border-t border-slate-200 pt-3">
-                            <summary class="cursor-pointer text-sm font-semibold text-primary">
-                                Rincian template
-                                <span id="narasi-auto-template-status" class="ml-1 rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">Memuat…</span>
-                            </summary>
-                            <p id="narasi-auto-template-empty" class="mt-2 hidden rounded-lg border border-amber-200 bg-white px-3 py-2 text-[11px] leading-relaxed text-amber-800"></p>
-                            <div id="narasi-auto-template-detail" class="mt-2 hidden space-y-2"></div>
+                    </div>
+                    <div class="min-w-0 space-y-3">
+                        <details class="rounded-xl border border-slate-200 bg-slate-50">
+                            <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-primary">Panduan indikator</summary>
+                            <div class="border-t border-slate-200 p-4">
+                                <div class="grid gap-3">
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-extrabold text-slate-700">Aspek yang perlu dipenuhi</p>
+                                        <ol id="narrative-aspects" class="mt-2 space-y-1.5 text-xs text-slate-600"></ol>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-extrabold text-slate-700">Syarat Unggul</p>
+                                        <p id="narrative-unggul" class="mt-2 text-xs leading-relaxed text-slate-600">-</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </details>
+                        <details class="rounded-xl border border-slate-200 bg-slate-50">
+                            <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-primary">Kalimat dan bukti otomatis</summary>
+                            <div class="space-y-4 border-t border-slate-200 p-4">
+                                <div>
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <label for="narrative-auto" class="text-xs font-extrabold text-slate-700">Kalimat otomatis (baca saja)</label>
+                                        <span id="narrative-auto-status" class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600">-</span>
+                                    </div>
+                                    <textarea id="narrative-auto" rows="3" readonly class="mt-2 block w-full resize-y rounded-lg border border-slate-200 bg-slate-100 px-3 py-2.5 text-sm leading-relaxed text-slate-600"></textarea>
+                                    <p id="narrative-auto-empty" class="mt-1 hidden text-[10px] leading-relaxed text-amber-700">Kalimat otomatis belum tersedia untuk indikator ini.</p>
+                                </div>
+                                <div class="border-t border-slate-200 pt-3">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <h3 class="text-sm font-semibold text-slate-700">Bukti yang tercatat</h3>
+                                        @if ($canManageAutoEvidence)
+                                            <button type="button" id="narrative-refresh" disabled class="shrink-0 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[11px] font-bold text-sky-800 hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-60">
+                                                Segarkan bukti otomatis
+                                            </button>
+                                        @endif
+                                    </div>
+                                    <div id="narrative-auto-evidence" class="mt-2 flex flex-wrap gap-2 text-sm text-slate-600">Belum dimuat.</div>
+                                </div>
+                                <details id="narasi-auto-template-panel" class="border-t border-slate-200 pt-3">
+                                    <summary class="cursor-pointer text-sm font-semibold text-primary">
+                                        Rincian template
+                                        <span id="narasi-auto-template-status" class="ml-1 rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">Memuat…</span>
+                                    </summary>
+                                    <p id="narasi-auto-template-empty" class="mt-2 hidden rounded-lg border border-amber-200 bg-white px-3 py-2 text-[11px] leading-relaxed text-amber-800"></p>
+                                    <div id="narasi-auto-template-detail" class="mt-2 hidden space-y-2"></div>
+                                </details>
+                            </div>
                         </details>
                     </div>
-                </details>
+                </div>
             </div>
         @endif
     </section>
@@ -230,6 +242,7 @@
         const narrativeEvidenceAdd = document.getElementById('narrative-evidence-add');
         const narrativeRevisi = document.getElementById('narrative-revisi');
         const narrativeStatus = document.getElementById('narrative-status');
+        const narrativeRetry = document.getElementById('narrative-retry');
         const narrativeHint = document.getElementById('narrative-hint');
         const narrativeSave = document.getElementById('narrative-save');
         const narrativeCancel = document.getElementById('narrative-cancel');
@@ -253,8 +266,26 @@
         const apiBase = `{{ url('/akreditasi/projects') }}`;
         let narrativeSnapshot = null;
         let narrativeDirty = false;
-        let canEditNarasi = true;
-        let canEditLink = true;
+        let narrativeIndicatorId = '';
+        let narrativeBusy = false;
+        let canEditNarasi = false;
+        let canEditLink = false;
+
+        function setNarrativeBusy(busy) {
+            narrativeBusy = busy;
+            const ready = !busy && narrativeSnapshot !== null && narrativeIndicatorId === narrativeSelect.value;
+            const editable = canEditNarasi || canEditLink;
+            narrativeSelect.disabled = busy;
+            narrativeText.disabled = !ready || !canEditNarasi;
+            narrativeEvidenceList.querySelectorAll('input, button').forEach((control) => {
+                control.disabled = !ready || !canEditLink;
+            });
+            narrativeEvidenceAdd.disabled = !ready || !canEditLink;
+            narrativeRevisi.disabled = !ready || !editable;
+            narrativeCancel.disabled = !ready || !editable;
+            narrativeSave.disabled = !ready || !editable;
+            if (narrativeRefresh) narrativeRefresh.disabled = !ready;
+        }
 
         function showNarrativeStatus(message, ok = true) {
             if (!narrativeStatus) return;
@@ -438,7 +469,7 @@
             const row = narasiTemplateElement('div', 'flex items-center gap-2');
             const input = narasiTemplateElement(
                 'input',
-                'block w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary'
+                'block w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm disabled:bg-slate-100 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary'
             );
             input.type = 'url';
             input.value = value;
@@ -722,10 +753,13 @@
             updateDynamicContext();
             if (!narrativeSelect || !narrativeText || !narasiProjectId || !narrativeSelect.value) return;
             const indicatorId = narrativeSelect.value;
+            narrativeIndicatorId = indicatorId;
+            narrativeSnapshot = null;
+            setNarrativeBusy(true);
+            narrativeRetry.classList.add('hidden');
             showNarrativeStatus('Memuat template narasi...');
             setNarasiAutoTemplateStatus('Memuat...', null);
             if (narasiAutoTemplateEmpty) narasiAutoTemplateEmpty.classList.add('hidden');
-            narrativeSave.disabled = true;
             try {
                 const templateUrl = `${apiBase}/${encodeURIComponent(narasiProjectId)}/indicators/${encodeURIComponent(indicatorId)}/narasi-template`;
                 const response = await fetch(templateUrl, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
@@ -755,11 +789,12 @@
                 narrativeText.value = data.narasi_pic ?? '';
                 renderNarrativeEvidenceInputs(narrativeEvidenceLinksFrom(data));
                 narrativeRevisi.value = '';
-                narrativeText.disabled = !canEditNarasi;
-                narrativeSave.disabled = !canEditNarasi && !canEditLink;
-                narrativeSave.classList.toggle('hidden', !canEditNarasi && !canEditLink);
                 narrativeDirty = false;
-                if (narrativeText.value.trim() === '' && data.narasi_lengkap) {
+                if (!canEditNarasi && !canEditLink) {
+                    narrativeHint.textContent = 'Narasi dan tautan bukti tersedia dalam mode baca saja.';
+                } else if (!canEditNarasi) {
+                    narrativeHint.textContent = 'Anda dapat memperbarui tautan bukti PIC.';
+                } else if (narrativeText.value.trim() === '' && data.narasi_lengkap) {
                     narrativeHint.textContent = 'Narasi lengkap tersedia dari API, tetapi narasi PIC belum tersimpan.';
                 } else if (narrativeText.value.trim() === '') {
                     narrativeHint.textContent = 'Belum ada narasi PIC tersimpan. Tulis narasi PIC lalu klik Simpan Narasi PIC.';
@@ -769,10 +804,18 @@
                 showNarrativeStatus(data.is_simulation
                     ? 'Data berstatus simulasi (is_simulation=true). Angka ini bukan data resmi.'
                     : '', !data.is_simulation);
+                return true;
             } catch (error) {
                 narrativeSnapshot = null;
+                canEditNarasi = false;
+                canEditLink = false;
                 narrativeAuto.value = '';
+                narrativeAutoStatus.textContent = '-';
                 narrativeText.value = '';
+                narrativeRevisi.value = '';
+                narrativeHint.textContent = 'Muat ulang narasi untuk melanjutkan pengisian.';
+                renderAspects([]);
+                narrativeUnggul.textContent = '-';
                 renderNarrativeEvidenceInputs([]);
                 renderEvidence({}, []);
                 if (narrativeAutoEmpty) narrativeAutoEmpty.classList.add('hidden');
@@ -787,21 +830,33 @@
                 }
                 renderNarasiPerhitungan(selectedPerhitungan(null));
                 showNarrativeStatus(error.message || 'Template narasi tidak dapat dimuat.', false);
+                narrativeRetry.classList.remove('hidden');
+                return false;
             } finally {
-                narrativeSave.disabled = false;
+                setNarrativeBusy(false);
             }
         }
 
         if (narrativeSelect) {
             renderNarrativeEvidenceInputs([]);
-            narrativeSelect.addEventListener('change', loadNarrativeTemplate);
-            const markDirty = () => markNarrativeDirty();
-            narrativeText.addEventListener('input', markDirty);
+            narrativeSelect.addEventListener('change', () => {
+                if (narrativeBusy || (narrativeDirty && !window.confirm('Pindah indikator dan buang perubahan yang belum disimpan?'))) {
+                    narrativeSelect.value = narrativeIndicatorId;
+                    return;
+                }
+                narrativeDirty = false;
+                loadNarrativeTemplate();
+            });
+            narrativeRetry.addEventListener('click', () => {
+                if (!narrativeBusy) loadNarrativeTemplate();
+            });
+            narrativeText.addEventListener('input', markNarrativeDirty);
+            narrativeRevisi.addEventListener('input', markNarrativeDirty);
             if (narrativeEvidenceAdd) {
                 narrativeEvidenceAdd.addEventListener('click', () => {
                     if (!canEditLink || !narrativeEvidenceList) return;
                     narrativeEvidenceList.appendChild(createNarrativeEvidenceRow('', true));
-                    markDirty();
+                    markNarrativeDirty();
                 });
             }
             narrativeCancel.addEventListener('click', () => {
@@ -814,19 +869,20 @@
                 narrativeHint.textContent = 'Perubahan dibatalkan.';
             });
             narrativeSave.addEventListener('click', async () => {
-                if (!narasiProjectId || !narrativeSelect.value) return;
-                const collected = collectNarrativeEvidenceLinks();
-                if (collected.invalid.length > 0) {
-                    showNarrativeStatus(`Tautan bukti tidak valid: ${collected.invalid.join(', ')}`, false);
-                    return;
+                if (narrativeSave.disabled) return;
+                const payload = {};
+                if (canEditNarasi) payload.narasi_pic = narrativeText.value;
+                if (canEditLink) {
+                    const collected = collectNarrativeEvidenceLinks();
+                    if (collected.invalid.length > 0) {
+                        showNarrativeStatus(`Tautan bukti tidak valid: ${collected.invalid.join(', ')}`, false);
+                        return;
+                    }
+                    payload.link_evidence = collected.links[0] ?? '';
+                    payload.evidences = collected.links;
                 }
-                narrativeSave.disabled = true;
+                setNarrativeBusy(true);
                 showNarrativeStatus('Menyimpan narasi PIC...');
-                const payload = {
-                    narasi_pic: narrativeText.value,
-                    link_evidence: collected.links[0] ?? '',
-                    evidences: collected.links,
-                };
                 if (narrativeRevisi.value.trim() !== '') payload.catatan_revisi = narrativeRevisi.value.trim();
                 try {
                     const saveUrl = `${apiBase}/${encodeURIComponent(narasiProjectId)}/indicators/${encodeURIComponent(narrativeSelect.value)}/narasi`;
@@ -843,19 +899,22 @@
                     const body = await response.json();
                     if (!response.ok || body.success === false) throw new Error(body.message || 'Narasi PIC gagal disimpan.');
                     narrativeDirty = false;
-                    narrativeHint.textContent = 'Narasi PIC berhasil disimpan.';
-                    showNarrativeStatus(body.message || 'Narasi PIC berhasil disimpan.');
-                    await loadNarrativeTemplate();
+                    if (await loadNarrativeTemplate()) {
+                        narrativeHint.textContent = body.message || 'Narasi PIC berhasil disimpan.';
+                    } else {
+                        narrativeHint.textContent = 'Narasi PIC tersimpan. Muat ulang untuk melihat hasilnya.';
+                    }
                 } catch (error) {
                     showNarrativeStatus(error.message || 'Narasi PIC gagal disimpan.', false);
                 } finally {
-                    narrativeSave.disabled = false;
+                    setNarrativeBusy(false);
                 }
             });
             if (narrativeRefresh) {
                 narrativeRefresh.addEventListener('click', async () => {
-                    if (!narasiProjectId || !narrativeSelect.value) return;
-                    narrativeRefresh.disabled = true;
+                    if (narrativeRefresh.disabled) return;
+                    if (narrativeDirty && !window.confirm('Segarkan bukti otomatis dan buang perubahan yang belum disimpan?')) return;
+                    setNarrativeBusy(true);
                     showNarrativeStatus('Menyegarkan bukti otomatis...');
                     try {
                         const refreshUrl = `${apiBase}/${encodeURIComponent(narasiProjectId)}/auto-evidence/refresh`;
@@ -871,12 +930,14 @@
                         });
                         const body = await response.json();
                         if (!response.ok || body.success === false) throw new Error(body.message || 'Bukti otomatis gagal disegarkan.');
-                        showNarrativeStatus(body.message || 'Bukti otomatis berhasil disegarkan.');
-                        await loadNarrativeTemplate();
+                        narrativeDirty = false;
+                        if (await loadNarrativeTemplate()) {
+                            narrativeHint.textContent = body.message || 'Bukti otomatis berhasil disegarkan.';
+                        }
                     } catch (error) {
                         showNarrativeStatus(error.message || 'Bukti otomatis gagal disegarkan.', false);
                     } finally {
-                        narrativeRefresh.disabled = false;
+                        setNarrativeBusy(false);
                     }
                 });
             }

@@ -78,13 +78,14 @@ class KaprodiNarasiPageTest extends TestCase
             ->assertSee('id="narasi-project"', false)
             ->assertSee('id="narrative-indicator"', false)
             ->assertSee('id="narasi-auto-template-panel"', false)
-            ->assertSee('Kalimat Otomatis (read-only)')
+            ->assertSee('Kalimat otomatis (baca saja)')
             ->assertSee('Narasi PIC')
-            ->assertSee('Bukti per Indikator (API & PIC)')
-            ->assertSee('Tautan Bukti PIC')
+            ->assertSee('Bukti yang tercatat')
+            ->assertSee('Tautan bukti PIC')
             ->assertSee('id="narrative-evidence-list"', false)
             ->assertSee('id="narrative-evidence-add"', false)
-            ->assertSee('Template Narasi Otomatis per Indikator')
+            ->assertSee('Kalimat dan bukti otomatis')
+            ->assertSee('Muat ulang narasi')
             ->assertSee('Perhitungan per Indikator')
             ->assertSee('id="narrative-calculation-detail"', false)
             ->assertSee('id="narasi-perhitungan-data"', false);
@@ -104,8 +105,8 @@ class KaprodiNarasiPageTest extends TestCase
         $this->assertStringContainsString('function renderNarrativeEvidenceInputs', $content);
         $this->assertStringContainsString('function collectNarrativeEvidenceLinks', $content);
         $this->assertStringContainsString('data?.pic_evidences', $content);
-        $this->assertStringContainsString('evidences: collected.links', $content);
-        $this->assertStringContainsString('+ Tambah bukti', $content);
+        $this->assertStringContainsString('payload.evidences = collected.links', $content);
+        $this->assertStringContainsString('+ Tambah tautan', $content);
         $this->assertStringContainsString('function narasiTemplateSentence', $content);
         $this->assertStringContainsString("autoSentence !== '' ? autoSentence : template.template_kalimat_otomatis", $content);
         $this->assertStringNotContainsString('return candidate === null ? JSON.stringify(value)', $content);
