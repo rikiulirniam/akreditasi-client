@@ -72,16 +72,6 @@
 
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[920px] table-fixed text-left">
-                    <colgroup>
-                        <col class="w-[18%]">
-                        <col class="w-[14%]">
-                        <col class="w-[12%]">
-                        <col class="w-[16%]">
-                        <col class="w-[8%]">
-                        <col class="w-[12%]">
-                        <col class="w-[11%]">
-                        <col class="w-[9%]">
-                    </colgroup>
                     <thead class="bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-500">
                         <tr>
                             <th scope="col" class="px-2.5 py-3.5 sm:px-3">Nama project</th>

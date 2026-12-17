@@ -180,12 +180,13 @@ class ReviewerController extends Controller
         $indicators = ($apiIndicators !== [] || $this->indicatorApiError === null)
             ? $apiIndicators
             : ($project['indicators'] ?? []);
-        $indicatorIds = array_fill_keys(array_map(
+        $indicatorIds = array_values(array_map(
             fn (array $indicator): string => (string) $indicator['id'],
             array_filter($indicators, fn (mixed $indicator): bool => is_array($indicator) && isset($indicator['id'])),
-        ), true);
+        ));
+        $indicatorIndex = array_search($indicatorId, $indicatorIds, true);
 
-        if (! isset($indicatorIds[$indicatorId])) {
+        if ($indicatorIndex === false) {
             return redirect()->route('reviewer.assessments')->with('toast', [
                 'type' => 'error',
                 'title' => 'Indikator tidak ditemukan',
@@ -242,7 +243,7 @@ class ReviewerController extends Controller
             }
 
             $response = $this->reviewerService->saveSelfAssessment($assessment);
-            if (! $response->successful()) {
+            if (! $response->successful() || $response->json('success') === false) {
                 $apiError = (string) ($response->json('message') ?? 'Penilaian gagal disimpan ke server akreditasi.');
                 Log::warning('Reviewer save assessment API returned an unsuccessful response.', [
                     'status' => $response->status(),
@@ -267,10 +268,12 @@ class ReviewerController extends Controller
                 'message' => $apiError,
             ];
 
+        $nextIndicatorId = $apiError === null ? ($indicatorIds[$indicatorIndex + 1] ?? $indicatorId) : $indicatorId;
+
         return redirect()->route('reviewer.assessment-detail', [
             'projectId' => $projectId,
-            'indikator' => $indicatorId,
-        ])->with('toast', $toast)->withInput($apiError === null ? [] : ['notes' => $validated['notes'] ?? '']);
+            'indikator' => $nextIndicatorId,
+        ])->with('toast', $toast)->withInput($apiError === null ? [] : $request->only('score', 'notes'));
     }
 
     private function saveEvidenceDecision(string $projectId, string $indicatorId, string $status): RedirectResponse
