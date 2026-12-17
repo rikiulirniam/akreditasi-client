@@ -81,31 +81,19 @@
         <dl id="narrative-calculation-detail" class="mt-4 hidden grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2"></dl>
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5" aria-labelledby="narrative-template-title">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-            <div>
-                <h2 id="narrative-template-title" class="text-base font-extrabold text-primary">Narasi per Indikator</h2>
-                <p class="mt-0.5 text-xs text-slate-500">
-                    Kalimat otomatis dibekukan saat project dibuat; yang dapat diubah adalah narasi PIC dan tautan bukti PIC.
-                </p>
-            </div>
-            <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-800">
-                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 0H6.75a2.25 2.25 0 00-2.25 2.25v7.5A2.25 2.25 0 006.75 22.5h10.5a2.25 2.25 0 002.25-2.25v-7.5a2.25 2.25 0 00-2.25-2.25h-.75z" />
-                </svg>
-                Kalimat otomatis tidak dapat diubah setelah dibuat
-            </span>
-        </div>
+    <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6" aria-labelledby="narrative-template-title">
+        <h2 id="narrative-template-title" class="text-lg font-extrabold text-primary">Narasi per Indikator</h2>
+        <p class="mt-1 text-sm text-slate-600">Pilih indikator, lalu lengkapi narasi PIC dan tautan bukti.</p>
 
         @if ($narrativeIndicators === [])
             <p class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
                 {{ $narrativeIndicatorsError }}
             </p>
         @else
-            <div class="mt-4 space-y-4">
-                <div class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
-                    <label for="narrative-indicator" class="shrink-0 text-xs font-bold text-slate-700">Indikator / Butir</label>
-                    <select id="narrative-indicator" class="min-w-0 flex-1 basis-56 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary sm:max-w-lg" title="Pilih indikator atau butir untuk mengisi narasi PIC">
+            <div class="mt-5 max-w-3xl space-y-5">
+                <div>
+                    <label for="narrative-indicator" class="mb-1.5 block text-sm font-bold text-slate-700">Indikator</label>
+                    <select id="narrative-indicator" class="block w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" title="Pilih indikator atau butir untuk mengisi narasi PIC">
                         @foreach ($narrativeIndicators as $indicator)
                             <option
                                 value="{{ $indicator['id'] }}"
@@ -115,78 +103,83 @@
                             >{{ trim($indicator['kode'].' — '.$indicator['nama']) }}</option>
                         @endforeach
                     </select>
-                    @if ($canManageAutoEvidence)
-                        <button type="button" id="narrative-refresh" class="shrink-0 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[11px] font-bold text-sky-800 hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-60">
-                            Segarkan Bukti Otomatis
-                        </button>
-                        <p class="w-full text-[10px] leading-relaxed text-slate-400">Hanya Administrator/Kaprodi. Tidak mengubah narasi PIC.</p>
-                    @endif
                 </div>
-                <div class="rounded-xl border border-sky-200 bg-sky-50/50 p-3" id="narasi-auto-template-panel" aria-live="polite">
+                <div id="narrative-status" class="hidden rounded-lg border px-3 py-2 text-sm" role="status" aria-live="polite"></div>
+
+                <details class="rounded-xl border border-slate-200 bg-slate-50">
+                    <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-primary">Panduan indikator</summary>
+                    <div class="border-t border-slate-200 p-4">
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div class="min-w-0">
+                                <p class="text-xs font-extrabold text-slate-700">Aspek yang perlu dipenuhi</p>
+                                <ol id="narrative-aspects" class="mt-2 space-y-1.5 text-xs text-slate-600"></ol>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-xs font-extrabold text-slate-700">Syarat Unggul</p>
+                                <p id="narrative-unggul" class="mt-2 text-xs leading-relaxed text-slate-600">-</p>
+                            </div>
+                        </div>
+                    </div>
+                </details>
+
+                <div class="space-y-2">
+                    <label for="narrative-text" class="block text-sm font-bold text-slate-700">Narasi PIC</label>
+                    <textarea id="narrative-text" rows="5" class="block w-full resize-y rounded-xl border border-slate-200 px-3 py-3 text-sm leading-relaxed text-slate-700 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" placeholder="Jelaskan kondisi prodi dan bukti yang mendukung indikator ini."></textarea>
+                </div>
+                <div class="space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-sm font-bold text-slate-700">Tautan bukti PIC</p>
+                        <button type="button" id="narrative-evidence-add" class="rounded-lg border border-sky-200 px-2.5 py-1 text-[11px] font-bold text-sky-700 hover:bg-sky-50">+ Tambah tautan</button>
+                    </div>
+                    <div id="narrative-evidence-list" class="mt-1 space-y-2"></div>
+                </div>
+
+                <details class="text-sm">
+                    <summary class="cursor-pointer font-semibold text-primary">Catatan revisi <span class="font-normal text-slate-500">(opsional)</span></summary>
+                    <label for="narrative-revisi" class="sr-only">Catatan revisi</label>
+                    <input type="text" id="narrative-revisi" class="mt-2 block w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" placeholder="Ringkas perubahan yang dilakukan.">
+                </details>
+
+                <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
+                    <p id="narrative-hint" class="text-xs text-slate-500" aria-live="polite">Pilih indikator untuk memuat narasi.</p>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="narrative-cancel" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
+                        <button type="button" id="narrative-save" class="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60">Simpan Narasi PIC</button>
+                    </div>
+                </div>
+
+                <details class="rounded-xl border border-slate-200 bg-slate-50">
+                    <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-primary">Kalimat dan bukti otomatis</summary>
+                    <div class="space-y-4 border-t border-slate-200 p-4">
                         <div>
-                            <p class="text-xs font-extrabold text-slate-700">Template Narasi Otomatis per Indikator</p>
-                            <p class="mt-0.5 text-[11px] text-slate-500">Template ditentukan API untuk indikator yang dipilih. Tidak perlu memilih template manual.</p>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <label for="narrative-auto" class="text-xs font-extrabold text-slate-700">Kalimat otomatis (baca saja)</label>
+                                <span id="narrative-auto-status" class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600">-</span>
+                            </div>
+                            <textarea id="narrative-auto" rows="3" readonly class="mt-2 block w-full resize-y rounded-lg border border-slate-200 bg-slate-100 px-3 py-2.5 text-sm leading-relaxed text-slate-600"></textarea>
+                            <p id="narrative-auto-empty" class="mt-1 hidden text-[10px] leading-relaxed text-amber-700">Kalimat otomatis belum tersedia untuk indikator ini.</p>
                         </div>
-                        <span id="narasi-auto-template-status" class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600">Memuat...</span>
-                    </div>
-                    <p id="narasi-auto-template-empty" class="mt-2 hidden rounded-lg border border-amber-200 bg-white px-3 py-2 text-[11px] leading-relaxed text-amber-800"></p>
-                    <div id="narasi-auto-template-detail" class="mt-2 hidden space-y-2"></div>
-                </div>
-
-                <div>
-                    <div id="narrative-status" class="mb-3 hidden rounded-xl border px-3 py-2 text-xs font-semibold" role="status" aria-live="polite"></div>
-
-                    <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <label for="narrative-auto" class="text-xs font-extrabold text-slate-700">Kalimat Otomatis (read-only)</label>
-                            <span id="narrative-auto-status" class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600">-</span>
+                        <div class="border-t border-slate-200 pt-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <h3 class="text-sm font-semibold text-slate-700">Bukti yang tercatat</h3>
+                                @if ($canManageAutoEvidence)
+                                    <button type="button" id="narrative-refresh" class="shrink-0 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[11px] font-bold text-sky-800 hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-60">
+                                        Segarkan bukti otomatis
+                                    </button>
+                                @endif
+                            </div>
+                            <div id="narrative-auto-evidence" class="mt-2 flex flex-wrap gap-2 text-sm text-slate-600">Belum dimuat.</div>
                         </div>
-                        <textarea id="narrative-auto" rows="3" disabled readonly class="mt-2 block w-full resize-none rounded-lg border border-slate-200 bg-slate-100 px-3 py-2.5 text-sm leading-relaxed text-slate-600"></textarea>
-                        <p id="narrative-auto-empty" class="mt-1 hidden text-[10px] leading-relaxed text-amber-700">Kalimat otomatis belum tersedia untuk butir ini. Pastikan project memakai instrumen Sarjana 2.1 dan template narasi butir sudah terpasang.</p>
-                        <p class="mt-1 text-[10px] text-slate-400">Field ini dinonaktifkan dan tidak pernah dikirim saat menyimpan.</p>
+                        <details id="narasi-auto-template-panel" class="border-t border-slate-200 pt-3">
+                            <summary class="cursor-pointer text-sm font-semibold text-primary">
+                                Rincian template
+                                <span id="narasi-auto-template-status" class="ml-1 rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">Memuat…</span>
+                            </summary>
+                            <p id="narasi-auto-template-empty" class="mt-2 hidden rounded-lg border border-amber-200 bg-white px-3 py-2 text-[11px] leading-relaxed text-amber-800"></p>
+                            <div id="narasi-auto-template-detail" class="mt-2 hidden space-y-2"></div>
+                        </details>
                     </div>
-
-                    <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                        <div class="rounded-xl border border-slate-200 p-3">
-                            <p class="text-xs font-extrabold text-slate-700">Aspek Kelengkapan</p>
-                            <ol id="narrative-aspects" class="mt-2 space-y-1.5 text-xs text-slate-600"></ol>
-                        </div>
-                        <div class="rounded-xl border border-slate-200 p-3">
-                            <p class="text-xs font-extrabold text-slate-700">Syarat Unggul</p>
-                            <p id="narrative-unggul" class="mt-2 text-xs leading-relaxed text-slate-600">-</p>
-                        </div>
-                    </div>
-
-                    <div class="mt-3 rounded-xl border border-slate-200 p-3">
-                        <p class="text-xs font-extrabold text-slate-700">Bukti per Indikator (API &amp; PIC)</p>
-                        <div id="narrative-auto-evidence" class="mt-2 flex flex-wrap gap-2 text-xs text-slate-500">Belum dimuat.</div>
-                    </div>
-
-                    <div class="mt-3">
-                        <label for="narrative-text" class="mb-1.5 block text-xs font-bold text-slate-700">Narasi PIC</label>
-                        <textarea id="narrative-text" rows="6" class="block w-full resize-y rounded-xl border border-slate-200 px-3 py-3 text-sm leading-relaxed text-slate-700 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" placeholder="Tulis narasi tambahan PIC di sini..."></textarea>
-                    </div>
-                    <div class="mt-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <p class="text-xs font-bold text-slate-700">Tautan Bukti PIC</p>
-                            <button type="button" id="narrative-evidence-add" class="rounded-lg border border-sky-200 px-2.5 py-1 text-[11px] font-bold text-sky-700 hover:bg-sky-50">+ Tambah bukti</button>
-                        </div>
-                        <div id="narrative-evidence-list" class="mt-1 space-y-2"></div>
-                        <p class="mt-1 text-[10px] text-slate-400">Satu indikator dapat memiliki beberapa tautan bukti. Bukti otomatis dari API tetap read-only.</p>
-                    </div>
-                    <div class="mt-2">
-                        <label for="narrative-revisi" class="mb-1 block text-xs font-bold text-slate-700">Catatan Revisi (opsional)</label>
-                        <input type="text" id="narrative-revisi" class="block w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" placeholder="Catatan revisi narasi">
-                    </div>
-                    <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
-                        <p id="narrative-hint" class="text-xs text-slate-500" aria-live="polite">Pilih indikator untuk memuat narasi.</p>
-                        <div class="flex items-center gap-2">
-                            <button type="button" id="narrative-cancel" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-                            <button type="button" id="narrative-save" class="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60">Simpan Narasi PIC</button>
-                        </div>
-                    </div>
-                </div>
+                </details>
             </div>
         @endif
     </section>

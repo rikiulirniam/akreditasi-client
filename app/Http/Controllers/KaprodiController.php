@@ -2807,6 +2807,8 @@ class KaprodiController extends Controller
                 $subKriteriaToKriteria[(int) $sub['id']] = [
                     'kode' => $kodeKriteria,
                     'nama' => $namaKriteria,
+                    'kode_subkriteria' => $sub['kode_subkriteria'] ?? null,
+                    'nama_subkriteria' => $sub['nama_subkriteria'] ?? null,
                 ];
             }
         }
@@ -2826,6 +2828,12 @@ class KaprodiController extends Controller
                 continue;
             }
 
+            $kodeSub = $ind['kode_subkriteria'] ?? $sub['kode_subkriteria'] ?? $kriteriaInfo['kode_subkriteria'] ?? '';
+            if ($kodeSub === '' && preg_match('/^(.+\.\d+)\.[a-z0-9]+$/i', $kodeIndikator, $match)) {
+                $kodeSub = $match[1];
+            }
+            $namaSub = $ind['nama_subkriteria'] ?? $sub['nama_subkriteria'] ?? $kriteriaInfo['nama_subkriteria'] ?? '';
+
             $kriteriaStructure[$kodeKriteria] ??= ['nama' => "{$kodeKriteria} · {$namaKriteria}", 'indikator' => []];
             if (count(array_filter($kriteriaStructure[$kodeKriteria]['indikator'], static fn (array $item): bool => $item['code'] === $kodeIndikator)) > 0) {
                 continue;
@@ -2836,6 +2844,9 @@ class KaprodiController extends Controller
                 'code' => $kodeIndikator,
                 'desc' => (string) ($ind['deskripsi_indikator'] ?? ''),
                 'bobot' => $ind['bobot'] ?? '-',
+                'subkriteria_key' => $kodeSub ?: ($ind['id_subkriteria'] ?? 'lainnya'),
+                'subkriteria_code' => $kodeSub,
+                'subkriteria_name' => $namaSub,
             ];
         }
         ksort($kriteriaStructure);
