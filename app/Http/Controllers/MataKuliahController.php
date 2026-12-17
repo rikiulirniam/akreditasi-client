@@ -169,6 +169,8 @@ class MataKuliahController extends Controller
             'kode_mata_kuliah' => ['required', 'string', 'max:50'],
             'id_kurikulum' => ['required'],
             'sks' => ['required', 'integer', 'min:1', 'max:20'],
+            'semester' => ['nullable', 'integer', 'between:1,14'],
+            'jenis' => ['nullable', 'in:Wajib,Pilihan'],
         ], [
             'nama_mata_kuliah.required' => 'Nama mata kuliah wajib diisi.',
             'nama_mata_kuliah.string' => 'Nama mata kuliah harus berupa teks.',
@@ -178,6 +180,7 @@ class MataKuliahController extends Controller
             'sks.integer' => 'SKS harus berupa angka.',
             'sks.min' => 'SKS minimal 1.',
             'sks.max' => 'SKS maksimal 20.',
+            'semester.between' => 'Semester harus antara 1 sampai 14.',
         ]);
 
         $payload = [
@@ -186,6 +189,14 @@ class MataKuliahController extends Controller
             'nama_mata_kuliah' => trim($validated['nama_mata_kuliah']),
             'sks' => (int) $validated['sks'],
         ];
+
+        if (! empty($validated['semester'])) {
+            $payload['semester'] = (int) $validated['semester'];
+        }
+
+        if (! empty($validated['jenis'])) {
+            $payload['jenis'] = $validated['jenis'];
+        }
 
         $response = $this->akademikService->createMataKuliah($payload);
         $body = $response->json();
@@ -710,6 +721,8 @@ class MataKuliahController extends Controller
             'kode_mata_kuliah' => ['required', 'string', 'max:50'],
             'id_kurikulum' => ['required'],
             'sks' => ['required', 'integer', 'min:1', 'max:20'],
+            'semester' => ['nullable', 'integer', 'between:1,14'],
+            'jenis' => ['nullable', 'in:Wajib,Pilihan'],
         ], [
             'nama_mata_kuliah.required' => 'Nama mata kuliah wajib diisi.',
             'nama_mata_kuliah.string' => 'Nama mata kuliah harus berupa teks.',
@@ -719,6 +732,7 @@ class MataKuliahController extends Controller
             'sks.integer' => 'SKS harus berupa angka.',
             'sks.min' => 'SKS minimal 1.',
             'sks.max' => 'SKS maksimal 20.',
+            'semester.between' => 'Semester harus antara 1 sampai 14.',
         ]);
 
         $payload = [
@@ -727,6 +741,14 @@ class MataKuliahController extends Controller
             'nama_mata_kuliah' => trim($validated['nama_mata_kuliah']),
             'sks' => (int) $validated['sks'],
         ];
+
+        if (! empty($validated['semester'])) {
+            $payload['semester'] = (int) $validated['semester'];
+        }
+
+        if (! empty($validated['jenis'])) {
+            $payload['jenis'] = $validated['jenis'];
+        }
 
         $response = $this->akademikService->updateMataKuliah($id, $payload);
         $body = $response->json();

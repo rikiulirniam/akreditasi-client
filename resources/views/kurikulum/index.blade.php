@@ -77,7 +77,7 @@
                 <x-table.th class="whitespace-nowrap">SK Kurikulum</x-table.th>
                 <x-table.th class="text-center whitespace-nowrap">Tahun Mulai</x-table.th>
                 <x-table.th class="text-center whitespace-nowrap">Berlaku Hingga</x-table.th>
-                <x-table.th class="whitespace-nowrap">Prodi</x-table.thz>
+                <x-table.th class="whitespace-nowrap">Prodi</x-table.th>
                 <x-table.th class="text-center whitespace-nowrap">Dokumen</x-table.th>
                 <x-table.th class="text-right whitespace-nowrap">Action</x-table.th>
             </x-slot:header>
@@ -90,10 +90,21 @@
                     <x-table.cell class="text-gray-500 font-medium">
                         {{ $rowNumber }}
                     </x-table.cell>
-                    <x-table.cell class="min-w-[200px] max-w-[260px]">
-                        <span class="font-extrabold text-sm text-gray-900 tracking-tight leading-snug block">
+                    <x-table.cell class="min-w-[200px] max-w-[280px]">
+                        <a href="{{ route('kurikulum.show', $item['id']) }}" class="font-extrabold text-sm text-gray-900 hover:text-primary tracking-tight leading-snug block transition">
                             {{ $item['nama_kurikulum'] ?? '-' }}
-                        </span>
+                        </a>
+                        <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                            @php
+                                $statusKurikulum = $item['status'] ?? 'Aktif';
+                            @endphp
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold {{ $statusKurikulum === 'Aktif' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-gray-100 text-gray-600 border border-gray-200' }}">
+                                {{ $statusKurikulum }}
+                            </span>
+                            <span class="text-[11px] font-medium text-gray-500">
+                                {{ (int) ($item['jumlah_semester'] ?? 0) }} Semester · {{ (int) ($item['jumlah_mata_kuliah'] ?? 0) }} MK
+                            </span>
+                        </div>
                     </x-table.cell>
                     <x-table.cell class="max-w-[180px]">
                         <span 
@@ -159,13 +170,13 @@
                             </button>
                             @endhaspermission
 
-                            <!-- Detail / View -->
+                            <!-- Kelola Semester & Mata Kuliah -->
                             <a
                                 href="{{ route('kurikulum.show', $item['id']) }}"
-                                class="text-primary hover:text-additional transition p-1 cursor-pointer"
-                                title="Lihat Detail"
+                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 hover:bg-primary text-primary hover:text-white text-[11px] font-bold transition cursor-pointer"
+                                title="Kelola Semester & Mata Kuliah"
                             >
-                                <x-icon.eye class="w-5 h-5" />
+                                Semester &amp; MK
                             </a>
                         </div>
                     </x-table.cell>

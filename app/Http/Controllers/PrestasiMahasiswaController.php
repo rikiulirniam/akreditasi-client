@@ -28,6 +28,7 @@ class PrestasiMahasiswaController extends Controller
         $angkatanResponse = $this->akademikService->getAngkatanList(['per_page' => 500]);
         $angkatanKelasResponse = $this->akademikService->getAngkatanKelasList(['per_page' => 500]);
         $enrollmentKelasResponse = $this->akademikService->getEnrollmentKelasList(['per_page' => 500]);
+        $tahunAkademikResponse = $this->akademikService->getTahunAkademikList(['per_page' => 100]);
 
         $responses = [
             'prestasi' => $prestasiResponse,
@@ -128,7 +129,34 @@ class PrestasiMahasiswaController extends Controller
         $kelasMap = collect($this->responseList($kelasResponse))->keyBy(fn (array $item) => (string) ($item['id'] ?? ''));
         $angkatanMap = collect($this->responseList($angkatanResponse))->keyBy(fn (array $item) => (string) ($item['id'] ?? ''));
         $prodiMap = collect($prodiList)->keyBy(fn (array $item) => (string) ($item['id'] ?? ''));
+        $tahunAkademikList = $this->responseList($tahunAkademikResponse);
+        $activeTa = collect($tahunAkademikList)->first(fn (array $ta) => ! empty($ta['is_active']));
+        $activeTaId = isset($activeTa['id']) ? (string) $activeTa['id'] : null;
+        $activeTaLabel = is_array($activeTa)
+            ? trim(($activeTa['tahun'] ?? $activeTa['nama_tahun_akademik'] ?? '').' '.($activeTa['semester'] ?? ''))
+            : null;
+
         $angkatanKelasList = $this->responseList($angkatanKelasResponse);
+        if ($activeTaId !== null) {
+            $activeYearAssignments = array_values(array_filter(
+                $angkatanKelasList,
+                fn (array $ak): bool => (string) ($ak['tahun_akademik_id'] ?? ($ak['tahun_akademik']['id'] ?? '')) === $activeTaId
+            ));
+            if (! empty($activeYearAssignments)) {
+                $angkatanKelasList = $activeYearAssignments;
+            }
+        }
+
+        // Pastikan setiap (prodi_id, kelas_id) hanya punya 1 entri terbaru (tahun akademik berjalan)
+        $latestByProdiKelas = [];
+        foreach ($angkatanKelasList as $ak) {
+            $key = ($ak['prodi_id'] ?? '').'_'.($ak['kelas_id'] ?? '');
+            if (! isset($latestByProdiKelas[$key]) || (int) ($ak['id'] ?? 0) > (int) ($latestByProdiKelas[$key]['id'] ?? 0)) {
+                $latestByProdiKelas[$key] = $ak;
+            }
+        }
+        $angkatanKelasList = array_values($latestByProdiKelas);
+
         $enrollmentKelasByAngkatanKelas = collect($this->responseList($enrollmentKelasResponse))
             ->groupBy(fn (array $item) => (string) ($item['angkatan_kelas_id'] ?? ''));
 
@@ -143,7 +171,7 @@ class PrestasiMahasiswaController extends Controller
             $angkatan = $angkatanMap->get($angkatanId);
             $prodi = $prodiMap->get($prodiId);
 
-            if ($assignmentId === '' || ! is_array($kelas) || ! is_array($angkatan) || ! is_array($prodi)) {
+            if ($assignmentId === '' || ! is_array($kelas) || ! is_array($prodi)) {
                 continue;
             }
 
@@ -154,7 +182,7 @@ class PrestasiMahasiswaController extends Controller
                 'kelas_id' => $kelasId,
                 'kelas' => $kelas['kelas'] ?? $kelas['nama_kelas'] ?? '-',
                 'angkatan_id' => $angkatanId,
-                'angkatan' => $angkatan['angkatan'] ?? $angkatan['tahun'] ?? '-',
+                'angkatan' => is_array($angkatan) ? ($angkatan['angkatan'] ?? $angkatan['tahun'] ?? '-') : '-',
             ];
 
             foreach ($enrollmentKelasByAngkatanKelas->get($assignmentId, collect()) as $enrollment) {
@@ -172,6 +200,8 @@ class PrestasiMahasiswaController extends Controller
                 ];
             }
         }
+
+        usort($assignmentOptions, fn (array $a, array $b): int => strnatcasecmp((string) $a['kelas'], (string) $b['kelas']));
 
         $jenisOptions = ['Akademik', 'Non-Akademik'];
 
@@ -193,6 +223,7 @@ class PrestasiMahasiswaController extends Controller
             'formDataReady' => $formDataReady,
             'assignmentOptions' => $assignmentOptions,
             'studentOptions' => $studentOptions,
+            'activeTaLabel' => $activeTaLabel,
             'jenisOptions' => $jenisOptions,
         ]);
     }

@@ -233,6 +233,16 @@ class KelasTest extends TestCase
                     'angkatan_kelas_id' => 97,
                 ],
             ], 200),
+            '*/api/angkatan-kelas/97/mata-kuliah' => Http::response([
+                'success' => true,
+                'message' => 'Mata kuliah dan dosen pengampu berhasil ditugaskan ke kelas',
+                'data' => [
+                    'id' => 801,
+                    'enrollment_mata_kuliah_id' => 501,
+                    'angkatan_kelas_id' => 97,
+                    'dosen_id' => 7,
+                ],
+            ], 201),
             '*/api/enrollment-mata-kuliah' => Http::response([
                 'success' => true,
                 'message' => 'Enrollment berhasil dibuat',

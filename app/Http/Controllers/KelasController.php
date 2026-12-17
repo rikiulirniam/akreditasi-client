@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class KelasController extends Controller
 {
@@ -161,9 +162,12 @@ class KelasController extends Controller
         ]);
     }
 
-    public function show(int|string $id): View|RedirectResponse
+    public function show(Request $request, int|string $id): View|RedirectResponse
     {
-        $response = $this->akademikService->getKelasById($id);
+        $requestedTaId = $request->query('tahun_akademik_id');
+        $taQuery = $requestedTaId ? ['tahun_akademik_id' => $requestedTaId] : [];
+
+        $response = $this->akademikService->getKelasById($id, $taQuery);
 
         if ($response->status() === 401) {
             return redirect()->route('login')->with('toast', [
@@ -193,17 +197,30 @@ class KelasController extends Controller
             ]);
         }
 
-        $mhsResponse = $this->akademikService->getMahasiswaByKelasId($id);
+        $mhsResponse = $this->akademikService->getMahasiswaByKelasId($id, $taQuery);
         $mahasiswaList = $mhsResponse->successful() ? ($mhsResponse->json('data') ?? []) : [];
 
-        $mkResponse = $this->akademikService->getMataKuliahByKelasId($id);
+        $mkResponse = $this->akademikService->getMataKuliahByKelasId($id, $taQuery);
         $allMataKuliah = $mkResponse->successful() ? ($mkResponse->json('data') ?? []) : [];
 
-        // Tentukan ID tahun akademik aktif (dari detail kelas atau tahun_akademik yang is_active)
-        $activeTahunAkademikId = $rawData['tahun_akademik_id'] ?? ($rawData['tahun_akademik']['id'] ?? null);
+        $tahunAkademikList = [];
+        try {
+            $taListRes = $this->akademikService->getTahunAkademikList(['per_page' => 100]);
+            $taRaw = $taListRes->successful() ? ($taListRes->json('data') ?? []) : [];
+            $tahunAkademikList = isset($taRaw['data']) && is_array($taRaw['data']) ? $taRaw['data'] : (is_array($taRaw) ? $taRaw : []);
+        } catch (\Throwable) {
+            $tahunAkademikList = [];
+        }
 
-        // Filter hanya mata kuliah pada tahun akademik yang sedang aktif
-        $activeMataKuliah = array_values(array_filter($allMataKuliah, function ($mk) use ($activeTahunAkademikId) {
+        // Tentukan ID tahun akademik aktif / terpilih
+        $activeTahunAkademikId = $requestedTaId ?: ($rawData['tahun_akademik_id'] ?? ($rawData['tahun_akademik']['id'] ?? null));
+
+        // Filter hanya mata kuliah pada tahun akademik yang dipilih / aktif
+        $activeMataKuliah = array_values(array_filter($allMataKuliah, function ($mk) use ($activeTahunAkademikId, $requestedTaId) {
+            if ($requestedTaId && isset($mk['tahun_akademik_id'])) {
+                return (string) $mk['tahun_akademik_id'] === (string) $requestedTaId;
+            }
+
             $isTaActive = $mk['tahun_akademik']['is_active'] ?? ($mk['is_active'] ?? false);
             if ($isTaActive === true || $isTaActive === 1 || $isTaActive === '1') {
                 return true;
@@ -216,10 +233,10 @@ class KelasController extends Controller
             return false;
         }));
 
-        // Gunakan mata kuliah aktif jika ada, atau fallback ke seluruh mata kuliah jika belum ada flag aktif
-        $mataKuliahList = ! empty($activeMataKuliah) ? $activeMataKuliah : $allMataKuliah;
+        // Gunakan mata kuliah sesuai TA terpilih jika ada, atau fallback saat tidak ada filter khusus
+        $mataKuliahList = (! empty($activeMataKuliah) || $requestedTaId) ? $activeMataKuliah : $allMataKuliah;
 
-        // Tentukan nama tahun akademik aktif
+        // Tentukan nama tahun akademik aktif / terpilih
         $tahunAkademikAktif = $rawData['tahun_akademik']['nama_tahun_akademik']
             ?? ($rawData['tahun_akademik']['tahun'] ?? null);
 
@@ -227,7 +244,7 @@ class KelasController extends Controller
             $tahunAkademikAktif = $activeMataKuliah[0]['tahun_akademik']['nama_tahun_akademik'];
         }
 
-        // Apply local session modifications for deleted or updated items
+        // Apply local session modifications for deleted or updated items (keyed per mata_kuliah_angkatan_kelas_id)
         $deletedMkIds = session('deleted_kelas_mk_ids', []);
         if (! empty($deletedMkIds)) {
             $mataKuliahList = array_values(array_filter(
@@ -238,48 +255,39 @@ class KelasController extends Controller
 
         $sessionUpdates = session('kelas_mk_updates', []);
         foreach ($mataKuliahList as &$mk) {
-            $emkId = (string) ($mk['enrollment_mata_kuliah_id'] ?? '');
-            if ($emkId && isset($sessionUpdates[$emkId])) {
-                $mk['dosen_id'] = $sessionUpdates[$emkId]['dosen_id'];
-                $mk['dosen_pengampu'] = $sessionUpdates[$emkId]['dosen_pengampu'];
-                $mk['dosen'] = $sessionUpdates[$emkId]['dosen'];
+            $mkAkKey = (string) ($mk['mata_kuliah_angkatan_kelas_id'] ?? '');
+            if ($mkAkKey !== '' && isset($sessionUpdates[$mkAkKey])) {
+                $mk['dosen_id'] = $sessionUpdates[$mkAkKey]['dosen_id'];
+                $mk['dosen_pengampu'] = $sessionUpdates[$mkAkKey]['dosen_pengampu'];
+                $mk['dosen'] = $sessionUpdates[$mkAkKey]['dosen'];
             }
         }
         unset($mk);
 
-        $customAdded = session('custom_kelas_mk_list', [])[$id] ?? [];
-        if (! empty($customAdded)) {
-            foreach ($customAdded as $cItem) {
-                $exists = false;
-                foreach ($mataKuliahList as $existing) {
-                    if ((string) ($existing['mata_kuliah_angkatan_kelas_id'] ?? '') === (string) ($cItem['mata_kuliah_angkatan_kelas_id'] ?? '')) {
-                        $exists = true;
-                        break;
-                    }
-                }
-                if (! $exists) {
-                    $mataKuliahList[] = $cItem;
-                }
-            }
-        }
-
         // Attach structured Bukti Pembelajaran (Evidence) to each course
         foreach ($mataKuliahList as &$mkItem) {
-            $emkId = (string) ($mkItem['enrollment_mata_kuliah_id'] ?? ($mkItem['id'] ?? ''));
-            $mkAkId = (string) ($mkItem['mata_kuliah_angkatan_kelas_id'] ?? '');
             $mkItem['evidence_list'] = $this->parseEvidenceList($mkItem['evidence'] ?? '');
             $mkItem['evidence_count'] = count($mkItem['evidence_list']);
         }
         unset($mkItem);
 
-        // Fetch master list of Mata Kuliah for create modal
-        $masterMkResponse = $this->akademikService->getMataKuliahList(['per_page' => 500]);
+        // Fetch master list of Mata Kuliah (filter sesuai kurikulum angkatan/kelas jika tersedia)
+        $effectiveKurikulumId = $rawData['id_kurikulum']
+            ?? ($rawData['effective_kurikulum_id'] ?? ($rawData['angkatan']['id_kurikulum'] ?? null));
+        $mkListQuery = ['per_page' => 500];
+        if ($effectiveKurikulumId) {
+            $mkListQuery['id_kurikulum'] = $effectiveKurikulumId;
+        }
+        $masterMkResponse = $this->akademikService->getMataKuliahList($mkListQuery);
         $masterMkList = $masterMkResponse->successful() ? ($masterMkResponse->json('data') ?? []) : [];
+        if (isset($masterMkList['data']) && is_array($masterMkList['data'])) {
+            $masterMkList = $masterMkList['data'];
+        }
         if (! is_array($masterMkList)) {
             $masterMkList = [];
         }
 
-        // Fetch master list of Dosen (Users with role DOSEN or Tridharma)
+        // Fetch master list of Dosen (Users dengan role DOSEN pada API Akademik agar cocok dengan FK users.id)
         $dosenList = [];
         try {
             $userDosenResponse = $this->akademikService->getUsersList(['role' => 'DOSEN', 'per_page' => 200]);
@@ -298,31 +306,326 @@ class KelasController extends Controller
         } catch (\Throwable $e) {
         }
 
-        if (empty($dosenList)) {
-            try {
-                $tridharmaRes = $this->akademikService->getDosenList(['per_page' => 100]);
-                $tridharmaData = $tridharmaRes->json('data.data') ?? ($tridharmaRes->json('data') ?? []);
-                if (is_array($tridharmaData)) {
-                    foreach ($tridharmaData as $td) {
-                        $dosenList[] = [
-                            'id' => (int) ($td['id_dosen'] ?? ($td['id'] ?? 0)),
-                            'nama' => $td['nama_dosen'] ?? ($td['nama'] ?? 'Dosen'),
-                            'email' => $td['email'] ?? '',
-                        ];
-                    }
-                }
-            } catch (\Throwable $e) {
+        // Fetch master list of Mahasiswa yang belum terdaftar di kelas ini (untuk tab Pilih Mahasiswa Ada)
+        $availableMahasiswaList = [];
+        try {
+            $enrolledMhsIds = collect($mahasiswaList)
+                ->pluck('id')
+                ->filter()
+                ->map(fn ($v) => (string) $v)
+                ->all();
+            $mhsMasterRes = $this->akademikService->getMahasiswaList();
+            $mhsMasterRaw = $mhsMasterRes->successful() ? ($mhsMasterRes->json('data') ?? []) : [];
+            if (isset($mhsMasterRaw['data']) && is_array($mhsMasterRaw['data'])) {
+                $mhsMasterRaw = $mhsMasterRaw['data'];
             }
+            if (is_array($mhsMasterRaw)) {
+                $kelasAngkatanYear = (int) ($rawData['angkatan']['angkatan'] ?? 0);
+                $availableMahasiswaList = collect($mhsMasterRaw)
+                    ->filter(fn ($m) => is_array($m) && ! empty($m['id']) && ! in_array((string) $m['id'], $enrolledMhsIds, true))
+                    ->sortByDesc(fn ($m) => [(int) (($m['tahun_masuk'] ?? 0) === $kelasAngkatanYear), (int) ($m['tahun_masuk'] ?? 0), -((int) ($m['nim'] ?? 0))])
+                    ->values()
+                    ->all();
+            }
+        } catch (\Throwable) {
+            $availableMahasiswaList = [];
         }
 
         return view('kelas.show', [
             'kelas' => $rawData,
             'mahasiswaList' => $mahasiswaList,
+            'availableMahasiswaList' => $availableMahasiswaList,
             'mataKuliahList' => $mataKuliahList,
             'tahunAkademikAktif' => $tahunAkademikAktif,
             'activeTahunAkademikId' => $activeTahunAkademikId,
+            'tahunAkademikList' => $tahunAkademikList,
             'masterMkList' => $masterMkList,
             'dosenList' => $dosenList,
+        ]);
+    }
+
+    public function storeMahasiswa(Request $request, int|string $id): RedirectResponse
+    {
+        $mode = (string) $request->input('mode', 'single_new');
+        $requestedTaId = $request->filled('tahun_akademik_id') ? (int) $request->input('tahun_akademik_id') : null;
+        $angkatanKelasId = $this->resolveAngkatanKelasId($id, $request->input('angkatan_kelas_id'), $requestedTaId);
+
+        $redirectParams = ['kela' => $id];
+        if ($requestedTaId) {
+            $redirectParams['tahun_akademik_id'] = $requestedTaId;
+        }
+
+        if (! $angkatanKelasId) {
+            return redirect()->route('kelas.show', $redirectParams)->with('toast', [
+                'type' => 'error',
+                'title' => 'Gagal Menambahkan Mahasiswa',
+                'message' => 'Kelas ini belum terhubung ke angkatan pada tahun akademik yang dipilih.',
+            ]);
+        }
+
+        $payload = [];
+
+        if ($mode === 'existing') {
+            $validated = $request->validate([
+                'mahasiswa_ids' => ['required', 'array', 'min:1'],
+                'mahasiswa_ids.*' => ['integer'],
+            ], [
+                'mahasiswa_ids.required' => 'Pilih minimal satu mahasiswa untuk dimasukkan ke kelas.',
+                'mahasiswa_ids.min' => 'Pilih minimal satu mahasiswa untuk dimasukkan ke kelas.',
+            ]);
+            $payload['mahasiswa_ids'] = array_map('intval', $validated['mahasiswa_ids']);
+        } elseif ($mode === 'bulk_text') {
+            $validated = $request->validate([
+                'bulk_lines' => ['required', 'string'],
+            ], [
+                'bulk_lines.required' => 'Daftar mahasiswa wajib diisi (format: NIM, Nama Mahasiswa per baris).',
+            ]);
+
+            $lines = preg_split('/\r\n|\r|\n/', trim($validated['bulk_lines'])) ?: [];
+            $rows = [];
+            foreach ($lines as $line) {
+                $line = trim($line);
+                if ($line === '') {
+                    continue;
+                }
+
+                // Dukung pemisah tab (copy-paste Excel), titik koma, koma, atau pipa
+                if (str_contains($line, "\t")) {
+                    $parts = array_map('trim', explode("\t", $line));
+                } elseif (str_contains($line, ';')) {
+                    $parts = array_map('trim', explode(';', $line));
+                } elseif (str_contains($line, '|')) {
+                    $parts = array_map('trim', explode('|', $line));
+                } else {
+                    $parts = array_map('trim', explode(',', $line));
+                }
+
+                $nim = $parts[0] ?? '';
+                $nama = $parts[1] ?? '';
+
+                // Lewati baris header jika user ikut menyalin header (NIM, Nama Mahasiswa)
+                if (strtolower($nim) === 'nim' && str_contains(strtolower($nama), 'nama')) {
+                    continue;
+                }
+
+                if ($nim === '' || $nama === '') {
+                    continue;
+                }
+
+                $jenisRaw = strtolower($parts[2] ?? 'baru');
+                $jenis = in_array($jenisRaw, ['baru', 'transfer', 'asing'], true) ? $jenisRaw : 'baru';
+
+                $rows[] = [
+                    'nim' => $nim,
+                    'nama_mahasiswa' => $nama,
+                    'jenis_pendaftaran' => $jenis,
+                    'asal_sekolah_pt' => ($parts[3] ?? '') !== '' ? $parts[3] : null,
+                ];
+            }
+
+            if (empty($rows)) {
+                return redirect()->route('kelas.show', $redirectParams)->with('toast', [
+                    'type' => 'error',
+                    'title' => 'Format Data Tidak Valid',
+                    'message' => 'Tidak ditemukan baris valid. Gunakan format: NIM, Nama Mahasiswa (satu mahasiswa per baris).',
+                ]);
+            }
+
+            $payload['mahasiswa'] = $rows;
+        } else {
+            $validated = $request->validate([
+                'nim' => ['required', 'string', 'max:30'],
+                'nama_mahasiswa' => ['required', 'string', 'max:255'],
+                'jenis_pendaftaran' => ['nullable', 'in:baru,transfer,asing'],
+                'kewarganegaraan' => ['nullable', 'in:WNI,WNA'],
+                'negara' => ['nullable', 'string', 'max:255'],
+                'asal_sekolah_pt' => ['nullable', 'string', 'max:255'],
+            ], [
+                'nim.required' => 'NIM mahasiswa wajib diisi.',
+                'nama_mahasiswa.required' => 'Nama mahasiswa wajib diisi.',
+            ]);
+
+            $payload = [
+                'nim' => trim($validated['nim']),
+                'nama_mahasiswa' => trim($validated['nama_mahasiswa']),
+                'jenis_pendaftaran' => $validated['jenis_pendaftaran'] ?? 'baru',
+                'kewarganegaraan' => $validated['kewarganegaraan'] ?? 'WNI',
+                'negara' => ! empty($validated['negara']) ? trim($validated['negara']) : null,
+                'asal_sekolah_pt' => ! empty($validated['asal_sekolah_pt']) ? trim($validated['asal_sekolah_pt']) : null,
+            ];
+        }
+
+        $response = $this->akademikService->storeAngkatanKelasMahasiswa($angkatanKelasId, $payload);
+        $body = $response->json();
+
+        if ($response->successful() && ($body['success'] ?? true)) {
+            return redirect()->route('kelas.show', $redirectParams)->with('toast', [
+                'type' => 'success',
+                'title' => 'Mahasiswa Ditambahkan',
+                'message' => $body['message'] ?? 'Mahasiswa berhasil ditambahkan ke kelas.',
+            ]);
+        }
+
+        return redirect()->route('kelas.show', $redirectParams)->withInput()->with('toast', [
+            'type' => 'error',
+            'title' => 'Gagal Menambahkan Mahasiswa',
+            'message' => $this->extractErrorMessage($response, 'Gagal menambahkan mahasiswa ke kelas.'),
+        ]);
+    }
+
+    public function importMahasiswa(Request $request, int|string $id): RedirectResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx,csv,txt', 'max:10240'],
+        ], [
+            'file.required' => 'File Excel/CSV wajib dipilih.',
+            'file.mimes' => 'Format file harus .xlsx atau .csv.',
+        ]);
+
+        $requestedTaId = $request->filled('tahun_akademik_id') ? (int) $request->input('tahun_akademik_id') : null;
+        $angkatanKelasId = $this->resolveAngkatanKelasId($id, $request->input('angkatan_kelas_id'), $requestedTaId);
+
+        $redirectParams = ['kela' => $id];
+        if ($requestedTaId) {
+            $redirectParams['tahun_akademik_id'] = $requestedTaId;
+        }
+
+        if (! $angkatanKelasId) {
+            return redirect()->route('kelas.show', $redirectParams)->with('toast', [
+                'type' => 'error',
+                'title' => 'Gagal Import Mahasiswa',
+                'message' => 'Kelas ini belum terhubung ke angkatan pada tahun akademik yang dipilih.',
+            ]);
+        }
+
+        $response = $this->akademikService->importAngkatanKelasMahasiswa($angkatanKelasId, $request->file('file'));
+        $body = $response->json();
+
+        if ($response->successful() && ($body['success'] ?? true)) {
+            return redirect()->route('kelas.show', $redirectParams)->with('toast', [
+                'type' => 'success',
+                'title' => 'Import Mahasiswa Berhasil',
+                'message' => $body['message'] ?? 'Mahasiswa berhasil diimpor ke kelas.',
+            ]);
+        }
+
+        return redirect()->route('kelas.show', $redirectParams)->with('toast', [
+            'type' => 'error',
+            'title' => 'Gagal Import Mahasiswa',
+            'message' => $this->extractErrorMessage($response, 'Gagal mengimpor file mahasiswa.'),
+        ]);
+    }
+
+    public function downloadMahasiswaTemplate(): StreamedResponse
+    {
+        $headers = [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="template-mahasiswa-kelas.csv"',
+        ];
+
+        return response()->stream(function (): void {
+            $out = fopen('php://output', 'w');
+            if ($out === false) {
+                return;
+            }
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['nim', 'nama_mahasiswa', 'jenis_pendaftaran', 'asal_sekolah_pt', 'kewarganegaraan', 'negara']);
+            fputcsv($out, ['43326001', 'Budi Santoso', 'baru', 'SMAN 1 Semarang', 'WNI', '']);
+            fputcsv($out, ['43326002', 'Siti Aminah', 'baru', 'SMKN 7 Semarang', 'WNI', '']);
+            fclose($out);
+        }, 200, $headers);
+    }
+
+    public function destroyMahasiswa(Request $request, int|string $id, int|string $enrollmentId): RedirectResponse
+    {
+        $requestedTaId = $request->filled('tahun_akademik_id') ? (int) $request->input('tahun_akademik_id') : null;
+        $angkatanKelasId = $this->resolveAngkatanKelasId($id, $request->input('angkatan_kelas_id'), $requestedTaId);
+
+        $redirectParams = ['kela' => $id];
+        if ($requestedTaId) {
+            $redirectParams['tahun_akademik_id'] = $requestedTaId;
+        }
+
+        if (! $angkatanKelasId) {
+            return redirect()->route('kelas.show', $redirectParams)->with('toast', [
+                'type' => 'error',
+                'title' => 'Gagal Mengeluarkan Mahasiswa',
+                'message' => 'Kelas tidak terhubung dengan angkatan kelas.',
+            ]);
+        }
+
+        $response = $this->akademikService->deleteAngkatanKelasMahasiswa($angkatanKelasId, $enrollmentId);
+        $body = $response->json();
+
+        if ($response->successful() && ($body['success'] ?? true)) {
+            return redirect()->route('kelas.show', $redirectParams)->with('toast', [
+                'type' => 'success',
+                'title' => 'Berhasil Dihapus',
+                'message' => $body['message'] ?? 'Mahasiswa berhasil dikeluarkan dari kelas.',
+            ]);
+        }
+
+        return redirect()->route('kelas.show', $redirectParams)->with('toast', [
+            'type' => 'error',
+            'title' => 'Gagal Mengeluarkan Mahasiswa',
+            'message' => $this->extractErrorMessage($response, 'Gagal mengeluarkan mahasiswa dari kelas.'),
+        ]);
+    }
+
+    protected function resolveAngkatanKelasId(int|string $kelasId, mixed $submittedAkId, ?int &$requestedTaId): ?int
+    {
+        $angkatanKelasId = ! empty($submittedAkId) ? (int) $submittedAkId : null;
+
+        if (! $angkatanKelasId) {
+            $kelasResponse = $this->akademikService->getKelasById($kelasId, $requestedTaId ? ['tahun_akademik_id' => $requestedTaId] : []);
+            $kelasData = $kelasResponse->json('data') ?? [];
+            $requestedTaId ??= isset($kelasData['tahun_akademik_id']) ? (int) $kelasData['tahun_akademik_id'] : (isset($kelasData['tahun_akademik']['id']) ? (int) $kelasData['tahun_akademik']['id'] : null);
+            $angkatanKelasId = ! empty($kelasData['angkatan_kelas_id']) ? (int) $kelasData['angkatan_kelas_id'] : null;
+        }
+
+        return $angkatanKelasId;
+    }
+
+    public function syncMataKuliah(Request $request, int|string $id): RedirectResponse
+    {
+        $requestedTaId = $request->filled('tahun_akademik_id') ? (int) $request->input('tahun_akademik_id') : null;
+        $angkatanKelasId = $request->filled('angkatan_kelas_id') ? (int) $request->input('angkatan_kelas_id') : null;
+
+        if (! $angkatanKelasId) {
+            $kelasResponse = $this->akademikService->getKelasById($id, $requestedTaId ? ['tahun_akademik_id' => $requestedTaId] : []);
+            $kelasData = $kelasResponse->json('data') ?? [];
+            $requestedTaId ??= $kelasData['tahun_akademik_id'] ?? ($kelasData['tahun_akademik']['id'] ?? null);
+            $angkatanKelasId = $kelasData['angkatan_kelas_id'] ?? null;
+        }
+
+        if (! $angkatanKelasId) {
+            return back()->with('toast', [
+                'type' => 'error',
+                'title' => 'Gagal Menyinkronkan',
+                'message' => 'Kelas ini belum terhubung ke angkatan pada tahun akademik yang dipilih.',
+            ]);
+        }
+
+        $response = $this->akademikService->syncAngkatanKelasMataKuliah($angkatanKelasId);
+        $body = $response->json();
+
+        $redirectParams = ['kela' => $id];
+        if ($requestedTaId) {
+            $redirectParams['tahun_akademik_id'] = $requestedTaId;
+        }
+
+        if ($response->successful() && ($body['success'] ?? true)) {
+            return redirect()->route('kelas.show', $redirectParams)->with('toast', [
+                'type' => 'success',
+                'title' => 'Sinkronisasi Berhasil',
+                'message' => $body['message'] ?? 'Mata kuliah kelas berhasil disinkronkan dari kurikulum angkatan.',
+            ]);
+        }
+
+        return redirect()->route('kelas.show', $redirectParams)->with('toast', [
+            'type' => 'error',
+            'title' => 'Gagal Menyinkronkan',
+            'message' => $this->extractErrorMessage($response, 'Gagal menyinkronkan mata kuliah dari kurikulum.'),
         ]);
     }
 
@@ -331,97 +634,91 @@ class KelasController extends Controller
         $validated = $request->validate([
             'mata_kuliah_id' => ['required', 'integer'],
             'dosen_id' => ['nullable', 'integer'],
+            'tahun_akademik_id' => ['nullable', 'integer'],
+            'angkatan_kelas_id' => ['nullable', 'integer'],
         ], [
             'mata_kuliah_id.required' => 'Mata kuliah wajib dipilih.',
             'mata_kuliah_id.integer' => 'Pilihan mata kuliah tidak valid.',
             'dosen_id.integer' => 'Pilihan dosen tidak valid.',
         ]);
 
-        $kelasResponse = $this->akademikService->getKelasById($id);
-        $kelasData = $kelasResponse->json('data') ?? [];
-
-        $tahunAkademikId = $kelasData['tahun_akademik_id'] ?? ($kelasData['tahun_akademik']['id'] ?? null);
-        $angkatanKelasId = $kelasData['angkatan_kelas_id'] ?? null;
-
-        if (! $tahunAkademikId) {
-            $taResponse = $this->akademikService->getTahunAkademikList();
-            $taList = $taResponse->json('data') ?? [];
-            if (is_array($taList)) {
-                $activeTa = collect($taList)->firstWhere('is_active', true);
-                $tahunAkademikId = $activeTa['id'] ?? ($taList[0]['id'] ?? 1);
-            } else {
-                $tahunAkademikId = 1;
-            }
-        }
+        $requestedTaId = ! empty($validated['tahun_akademik_id']) ? (int) $validated['tahun_akademik_id'] : null;
+        $angkatanKelasId = ! empty($validated['angkatan_kelas_id']) ? (int) $validated['angkatan_kelas_id'] : null;
 
         if (! $angkatanKelasId) {
-            $akResponse = $this->akademikService->getAngkatanKelasList(['kelas_id' => $id, 'tahun_akademik_id' => $tahunAkademikId]);
+            $kelasResponse = $this->akademikService->getKelasById($id, $requestedTaId ? ['tahun_akademik_id' => $requestedTaId] : []);
+            $kelasData = $kelasResponse->json('data') ?? [];
+            $requestedTaId ??= $kelasData['tahun_akademik_id'] ?? ($kelasData['tahun_akademik']['id'] ?? null);
+            $angkatanKelasId = $kelasData['angkatan_kelas_id'] ?? null;
+        }
+
+        if (! $angkatanKelasId && $requestedTaId) {
+            $akResponse = $this->akademikService->getAngkatanKelasList(['kelas_id' => $id, 'tahun_akademik_id' => $requestedTaId]);
             $akList = $akResponse->json('data') ?? [];
             if (is_array($akList) && ! empty($akList[0]['id'])) {
-                $angkatanKelasId = $akList[0]['id'];
-            } else {
-                $angkatanKelasId = (int) $id;
+                $angkatanKelasId = (int) $akList[0]['id'];
             }
         }
 
         $dosenId = ! empty($validated['dosen_id']) ? (int) $validated['dosen_id'] : null;
         $mkId = (int) $validated['mata_kuliah_id'];
 
-        $enrollmentPayload = [
-            'tahun_akademik_id' => (int) $tahunAkademikId,
-            'mata_kuliah_id' => $mkId,
-            'dosen_id' => $dosenId,
-        ];
+        $redirectParams = $request->filled('tahun_akademik_id')
+            ? ['kela' => $id, 'tahun_akademik_id' => (int) $validated['tahun_akademik_id']]
+            : ['kela' => $id];
 
-        $enrollmentRes = $this->akademikService->createEnrollmentMataKuliah($enrollmentPayload);
-        $enrollmentData = $enrollmentRes->json('data') ?? [];
-        $enrollmentId = $enrollmentData['id'] ?? time();
+        if ($angkatanKelasId) {
+            $assignRes = $this->akademikService->storeAngkatanKelasMataKuliah($angkatanKelasId, [
+                'mata_kuliah_id' => $mkId,
+                'dosen_id' => $dosenId,
+            ]);
+            $body = $assignRes->json();
 
-        $akLinkPayload = [
-            'enrollment_mata_kuliah_id' => (int) $enrollmentId,
-            'angkatan_kelas_id' => (int) $angkatanKelasId,
-            'dosen_id' => $dosenId,
-        ];
+            if ($assignRes->successful() && ($body['success'] ?? true)) {
+                return redirect()->route('kelas.show', $redirectParams)->with('toast', [
+                    'type' => 'success',
+                    'title' => 'Berhasil Ditambahkan',
+                    'message' => $body['message'] ?? 'Mata kuliah dan dosen pengampu berhasil ditugaskan ke kelas.',
+                ]);
+            }
 
-        $akLinkRes = $this->akademikService->createMataKuliahAngkatanKelas($akLinkPayload);
-        $akLinkData = $akLinkRes->json('data') ?? [];
-        $mkAkId = $akLinkData['id'] ?? time();
+            // Fallback kompatibilitas jika endpoint atomic belum tersedia di target API
+            if ($assignRes->status() === 404 && $requestedTaId) {
+                $enrollmentRes = $this->akademikService->createEnrollmentMataKuliah([
+                    'tahun_akademik_id' => (int) $requestedTaId,
+                    'mata_kuliah_id' => $mkId,
+                    'dosen_id' => $dosenId,
+                ]);
+                $enrollmentId = $enrollmentRes->json('data.id');
 
-        // Local session storage for resilience
-        $masterMkRes = $this->akademikService->getMataKuliahById($mkId);
-        $mkDetail = $masterMkRes->json('data') ?? [];
+                if ($enrollmentRes->successful() && $enrollmentId) {
+                    $akLinkRes = $this->akademikService->createMataKuliahAngkatanKelas([
+                        'enrollment_mata_kuliah_id' => (int) $enrollmentId,
+                        'angkatan_kelas_id' => (int) $angkatanKelasId,
+                        'dosen_id' => $dosenId,
+                    ]);
 
-        $dosenName = '-';
-        if ($dosenId) {
-            $userRes = $this->akademikService->getUserById($dosenId);
-            $uData = $userRes->json('data') ?? [];
-            $dosenName = $uData['name'] ?? ($uData['nama'] ?? ('Dosen #'.$dosenId));
+                    if ($akLinkRes->successful()) {
+                        return redirect()->route('kelas.show', $redirectParams)->with('toast', [
+                            'type' => 'success',
+                            'title' => 'Berhasil Ditambahkan',
+                            'message' => 'Mata kuliah dan dosen pengampu berhasil ditugaskan ke kelas.',
+                        ]);
+                    }
+                }
+            }
+
+            return back()->withInput()->with('toast', [
+                'type' => 'error',
+                'title' => 'Gagal Menugaskan Mata Kuliah',
+                'message' => $this->extractErrorMessage($assignRes, 'Gagal menambahkan mata kuliah ke kelas.'),
+            ]);
         }
 
-        $customMk = session('custom_kelas_mk_list', []);
-        $customMk[$id][] = [
-            'id' => $mkId,
-            'mata_kuliah_angkatan_kelas_id' => $mkAkId,
-            'enrollment_mata_kuliah_id' => $enrollmentId,
-            'angkatan_kelas_id' => $angkatanKelasId,
-            'kode' => $mkDetail['kode_mata_kuliah'] ?? ($mkDetail['kode'] ?? ('MK-'.$mkId)),
-            'kode_mk' => $mkDetail['kode_mata_kuliah'] ?? ($mkDetail['kode'] ?? ('MK-'.$mkId)),
-            'kode_mata_kuliah' => $mkDetail['kode_mata_kuliah'] ?? ($mkDetail['kode'] ?? ('MK-'.$mkId)),
-            'nama' => $mkDetail['nama_mata_kuliah'] ?? ($mkDetail['nama'] ?? ('Mata Kuliah #'.$mkId)),
-            'nama_mk' => $mkDetail['nama_mata_kuliah'] ?? ($mkDetail['nama'] ?? ('Mata Kuliah #'.$mkId)),
-            'nama_mata_kuliah' => $mkDetail['nama_mata_kuliah'] ?? ($mkDetail['nama'] ?? ('Mata Kuliah #'.$mkId)),
-            'sks' => $mkDetail['sks'] ?? 2,
-            'tahun_akademik_id' => (int) $tahunAkademikId,
-            'dosen_id' => $dosenId,
-            'dosen' => $dosenName,
-            'dosen_pengampu' => $dosenName,
-        ];
-        session(['custom_kelas_mk_list' => $customMk]);
-
-        return redirect()->route('kelas.show', $id)->with('toast', [
-            'type' => 'success',
-            'title' => 'Berhasil Ditambahkan',
-            'message' => 'Mata kuliah dan dosen pengampu berhasil ditugaskan ke kelas.',
+        return back()->withInput()->with('toast', [
+            'type' => 'error',
+            'title' => 'Kelas Tidak Terdaftar pada Tahun Akademik',
+            'message' => 'Data angkatan kelas untuk tahun akademik terpilih tidak ditemukan.',
         ]);
     }
 
@@ -435,56 +732,47 @@ class KelasController extends Controller
         ]);
 
         $dosenId = ! empty($validated['dosen_id']) ? (int) $validated['dosen_id'] : null;
+        $mkAkId = ! empty($validated['mata_kuliah_angkatan_kelas_id'])
+            ? (int) $validated['mata_kuliah_angkatan_kelas_id']
+            : null;
 
-        $payload = [
-            'tahun_akademik_id' => (int) $validated['tahun_akademik_id'],
-            'mata_kuliah_id' => (int) $validated['mata_kuliah_id'],
-            'dosen_id' => $dosenId,
-        ];
-
-        $this->akademikService->updateEnrollmentMataKuliah($enrollmentId, $payload);
-
-        if (! empty($validated['mata_kuliah_angkatan_kelas_id'])) {
-            try {
-                $this->akademikService->updateMataKuliahAngkatanKelas($validated['mata_kuliah_angkatan_kelas_id'], [
-                    'dosen_id' => $dosenId,
-                ]);
-            } catch (\Throwable $e) {
-            }
+        if ($mkAkId) {
+            // Update HANYA dosen kelas ini agar tidak menimpa dosen kelas paralel lain
+            $response = $this->akademikService->updateMataKuliahAngkatanKelasDosen($mkAkId, [
+                'dosen_id' => $dosenId,
+            ]);
+        } else {
+            $response = $this->akademikService->updateEnrollmentMataKuliah($enrollmentId, [
+                'tahun_akademik_id' => (int) $validated['tahun_akademik_id'],
+                'mata_kuliah_id' => (int) $validated['mata_kuliah_id'],
+                'dosen_id' => $dosenId,
+            ]);
         }
 
-        // Update local session
-        $dosenName = '-';
-        if ($dosenId) {
-            $userRes = $this->akademikService->getUserById($dosenId);
-            $uData = $userRes->json('data') ?? [];
-            $dosenName = $uData['name'] ?? ($uData['nama'] ?? ('Dosen #'.$dosenId));
+        $body = $response->json();
+
+        if (! $response->successful() || ! ($body['success'] ?? true)) {
+            return back()->with('toast', [
+                'type' => 'error',
+                'title' => 'Gagal Memperbarui Dosen',
+                'message' => $this->extractErrorMessage($response, 'Dosen pengampu mata kuliah gagal diperbarui.'),
+            ]);
         }
 
-        $customMk = session('custom_kelas_mk_list', []);
-        if (isset($customMk[$id])) {
-            foreach ($customMk[$id] as &$item) {
-                if ((string) ($item['enrollment_mata_kuliah_id'] ?? '') === (string) $enrollmentId) {
-                    $item['dosen_id'] = $dosenId;
-                    $item['dosen'] = $dosenName;
-                    $item['dosen_pengampu'] = $dosenName;
-                }
-            }
-            session(['custom_kelas_mk_list' => $customMk]);
+        if ($mkAkId) {
+            $sessionUpdates = session('kelas_mk_updates', []);
+            unset($sessionUpdates[(string) $mkAkId]);
+            session(['kelas_mk_updates' => $sessionUpdates]);
         }
 
-        $sessionUpdates = session('kelas_mk_updates', []);
-        $sessionUpdates[$enrollmentId] = [
-            'dosen_id' => $dosenId,
-            'dosen_pengampu' => $dosenName,
-            'dosen' => $dosenName,
-        ];
-        session(['kelas_mk_updates' => $sessionUpdates]);
+        $redirectParams = $request->filled('redirect_tahun_akademik_id')
+            ? ['kela' => $id, 'tahun_akademik_id' => (int) $request->input('redirect_tahun_akademik_id')]
+            : ['kela' => $id];
 
-        return redirect()->route('kelas.show', $id)->with('toast', [
+        return redirect()->route('kelas.show', $redirectParams)->with('toast', [
             'type' => 'success',
             'title' => 'Berhasil Diperbarui',
-            'message' => 'Dosen pengampu mata kuliah berhasil diperbarui.',
+            'message' => $body['message'] ?? 'Dosen pengampu mata kuliah untuk kelas ini berhasil diperbarui.',
         ]);
     }
 

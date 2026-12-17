@@ -164,6 +164,51 @@
             </span>
         @endif
     </div>
+
+    @if(!empty($dosenClasses))
+    <div class="space-y-3">
+        <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-gray-900 tracking-tight">Kelas &amp; Mata Kuliah yang Anda Ampu</h2>
+            <span class="text-xs font-semibold text-gray-500">{{ count($dosenClasses) }} Kelas</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            @foreach($dosenClasses as $dc)
+                @php
+                    $dcMkAkId = $dc['mata_kuliah_angkatan_kelas_id'] ?? null;
+                    $dcMkNama = $dc['nama_mata_kuliah'] ?? '-';
+                    $dcMkKode = $dc['kode_mata_kuliah'] ?? '-';
+                    $dcKelas = $dc['nama_kelas'] ?? '-';
+                    $dcTa = trim(($dc['tahun_akademik'] ?? '').' '.($dc['semester'] ?? ''));
+                    $dcMhsCount = (int) ($dc['jumlah_mahasiswa'] ?? 0);
+                    $dcNilaiCount = (int) ($dc['jumlah_nilai_terisi'] ?? 0);
+                @endphp
+                <div class="bg-white rounded-2xl border border-gray-200/90 p-4 shadow-xs flex flex-col justify-between gap-3">
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold bg-primary/10 text-primary font-mono">{{ $dcKelas }}</span>
+                            <span class="text-[11px] font-semibold text-gray-500">{{ $dcTa ?: '-' }}</span>
+                        </div>
+                        <p class="text-xs font-bold text-gray-900 pt-1">{{ $dcMkNama }}</p>
+                        <p class="text-[11px] font-mono text-gray-500">{{ $dcMkKode }} · {{ $dc['sks'] ?? 0 }} SKS</p>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 pt-2 border-t border-gray-100">
+                        <span class="text-[11px] font-semibold text-gray-600">
+                            Nilai terisi: <strong class="text-emerald-700">{{ $dcNilaiCount }}/{{ $dcMhsCount }}</strong>
+                        </span>
+                        @if($dcMkAkId && Route::has('nilai-mahasiswa.batch-form'))
+                            <a
+                                href="{{ route('nilai-mahasiswa.batch-form', $dcMkAkId) }}"
+                                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-primary hover:bg-additional text-white text-[11px] font-bold transition"
+                            >
+                                Input Nilai Kelas
+                            </a>
+                        @endif
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    </div>
+    @endif
     @endif
 
     <!-- Alert Flash for Import Errors / Warnings -->
@@ -628,7 +673,7 @@
                             $cMk = $mkItem['enrollment_mata_kuliah']['mata_kuliah']['nama_mata_kuliah'] ?? 'Mata Kuliah';
                             $cKode = $mkItem['enrollment_mata_kuliah']['mata_kuliah']['kode_mata_kuliah'] ?? '';
                             $cKelas = $mkItem['angkatan_kelas']['kelas']['kelas'] ?? ($mkItem['angkatan_kelas']['kelas']['nama_kelas'] ?? 'Kelas');
-                            $cDosen = $mkItem['dosen']['nama'] ?? ($mkItem['enrollment_mata_kuliah']['dosen']['nama'] ?? null);
+                            $cDosen = $mkItem['dosen']['name'] ?? ($mkItem['dosen']['nama'] ?? ($mkItem['enrollment_mata_kuliah']['dosen']['name'] ?? ($mkItem['enrollment_mata_kuliah']['dosen']['nama'] ?? null)));
                         @endphp
                         <option value="{{ $cId }}">{{ $cKode ? "[$cKode] " : '' }}{{ $cMk }} (Kelas: {{ $cKelas }}){{ $cDosen ? ' - Dosen: '.$cDosen : '' }}</option>
                     @endforeach
@@ -710,7 +755,7 @@
                             $cMk = $item['enrollment_mata_kuliah']['mata_kuliah']['nama_mata_kuliah'] ?? 'Mata Kuliah';
                             $cKode = $item['enrollment_mata_kuliah']['mata_kuliah']['kode_mata_kuliah'] ?? '';
                             $cKelas = $item['angkatan_kelas']['kelas']['kelas'] ?? ($item['angkatan_kelas']['kelas']['nama_kelas'] ?? 'Kelas');
-                            $cDosen = $item['dosen']['nama'] ?? ($item['enrollment_mata_kuliah']['dosen']['nama'] ?? null);
+                            $cDosen = $item['dosen']['name'] ?? ($item['dosen']['nama'] ?? ($item['enrollment_mata_kuliah']['dosen']['name'] ?? ($item['enrollment_mata_kuliah']['dosen']['nama'] ?? null)));
                         @endphp
                         <option value="{{ $cId }}">{{ $cKode ? "[$cKode] " : '' }}{{ $cMk }} - Kelas {{ $cKelas }}{{ $cDosen ? ' (Dosen: '.$cDosen.')' : '' }}</option>
                     @endforeach
