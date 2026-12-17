@@ -137,8 +137,8 @@
                         <p class="sidebar-text text-[11px] font-bold uppercase tracking-wider text-white/50">Akreditasi & SPMI</p>
                     </div>
 
-                    {{-- 1. Project Akreditasi (Admin & Kaprodi) --}}
-                    @if (($isAdminRole || $isKaprodiRole) && Route::has('kaprodi.project'))
+                    {{-- Project Akreditasi (Administrator) --}}
+                    @if ($isAdminRole && Route::has('kaprodi.project'))
                     <div>
                         <a href="{{ route('kaprodi.project') }}"
                             class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs('kaprodi.project*') ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
@@ -147,32 +147,6 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5M9 11.25v1.5M12 9v3.75m3-6v6" />
                             </svg>
                             <span class="sidebar-text truncate">Project Akreditasi</span>
-                        </a>
-                    </div>
-                    @endif
-
-                    @if ($isKaprodiRole && Route::has('kaprodi.assessments'))
-                    <div>
-                        <a href="{{ route('kaprodi.assessments') }}"
-                            class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs('kaprodi.assessment*') ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
-                            title="Penilaian Indikator">
-                            <svg class="w-6 h-6 shrink-0 text-white/90 group-hover:text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12m-12 5.25h12m-12 5.25h12M3.75 6.75h.008v.008H3.75V6.75zm0 5.25h.008v.008H3.75V12zm0 5.25h.008v.008H3.75v-.008z" />
-                            </svg>
-                            <span class="sidebar-text truncate">Penilaian Indikator</span>
-                        </a>
-                    </div>
-                    @endif
-
-                    @if ($isKaprodiRole && Route::has('kaprodi.narasi'))
-                    <div>
-                        <a href="{{ route('kaprodi.narasi') }}"
-                            class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs('kaprodi.narasi*') ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
-                            title="Pengaturan Narasi">
-                            <svg class="w-6 h-6 shrink-0 text-white/90 group-hover:text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
-                            </svg>
-                            <span class="sidebar-text truncate">Pengaturan Narasi</span>
                         </a>
                     </div>
                     @endif
@@ -291,78 +265,71 @@
                         </a>
                     </div>
 
-                @else
-                        {{-- Urutan Role Kaprodi:
-                             1. Project Akreditasi
-                             2. Plotting Tim Akreditasi
-                             3. Evidence SPMI
-                             4. Laporan Akhir
-                        --}}
-                        {{-- 2. Plotting Tim Akreditasi (Kaprodi) --}}
-                        @if (Route::has('kaprodi.plotting'))
-                        <div>
-                            <a href="{{ route('kaprodi.plotting') }}"
-                                class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs('kaprodi.plotting*') ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
-                                title="Plotting Tim Akreditasi">
-                                <svg class="w-6 h-6 shrink-0 text-white/90 group-hover:text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z" />
-                                </svg>
-                                <span class="sidebar-text truncate">Plotting Tim Akreditasi</span>
-                            </a>
-                        </div>
-                        @endif
+                    @elseif ($isKaprodiRole)
+                        @php
+                            $kaprodiGroups = [
+                                [
+                                    'id' => 'submenu-alur-akreditasi',
+                                    'label' => 'Alur Akreditasi',
+                                    'icon' => 'M4 6h16M4 12h16M4 18h16',
+                                    'links' => [
+                                        ['kaprodi.project', 'Project Akreditasi', ['kaprodi.project*']],
+                                        ['kaprodi.plotting', 'Plotting Tim Akreditasi', ['kaprodi.plotting*']],
+                                        ['kaprodi.narasi', 'Pengaturan Narasi', ['kaprodi.narasi*']],
+                                        ['validasi-monitoring.index', 'Validasi & Monitoring', ['validasi-monitoring.*']],
+                                        ['kaprodi.assessments', 'Penilaian Indikator', ['kaprodi.assessment*', 'reviewer.assessment-detail', 'reviewer.assessments', 'reviewer.review-summary']],
+                                        ['laporan-akhir.index', 'Laporan Akhir', ['laporan-akhir.*']],
+                                    ],
+                                ],
+                                [
+                                    'id' => 'submenu-dokumen-spmi',
+                                    'label' => 'Dokumen SPMI',
+                                    'icon' => 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8m-6-6v6h6m-6-6 6 6M8 13h8m-8 4h8',
+                                    'links' => [
+                                        ['spmi.evidence', 'Evidence SPMI', ['spmi.evidence*']],
+                                        ['spmi.overview', 'Overview Dokumen', ['spmi.overview*']],
+                                    ],
+                                ],
+                            ];
+                        @endphp
 
-                        {{-- Validasi & Monitoring Formulir --}}
-                        @if (Route::has('validasi-monitoring.index'))
-                        <div>
-                            <a href="{{ route('validasi-monitoring.index') }}"
-                                class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs('validasi-monitoring.*') ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
-                                title="Validasi & Monitoring">
-                                <svg class="w-6 h-6 shrink-0 text-white/90 group-hover:text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 12l4 4L19 6" />
-                                </svg>
-                                <span class="sidebar-text truncate">Validasi &amp; Monitoring</span>
-                            </a>
-                        </div>
-                        @endif
+                        @foreach ($kaprodiGroups as $group)
+                            @php
+                                $links = array_filter($group['links'], fn (array $link): bool => Route::has($link[0]));
+                                $active = collect($links)->contains(fn (array $link): bool => request()->routeIs(...$link[2]));
+                            @endphp
+                            @continue($links === [])
+                            <div>
+                                <button type="button"
+                                    data-target="{{ $group['id'] }}"
+                                    aria-controls="{{ $group['id'] }}"
+                                    aria-expanded="{{ $active ? 'true' : 'false' }}"
+                                    title="{{ $group['label'] }}"
+                                    class="sidebar-link submenu-toggle-btn flex w-full cursor-pointer items-center justify-between gap-3.5 rounded-2xl px-3.5 py-3 text-sm font-semibold transition-colors {{ $active ? 'bg-white/15 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white' }}">
+                                    <span class="flex min-w-0 items-center gap-3.5">
+                                        <svg aria-hidden="true" class="h-6 w-6 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="{{ $group['icon'] }}" />
+                                        </svg>
+                                        <span class="sidebar-text truncate">{{ $group['label'] }}</span>
+                                    </span>
+                                    <svg aria-hidden="true" class="submenu-chevron sidebar-chevron h-4 w-4 shrink-0 text-white/60 transition-transform {{ $active ? 'rotate-180' : '' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
+                                    </svg>
+                                </button>
 
-                        {{-- 3. Evidence SPMI --}}
-                        <div>
-                            <a href="{{ route('spmi.evidence') }}"
-                                class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs('spmi.evidence*') ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
-                                title="Evidence SPMI">
-                                <svg class="w-6 h-6 shrink-0 text-white/90 group-hover:text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                </svg>
-                                <span class="sidebar-text truncate">Evidence SPMI</span>
-                            </a>
-                        </div>
-
-                        {{-- 4. Overview Dokumen Asesor --}}
-                        @if (Route::has('spmi.overview'))
-                        <div>
-                            <a href="{{ route('spmi.overview') }}"
-                                class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs('spmi.overview*') ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
-                                title="Overview Dokumen Asesor">
-                                <svg class="w-6 h-6 shrink-0 text-white/90 group-hover:text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
-                                </svg>
-                                <span class="sidebar-text truncate">Overview Dokumen</span>
-                            </a>
-                        </div>
-                        @endif
-
-                        {{-- 5. Laporan Akhir --}}
-                        <div>
-                            <a href="{{ route('laporan-akhir.index') }}"
-                                class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs('laporan-akhir.*') ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
-                                title="Laporan Akhir">
-                                <svg class="w-6 h-6 shrink-0 text-white/90 group-hover:text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-                                </svg>
-                                <span class="sidebar-text truncate">Laporan Akhir</span>
-                            </a>
-                        </div>
+                                <div id="{{ $group['id'] }}" data-is-active="{{ $active ? 'true' : 'false' }}"
+                                    class="submenu-container space-y-1.5 py-1 pl-10 pr-2 {{ $active ? '' : 'hidden' }}">
+                                    @foreach ($links as [$route, $label, $patterns])
+                                        @php $linkActive = request()->routeIs(...$patterns); @endphp
+                                        <a href="{{ route($route) }}" @if ($linkActive) aria-current="page" @endif
+                                            class="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors {{ $linkActive ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white' }}">
+                                            <span aria-hidden="true" class="h-1.5 w-1.5 shrink-0 rounded-full {{ $linkActive ? 'bg-secondary' : 'bg-white/40' }}"></span>
+                                            <span>{{ $label }}</span>
+                                        </a>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endforeach
                     @endif
 
                     {{-- ============================================================== --}}
