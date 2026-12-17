@@ -22,7 +22,7 @@ class KerjaSamaTest extends TestCase
                         'jenis_dokumen' => 'MoU',
                         'tanggal_mulai' => '2025-01-01',
                         'tanggal_selesai' => '2027-12-31',
-                        'status' => 'Aktif',
+                        'status' => 'aktif',
                     ]],
                     'from' => 1,
                     'to' => 1,
@@ -36,7 +36,7 @@ class KerjaSamaTest extends TestCase
         $response = $this->withSession(['access_token' => 'test-token'])
             ->get(route('kerja-sama.index', [
                 'search' => 'IoT',
-                'status' => 'Aktif',
+                'status' => 'aktif',
                 'tingkat' => 'Nasional',
                 'page' => 1,
             ]));
@@ -47,7 +47,8 @@ class KerjaSamaTest extends TestCase
             ->assertSee('PT Teknologi Indonesia')
             ->assertSee('MoU')
             ->assertSee('2025–2027')
-            ->assertSee('Aktif')
+            ->assertSee('aktif')
+            ->assertSee('text-emerald-600', false)
             ->assertSee('id="kerja-sama-table"', false)
             ->assertSee('href="'.route('kerja-sama.edit', 5).'"', false)
             ->assertSee('action="'.route('kerja-sama.destroy', 5).'"', false)
@@ -65,7 +66,7 @@ class KerjaSamaTest extends TestCase
             return $request->method() === 'GET'
                 && str_starts_with($request->url(), 'https://tridharma.fayra.my.id/api/kerja-sama?')
                 && ($query['search'] ?? null) === 'IoT'
-                && ($query['status'] ?? null) === 'Aktif'
+                && ($query['status'] ?? null) === 'aktif'
                 && ($query['tingkat'] ?? null) === 'Nasional'
                 && (int) ($query['page'] ?? 0) === 1;
         });
@@ -166,7 +167,7 @@ class KerjaSamaTest extends TestCase
                     'bukti_dokumen' => 'https://example.test/mou.pdf',
                     'tanggal_mulai' => '2025-01-01',
                     'tanggal_selesai' => '2027-12-31',
-                    'status' => 'Aktif',
+                    'status' => 'aktif',
                 ],
             ]),
             'https://tridharma.fayra.my.id/api/kerja-sama?*' => Http::response([
@@ -220,7 +221,7 @@ class KerjaSamaTest extends TestCase
                 'tanggal_selesai' => '2027-12-31',
                 'bukti_dokumen' => 'https://example.test/mou.pdf',
                 'nomor_dokumen' => 'KS/001/2025',
-                'status' => 'Aktif',
+                'status' => 'aktif',
             ]);
 
         $response->assertRedirect(route('kerja-sama.index'));
@@ -257,7 +258,7 @@ class KerjaSamaTest extends TestCase
                 'tanggal_selesai' => '2027-12-31',
                 'bukti_dokumen' => 'https://example.test/mou.pdf',
                 'nomor_dokumen' => 'KS/001/2025',
-                'status' => 'Aktif',
+                'status' => 'aktif',
             ]);
 
         $response->assertRedirect(route('kerja-sama.index'));
@@ -286,7 +287,7 @@ class KerjaSamaTest extends TestCase
                     'nomor_dokumen' => 'KS/001/2025',
                     'bentuk_kegiatan' => 'Penelitian bersama',
                     'bukti_dokumen' => 'https://example.test/Mou_Kerja_Sama.pdf',
-                    'status' => 'Aktif',
+                    'status' => 'aktif',
                 ],
             ]),
         ]);

@@ -22,8 +22,9 @@
     $status = $cooperation['status'] ?? '-';
     $statusClass = match (strtolower((string) $status)) {
         'aktif' => 'bg-emerald-600',
-        'sedang proses' => 'bg-amber-500',
-        'non-aktif' => 'bg-red-600',
+        'selesai' => 'bg-blue-800',
+        'nonaktif' => 'bg-red-600',
+        'kedaluwarsa' => 'bg-gray-500',
         default => 'bg-gray-500',
     };
     $startDate = $cooperation['tanggal_mulai'] ?? null;
