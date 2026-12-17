@@ -25,8 +25,10 @@ use App\Http\Controllers\KerjaSamaController;
 use App\Http\Controllers\KurikulumController;
 use App\Http\Controllers\LaporanAkhirController;
 use App\Http\Controllers\LuaranController;
+use App\Http\Controllers\LulusanController;
 use App\Http\Controllers\MahasiswaController;
 use App\Http\Controllers\MataKuliahController;
+use App\Http\Controllers\MitraController;
 use App\Http\Controllers\NilaiMahasiswaController;
 use App\Http\Controllers\PendidikanController;
 use App\Http\Controllers\PenelitianPkmController;
@@ -44,7 +46,6 @@ use App\Http\Controllers\UppsController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\ValidasiMonitoringController;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\MitraController;
 
 Route::get('/', function () {
     if (session()->has('access_token')) {
@@ -247,6 +248,11 @@ Route::middleware('auth.akademik')->group(function () {
     Route::put('/mahasiswa/{mahasiswa}/status/{statusId}', [MahasiswaController::class, 'updateStatus'])->name('mahasiswa.status.update');
     Route::delete('/mahasiswa/{mahasiswa}/status/{statusId}', [MahasiswaController::class, 'destroyStatus'])->name('mahasiswa.status.destroy');
     Route::resource('kegiatan-mahasiswa', KegiatanMahasiswaController::class);
+    Route::get('/lulusan/dashboard', [LulusanController::class, 'dashboard'])->name('lulusan.dashboard');
+    Route::get('/lulusan', [LulusanController::class, 'index'])->name('lulusan.index');
+    Route::get('/lulusan/{id}/edit', [LulusanController::class, 'edit'])->name('lulusan.edit');
+    Route::put('/lulusan/{id}', [LulusanController::class, 'update'])->name('lulusan.update');
+    Route::get('/lulusan/{nim}', [LulusanController::class, 'show'])->name('lulusan.show');
 
     Route::get('/kemahasiswaan/jenis-prestasi', [MahasiswaController::class, 'jenisPrestasi'])->name('kemahasiswaan.jenis-prestasi.index');
     Route::post('/kemahasiswaan/jenis-prestasi', [MahasiswaController::class, 'storeJenisPrestasi'])->name('kemahasiswaan.jenis-prestasi.store');
