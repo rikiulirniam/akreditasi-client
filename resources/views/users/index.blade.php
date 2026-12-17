@@ -49,6 +49,7 @@
             </div>
 
             <!-- Create User Action Button -->
+            @haspermission('user.create')
             <div>
                 <button 
                     type="button" 
@@ -61,6 +62,7 @@
                     Tambah Pengguna
                 </button>
             </div>
+            @endhaspermission
         </div>
 
         <x-table>
@@ -101,6 +103,7 @@
                     </x-table.cell>
                     <x-table.cell class="w-28">
                         <div class="flex items-center justify-end gap-3">
+                            @haspermission('user.update')
                             <button 
                                 type="button" 
                                 class="edit-user-btn text-[#F59E0B] hover:text-[#D97706] transition p-1 cursor-pointer"
@@ -113,6 +116,8 @@
                             >
                                 <x-icon.edit class="w-5 h-5" />
                             </button>
+                            @endhaspermission
+                            @haspermission('user.delete')
                             <button 
                                 type="button" 
                                 class="text-[#DC2626] hover:text-[#B91C1C] transition p-1 cursor-pointer"
@@ -124,6 +129,10 @@
                             >
                                 <x-icon.delete class="w-5 h-5" />
                             </button>
+                            @endhaspermission
+                            @if(!Gate::allows('user.update') && !Gate::allows('user.delete'))
+                                <span class="text-[11px] text-gray-400 italic">Hanya Lihat</span>
+                            @endif
                         </div>
                     </x-table.cell>
                 </x-table.row>
