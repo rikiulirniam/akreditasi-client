@@ -213,6 +213,23 @@ class TridharmaPagesTest extends TestCase
             && $request->hasHeader('Authorization', 'Bearer test-token'));
     }
 
+    public function test_luaran_link_accepts_url_embedded_in_doi_prefixed_tautan(): void
+    {
+        Http::fake([
+            self::API.'/luaran*' => Http::response($this->paginated([[
+                'id_luaran' => 3,
+                'nama_jurnal' => 'IEEE Transactions on Industrial Informatics',
+                'tautan_jurnal' => 'DOI: https://doi.org/10.1109/TII.2026.3129841',
+                'dosen' => ['nama_dosen' => 'Dr. Penulis'],
+            ]])),
+        ]);
+
+        $this->withSession(['access_token' => 'test-token'])
+            ->get(route('luaran.index'))
+            ->assertOk()
+            ->assertSee('href="https://doi.org/10.1109/TII.2026.3129841"', false);
+    }
+
     public function test_luaran_hki_tab_uses_hki_columns_and_ignores_unsafe_links(): void
     {
         Http::fake([
