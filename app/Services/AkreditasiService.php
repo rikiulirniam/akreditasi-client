@@ -386,7 +386,7 @@ class AkreditasiService
     }
 
     /**
-     * Mengambil hierarki instrumen aktif LAM-INFOKOM 2.1 TRK.
+     * Mengambil hierarki instrumen aktif LAM-INFOKOM 2.1 Sarjana.
      */
     public function getActiveStaticInstrumen(): Response
     {
@@ -640,6 +640,14 @@ class AkreditasiService
     }
 
     /**
+     * Mengambil daftar indikator milik instrumen project (bukan master indikator global).
+     */
+    public function getProjectIndicators(int|string $projectId): Response
+    {
+        return $this->get("/projects/{$projectId}/indicators");
+    }
+
+    /**
      * Mengambil ringkasan komposit project akreditasi dalam satu request.
      */
     public function getProjectCompositeOverview(int|string $id): Response
@@ -648,7 +656,17 @@ class AkreditasiService
     }
 
     /**
+     * Mengambil ringkasan data akreditasi (mahasiswa, dosen, dan tridharma).
+     */
+    public function getDataSummary(int|string $projectId): Response
+    {
+        return $this->get("/projects/{$projectId}/data-summary");
+    }
+
+    /**
      * Mengambil template narasi subkriteria dari data live backend.
+     *
+     * @deprecated: gunakan getIndikatorNarrativeTemplate() untuk kontrak per indikator.
      */
     public function getSubkriteriaNarrativeTemplate(int|string $projectId, int|string $subkriteriaId): Response
     {
@@ -658,11 +676,62 @@ class AkreditasiService
     /**
      * Menyimpan narasi subkriteria. Payload diteruskan tanpa mengubah struktur API.
      *
+     * @deprecated: gunakan updateIndikatorNarrative() dengan payload narasi PIC saja.
+     *
      * @param  array<string, mixed>  $data
      */
     public function updateSubkriteriaNarrative(int|string $projectId, int|string $subkriteriaId, array $data): Response
     {
         return $this->put("/projects/{$projectId}/subkriteria/{$subkriteriaId}/narasi", $data);
+    }
+
+    /**
+     * Mengambil template narasi per indikator (kalimat otomatis bersifat read-only).
+     */
+    public function getIndikatorNarrativeTemplate(int|string $projectId, int|string $indicatorId): Response
+    {
+        return $this->get("/projects/{$projectId}/indicators/{$indicatorId}/narasi-template");
+    }
+
+    /**
+     * Menyimpan narasi PIC per indikator.
+     *
+     * Payload boleh berisi narasi_pic, link_evidence (kompatibilitas lama),
+     * evidences (array tautan bukti PIC), dan catatan_revisi.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateIndikatorNarrative(int|string $projectId, int|string $indicatorId, array $data): Response
+    {
+        return $this->put("/projects/{$projectId}/indicators/{$indicatorId}/narasi", $data);
+    }
+
+    /**
+     * Mengambil bukti otomatis (sumber API) dan bukti PIC untuk satu indikator.
+     */
+    public function getAutoEvidence(int|string $projectId, int|string $indicatorId): Response
+    {
+        return $this->get("/projects/{$projectId}/indicators/{$indicatorId}/auto-evidence");
+    }
+
+    /**
+     * Menjalankan auto-attach bukti API secara idempoten untuk sebuah project.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function attachAutoEvidence(int|string $projectId, array $data = []): Response
+    {
+        return $this->post("/projects/{$projectId}/auto-evidence/attach", $data);
+    }
+
+    /**
+     * Menyegarkan snapshot bukti API tanpa menyentuh narasi PIC.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function refreshAutoEvidence(int|string $projectId, array $data = []): Response
+    {
+        return $this->post("/projects/{$projectId}/auto-evidence/refresh", $data);
     }
 
     /**
@@ -674,7 +743,7 @@ class AkreditasiService
     }
 
     /**
-     * Membuat cepat project TRK 2026 ke endpoint /projects/quick-create.
+     * Membuat cepat project Sarjana 2.1 ke endpoint /projects/quick-create.
      *
      * @param  array<string, mixed>  $data
      */
@@ -689,6 +758,24 @@ class AkreditasiService
     public function getDashboardProgress(int|string $id): Response
     {
         return $this->get("/projects/{$id}/dashboard-progress");
+    }
+
+    /**
+     * Ringkasan validasi narasi/bukti per indikator (sumber data: database backend).
+     */
+    public function getValidationOverview(int|string $id): Response
+    {
+        return $this->get("/projects/{$id}/validation-overview");
+    }
+
+    /**
+     * Simpan keputusan validasi Kaprodi untuk satu indikator.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateValidation(int|string $projectId, int|string $indicatorId, array $data): Response
+    {
+        return $this->put("/projects/{$projectId}/indicators/{$indicatorId}/validasi", $data);
     }
 
     /**
@@ -847,6 +934,16 @@ class AkreditasiService
     public function saveSelfAssessment(array $data): Response
     {
         return $this->post('/self-assessment', $data);
+    }
+
+    /**
+     * Perbarui status verifikasi bukti pada self-assessment.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateVerifikasiBukti(int|string $assessmentId, array $data): Response
+    {
+        return $this->put("/self-assessment/{$assessmentId}/verifikasi-bukti", $data);
     }
 
     /**
@@ -1204,6 +1301,8 @@ class AkreditasiService
 
     /**
      * Memperbarui penjelasan program studi pada self-assessment.
+     *
+     * Kontrak API memakai field `tanggapan_kaprodi`.
      *
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>

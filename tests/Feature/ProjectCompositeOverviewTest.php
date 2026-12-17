@@ -47,6 +47,13 @@ class ProjectCompositeOverviewTest extends TestCase
                             'total_indikator' => 2,
                             'indikator_terisi_bukti' => 1,
                             'progres_persen' => 50,
+                            'indikator' => [
+                                [
+                                    'id' => 11,
+                                    'kode_butir' => 'K1.1',
+                                    'deskripsi_indikator' => 'Indikator K1.1 dari project',
+                                ],
+                            ],
                         ],
                         [
                             'id' => 2,
@@ -75,6 +82,24 @@ class ProjectCompositeOverviewTest extends TestCase
                         'jumlah_belum_dinilai' => 1,
                         'persentase_kelengkapan' => 66.67,
                     ],
+                ],
+            ]),
+            'https://akreditasi.fayra.my.id/api/v1/instrumen/77/hierarchy' => Http::response([
+                'success' => true,
+                'data' => [
+                    'id_instrumen' => 77,
+                    'kriteria' => [[
+                        'kode' => 'K1',
+                        'subkriteria' => [[
+                            'kode' => 'SK-1.1',
+                            'indikator' => [[
+                                'id' => 11,
+                                'kode' => 'K1.1',
+                                'nama' => 'Indikator K1.1 dari project',
+                                'bobot' => 1.0,
+                            ]],
+                        ]],
+                    ]],
                 ],
             ]),
             'https://akreditasi.fayra.my.id/api/v1/mapping-tim*' => Http::response([
@@ -141,23 +166,46 @@ class ProjectCompositeOverviewTest extends TestCase
             ->assertSee('Indikator seluruh project tanpa PIC')
             ->assertSee('modal Readiness Check menghitung subset indikator kritis')
             ->assertSee('Cek Kesiapan Submit')
-            ->assertSee('Template Narasi Subkriteria')
-            ->assertSee('SK-1.1')
-            ->assertSee('value="501"', false)
+            ->assertSee('Pengaturan Narasi')
             ->assertSee('Validasi &amp; Monitoring', false)
             ->assertSee(route('validasi-monitoring.index'), false)
             ->assertSee('value="Pending"', false)
             ->assertSee('value="Selesai"', false)
-            ->assertDontSee('Kriteria 3');
+            ->assertDontSee('Nomor SK Akreditasi', false)
+            ->assertDontSee('Verifikasi SK Akreditasi', false)
+            ->assertDontSee('nomor_sk_akreditasi', false)
+            ->assertDontSee('Kriteria 3')
+            ->assertDontSee('data-data-summary-root', false);
 
         $content = $response->getContent();
+        $this->assertStringContainsString('const compositeProjectId = "42";', $content);
+        $this->assertStringNotContainsString('const compositeProjectId = &quot;', $content);
         $this->assertSame(1, substr_count($content, 'Lihat Review Summary'));
+        $this->assertSame(1, substr_count($content, 'aria-label="Ringkasan composite project"'));
+        $this->assertSame(1, substr_count($content, 'Profil project'));
+        $this->assertSame(1, substr_count($content, 'Progress keseluruhan'));
+        $this->assertStringContainsString('bg-gradient-to-br from-primary via-additional to-sky-700', $content);
         $profileSectionPosition = strpos($content, 'aria-label="Ringkasan composite project"');
+        $profilePosition = strpos($content, 'Profil project');
+        $progressPosition = strpos($content, 'Progress keseluruhan');
         $reviewActionPosition = strpos($content, 'Lihat Review Summary');
         $this->assertNotFalse($profileSectionPosition);
+        $this->assertNotFalse($profilePosition);
+        $this->assertNotFalse($progressPosition);
         $this->assertNotFalse($reviewActionPosition);
         $this->assertLessThan($reviewActionPosition, $profileSectionPosition);
-        $this->assertSame(1, substr_count($content, 'project_id=42'));
+        $this->assertLessThan($progressPosition, $profilePosition);
+
+        $this->assertStringContainsString(route('kaprodi.narasi', ['project_id' => 42]), $content);
+        $this->assertStringNotContainsString('id="narrative-indicator"', $content);
+        $this->assertStringNotContainsString('id="narrative-text"', $content);
+        $this->assertStringNotContainsString('id="narasi-auto-template-panel"', $content);
+        $this->assertStringNotContainsString('Template Narasi Otomatis per Indikator', $content);
+        $this->assertStringNotContainsString('Kalimat Otomatis (read-only)', $content);
+        $this->assertStringNotContainsString('id="narasi-master-filter"', $content);
+        $this->assertStringNotContainsString('Salin ke Narasi PIC', $content);
+        $this->assertStringNotContainsString('narasi-templates', $content);
+        $this->assertSame(2, substr_count($content, 'project_id=42'));
         $this->assertStringNotContainsString('Detail parameter instrumen, capaian kriteria', $content);
         $this->assertStringNotContainsString('2 Kotak Utama', $content);
         $this->assertStringNotContainsString('Ringkasan berdasarkan response Composite Overview', $content);
@@ -175,8 +223,6 @@ class ProjectCompositeOverviewTest extends TestCase
         Http::assertSent(fn ($request): bool => $request->url() === 'https://akreditasi.fayra.my.id/api/v1/projects/42/composite-overview');
         Http::assertSent(fn ($request): bool => str_contains($request->url(), '/mapping-tim')
             && str_contains($request->url(), 'project_id=42'));
-        Http::assertSent(fn ($request): bool => str_contains($request->url(), '/master/subkriteria')
-            && str_contains($request->url(), 'id_kriteria=21'));
     }
 
     public function test_readiness_pic_count_uses_distinct_project_mapping_for_critical_indicators(): void

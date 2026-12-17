@@ -137,11 +137,16 @@ class ReviewerDashboardTest extends TestCase
                     ['id_project' => 9, 'id_user' => 77, 'id_indikator' => 51],
                 ],
             ]),
-            'https://akreditasi.example.test/api/v1/master/indikator' => Http::response([
+            'https://akreditasi.example.test/api/v1/projects/9/indicators' => Http::response([
                 'success' => true,
                 'data' => [
-                    ['id' => 51, 'kode_indikator' => 'C.2.1.1', 'nama_indikator' => 'Kesesuaian visi program studi'],
-                    ['id' => 52, 'kode_indikator' => 'C.2.1.2', 'nama_indikator' => 'Indikator yang tidak ditugaskan'],
+                    'id_project' => 9,
+                    'id_instrumen' => 1,
+                    'total' => 2,
+                    'indikator' => [
+                        ['id' => 51, 'kode_butir' => 'C.2.1.1', 'deskripsi_indikator' => 'Kesesuaian visi program studi'],
+                        ['id' => 52, 'kode_butir' => 'C.2.1.2', 'deskripsi_indikator' => 'Indikator yang tidak ditugaskan'],
+                    ],
                 ],
             ]),
             'https://akreditasi.example.test/api/v1/master/rubrik*' => Http::response(['success' => true, 'data' => []]),
@@ -154,18 +159,18 @@ class ReviewerDashboardTest extends TestCase
         ])->get(route('reviewer.assessment-detail', ['projectId' => 9]));
 
         $indicatorRequest = Http::recorded(
-            fn (HttpRequest $request): bool => $request->url() === 'https://akreditasi.example.test/api/v1/master/indikator',
+            fn (HttpRequest $request): bool => $request->url() === 'https://akreditasi.example.test/api/v1/projects/9/indicators',
         )->first();
         $this->assertNotNull($indicatorRequest);
         $this->assertTrue($indicatorRequest[1]->successful(), $indicatorRequest[1]->body());
-        $this->assertNotEmpty($indicatorRequest[1]->json('data'));
+        $this->assertNotEmpty($indicatorRequest[1]->json('data.indikator'));
 
         $response->assertOk()
             ->assertSee('C.2.1.1')
             ->assertSee('Kesesuaian visi program studi')
             ->assertDontSee('Indikator yang tidak ditugaskan');
 
-        Http::assertSent(fn (HttpRequest $request): bool => $request->url() === 'https://akreditasi.example.test/api/v1/master/indikator'
+        Http::assertSent(fn (HttpRequest $request): bool => $request->url() === 'https://akreditasi.example.test/api/v1/projects/9/indicators'
             && $request->hasHeader('Authorization', 'Bearer reviewer-token'));
     }
 
@@ -253,7 +258,7 @@ class ReviewerDashboardTest extends TestCase
             ->assertSee('Narasi program studi')
             ->assertSee('Bukti pendukung')
             ->assertSee('Panel penilaian')
-            ->assertSee('Catatan reviewer')
+            ->assertSee('Alasan skor / catatan penilaian')
             ->assertSee('Simpan penilaian');
 
         $save = $this->withSession($session)->post(route('reviewer.assessment-save', [
@@ -274,9 +279,13 @@ class ReviewerDashboardTest extends TestCase
             'projectId' => 1,
             'indikator' => 51,
         ]));
-        $this->assertSame(3, session('reviewer_assessments.1.51.score'));
-        $this->assertSame('Perjelas evaluasi bersama pemangku kepentingan.', session('reviewer_assessments.1.51.notes'));
-        $this->assertSame('Disetujui', session('reviewer_assessments.1.51.evidence_status.1'));
+        // Penilaian tidak disimpan di session; satu sumber data adalah database backend via API.
+        $this->assertNull(session('reviewer_assessments.1.51.score'));
+        Http::assertSent(fn (HttpRequest $request): bool => $request->url() === 'https://akreditasi.example.test/api/v1/self-assessment'
+            && $request->method() === 'POST'
+            && $request['id_project'] === 1
+            && $request['id_indikator'] === 51
+            && $request['catatan_reviewer'] === 'Perjelas evaluasi bersama pemangku kepentingan.');
     }
 
     public function test_reviewer_cannot_save_a_score_outside_the_rubric(): void
@@ -316,7 +325,7 @@ class ReviewerDashboardTest extends TestCase
             'projectId' => 1,
             'indikator' => 51,
         ]));
-        $this->assertSame(3, session('reviewer_assessments.1.51.score'));
+        $this->assertNull(session('reviewer_assessments.1.51.score'));
         Http::assertSent(fn (HttpRequest $request): bool => $request->url() === 'https://akreditasi.example.test/api/v1/self-assessment'
             && $request->method() === 'POST');
     }
@@ -342,19 +351,22 @@ class ReviewerDashboardTest extends TestCase
                     ['id_project' => 8, 'id_user' => 10, 'id_indikator' => 5],
                 ],
             ]),
-            'https://akreditasi.example.test/api/v1/master/indikator' => Http::response([
+            'https://akreditasi.example.test/api/v1/projects/8/indicators' => Http::response([
                 'success' => true,
                 'data' => [
-                    [
-                        'id' => 5,
-                        'kode_indikator' => 'IND-C.1.1.1',
-                        'deskripsi_indikator' => 'Konsistensi dan efektivitas pelaksanaan siklus PPEPP',
-                        'parameter_penilaian' => 'Dokumen standar SPMI dan laporan AMI',
-                        'subkriteria' => [
-                            'kriteria' => [
-                                'kode_kriteria' => 'C1',
-                                'nama_kriteria' => 'Tata Pamong',
-                            ],
+                    'id_project' => 8,
+                    'id_instrumen' => 1,
+                    'total' => 1,
+                    'indikator' => [
+                        [
+                            'id' => 5,
+                            'kode_butir' => 'IND-C.1.1.1',
+                            'kode_indikator' => 'IND-C.1.1.1',
+                            'deskripsi_indikator' => 'Konsistensi dan efektivitas pelaksanaan siklus PPEPP',
+                            'elemen_penilaian' => 'Konsistensi dan efektivitas pelaksanaan siklus PPEPP',
+                            'parameter_penilaian' => 'Dokumen standar SPMI dan laporan AMI',
+                            'kode_kriteria' => 'C1',
+                            'nama_kriteria' => 'Tata Pamong',
                         ],
                     ],
                 ],
@@ -429,14 +441,19 @@ class ReviewerDashboardTest extends TestCase
                     ['id_project' => 8, 'id_user' => 10, 'id_indikator' => 5],
                 ],
             ]),
-            'https://akreditasi.example.test/api/v1/master/indikator' => Http::response([
+            'https://akreditasi.example.test/api/v1/projects/8/indicators' => Http::response([
                 'success' => true,
                 'data' => [
-                    [
-                        'id' => 5,
-                        'kode_indikator' => 'IND-C.1.1.1',
-                        'deskripsi_indikator' => 'Konsistensi dan efektivitas pelaksanaan siklus PPEPP',
-                        'parameter_penilaian' => 'Dokumen SPMI',
+                    'id_project' => 8,
+                    'id_instrumen' => 1,
+                    'total' => 1,
+                    'indikator' => [
+                        [
+                            'id' => 5,
+                            'kode_butir' => 'IND-C.1.1.1',
+                            'deskripsi_indikator' => 'Konsistensi dan efektivitas pelaksanaan siklus PPEPP',
+                            'parameter_penilaian' => 'Dokumen SPMI',
+                        ],
                     ],
                 ],
             ]),
@@ -476,8 +493,8 @@ class ReviewerDashboardTest extends TestCase
             'indikator' => 5,
         ]));
 
-        $this->assertSame(4, session('reviewer_assessments.8.5.score'));
-        $this->assertSame('Penilaian dinamis tersimpan ke API.', session('reviewer_assessments.8.5.notes'));
+        $this->assertNull(session('reviewer_assessments.8.5.score'));
+        $this->assertNull(session('reviewer_assessments.8.5.notes'));
 
         Http::assertSent(fn (HttpRequest $request): bool => $request->url() === 'https://akreditasi.example.test/api/v1/self-assessment'
             && $request->method() === 'POST'

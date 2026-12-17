@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Hierarki Instrumen Aktif (LAM-INFOKOM 2.1 TRK)')
+@section('title', 'Hierarki Instrumen Aktif (LAM-INFOKOM 2.1 Sarjana)')
 
 @section('content')
 <div class="space-y-6">
@@ -15,7 +15,7 @@
             </li>
             <li class="inline-flex items-center" aria-current="page">
                 <span class="mx-1 text-gray-400">/</span>
-                <span class="font-bold text-gray-800">Hierarki Instrumen Aktif (LAM-INFOKOM 2.1 TRK)</span>
+                <span class="font-bold text-gray-800">Hierarki Instrumen Aktif (LAM-INFOKOM 2.1 Sarjana)</span>
             </li>
         </ol>
     </nav>
@@ -27,7 +27,7 @@
                 MASTER DATA STATIS
             </p>
             <h2 class="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight">
-                Hierarki Instrumen LAM-INFOKOM 2.1 TRK
+                Hierarki Instrumen LAM-INFOKOM 2.1 Sarjana
             </h2>
             <p class="mt-2 text-xs sm:text-sm text-white/80 leading-relaxed max-w-3xl">
                 Struktur hierarki resmi instrumen akreditasi aktif: Kriteria 1–9 &rarr; Subkriteria &rarr; Butir Indikator Penilaian. Seluruh data dipetakan langsung dari endpoint statis backend tanpa pengisian lembar kerja manual.
@@ -214,7 +214,7 @@
                 </div>
             @empty
                 <div class="rounded-2xl border border-gray-200 bg-white p-10 text-center text-gray-500 shadow-xs">
-                    <p class="text-sm font-medium">Belum ada data kriteria pada instrumen aktif LAM-INFOKOM 2.1 TRK.</p>
+                    <p class="text-sm font-medium">Belum ada data kriteria pada instrumen aktif LAM-INFOKOM 2.1 Sarjana.</p>
                 </div>
             @endforelse
         </div>
