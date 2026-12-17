@@ -23,7 +23,7 @@ class AuthController extends Controller
     public function showLoginForm(): View|RedirectResponse
     {
         if (session()->has('access_token')) {
-            return redirect()->route('dashboard');
+            return redirect()->to($this->resolveLoginLandingUrl(session('user', [])));
         }
 
         return view('auth.login');
@@ -70,9 +70,9 @@ class AuthController extends Controller
             $body = $response->json();
 
             if ($response->successful() && ($body['success'] ?? false) === true) {
-                $this->extractAndStoreAuthSession($body, $request, true);
+                $sessionData = $this->extractAndStoreAuthSession($body, $request, true);
 
-                return redirect()->intended(route('dashboard'))->with('toast', [
+                return redirect()->intended($this->resolveLoginLandingUrl($sessionData['user'] ?? []))->with('toast', [
                     'type' => 'success',
                     'title' => 'Login Berhasil',
                     'message' => $body['message'] ?? 'Selamat datang kembali!',
@@ -157,6 +157,7 @@ class AuthController extends Controller
 </body>
 </html>
 HTML;
+
                 return response($html);
             }
 
@@ -223,9 +224,9 @@ HTML;
             $body = $response->json();
 
             if ($response->successful() && ($body['success'] ?? false) === true) {
-                $this->extractAndStoreAuthSession($body, $request, true);
+                $sessionData = $this->extractAndStoreAuthSession($body, $request, true);
 
-                return redirect()->intended(route('dashboard'))->with('toast', [
+                return redirect()->intended($this->resolveLoginLandingUrl($sessionData['user'] ?? []))->with('toast', [
                     'type' => 'success',
                     'title' => 'Login Berhasil',
                     'message' => $body['message'] ?? 'Selamat datang kembali!',
@@ -391,6 +392,21 @@ HTML;
      *
      * @param  array<string, mixed>|null  $user
      */
+    /**
+     * Tujuan default setelah login berhasil: Dosen langsung ke Data Saya.
+     */
+    private function resolveLoginLandingUrl(?array $user = null): string
+    {
+        $user ??= session('user', []);
+        $role = strtolower((string) ($user['role'] ?? $user['role_name'] ?? ($user['roles'][0]['name'] ?? ($user['roles'][0] ?? ''))));
+
+        if (str_contains($role, 'dosen') && ! str_contains($role, 'kaprodi')) {
+            return route('dosen.index');
+        }
+
+        return route('dashboard');
+    }
+
     public function resolveDashboardUrl(?array $user = null): string
     {
         $role = strtolower((string) ($user['role'] ?? $user['role_name'] ?? ($user['roles'][0]['name'] ?? ($user['roles'][0] ?? ''))));
