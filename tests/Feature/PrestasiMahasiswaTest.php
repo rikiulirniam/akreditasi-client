@@ -73,7 +73,7 @@ class PrestasiMahasiswaTest extends TestCase
         $response->assertSee('Bukti Prestasi');
         $response->assertSee('Program Studi');
         $response->assertSee('Pilih Kelas');
-        $response->assertSee('Pilih Angkatan');
+        $response->assertDontSee('Pilih Angkatan');
         $response->assertSee('Nama Kegiatan');
         $response->assertSee('Sertifikat');
         $response->assertSee('Update Prestasi Mahasiswa');

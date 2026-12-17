@@ -90,93 +90,85 @@
                 </div>
             </form>
 
-            <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-                <x-table>
-                    <x-slot:header>
-                        <x-table.th>Evidence</x-table.th>
-                        <x-table.th class="w-24 text-right">Action</x-table.th>
-                    </x-slot:header>
-
-                    @forelse($evidenceList as $evidence)
-                        <x-table.row>
-                            <x-table.cell>
-                                @php($evidenceValue = $evidence['evidence'] ?? '-')
-                                @if(filter_var($evidenceValue, FILTER_VALIDATE_URL))
-                                    <a href="{{ $evidenceValue }}" target="_blank" rel="noopener noreferrer" class="break-all text-sm font-medium text-primary underline hover:text-additional">
-                                        {{ $evidenceValue }}
-                                    </a>
-                                @else
-                                    <span class="break-all text-sm font-medium text-gray-800">{{ $evidenceValue }}</span>
-                                @endif
-                            </x-table.cell>
-                            <x-table.cell class="w-24">
-                                <div class="flex items-center justify-end gap-3">
-                                    <button type="button" class="edit-related-record text-amber-500 transition hover:text-amber-600" title="Edit Evidence" data-title="Edit Evidence" data-field="evidence" data-value="{{ $evidenceValue }}" data-action="{{ route('prestasi-mahasiswa.evidence.update', [$prestasiId, $evidence['id']]) }}">
-                                        <x-icon.edit class="h-5 w-5" />
-                                    </button>
-                                    <button type="button" class="text-red-600 transition hover:text-red-700" title="Hapus Evidence" data-confirm-delete data-action="{{ route('prestasi-mahasiswa.evidence.destroy', [$prestasiId, $evidence['id']]) }}" data-title="Hapus Evidence?" data-message="Evidence ini akan dihapus dari prestasi mahasiswa.">
-                                        <x-icon.delete class="h-5 w-5" />
-                                    </button>
-                                </div>
-                            </x-table.cell>
-                        </x-table.row>
-                    @empty
-                        <x-table.empty colspan="2" message="Belum ada evidence" submessage="Tambahkan sertifikat atau tautan bukti prestasi." />
-                    @endforelse
-                </x-table>
+            <div class="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-gray-200 text-gray-900 font-semibold text-sm">
+                            <th scope="col" class="py-3.5 px-5 font-semibold tracking-tight">Evidence</th>
+                            <th scope="col" class="py-3.5 px-5 w-28 whitespace-nowrap text-right font-semibold tracking-tight">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 bg-white">
+                        @forelse($evidenceList as $evidence)
+                            <tr class="hover:bg-gray-50/70 transition">
+                                <td class="py-3.5 px-5 align-middle">
+                                    @php($evidenceValue = $evidence['evidence'] ?? '-')
+                                    @if(filter_var($evidenceValue, FILTER_VALIDATE_URL))
+                                        <a href="{{ $evidenceValue }}" target="_blank" rel="noopener noreferrer" class="break-all text-sm font-medium text-primary underline hover:text-additional">
+                                            {{ $evidenceValue }}
+                                        </a>
+                                    @else
+                                        <span class="break-all text-sm font-medium text-gray-800">{{ $evidenceValue }}</span>
+                                    @endif
+                                </td>
+                                <td class="py-3.5 px-5 w-28 whitespace-nowrap align-middle">
+                                    <div class="flex items-center justify-end gap-3">
+                                        <button type="button" class="edit-related-record text-amber-500 transition hover:text-amber-600 cursor-pointer" title="Edit Evidence" data-title="Edit Evidence" data-field="evidence" data-value="{{ $evidenceValue }}" data-action="{{ route('prestasi-mahasiswa.evidence.update', [$prestasiId, $evidence['id']]) }}">
+                                            <x-icon.edit class="h-5 w-5" />
+                                        </button>
+                                        <button type="button" class="text-red-600 transition hover:text-red-700 cursor-pointer" title="Hapus Evidence" data-confirm-delete data-action="{{ route('prestasi-mahasiswa.evidence.destroy', [$prestasiId, $evidence['id']]) }}" data-title="Hapus Evidence?" data-message="Evidence ini akan dihapus dari prestasi mahasiswa.">
+                                            <x-icon.delete class="h-5 w-5" />
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <x-table.empty colspan="2" message="Belum ada evidence" submessage="Tambahkan sertifikat atau tautan bukti prestasi." />
+                        @endforelse
+                    </tbody>
+                </table>
             </div>
         </section>
 
         <section class="space-y-4">
             <div>
                 <h3 class="text-lg font-bold tracking-tight text-gray-900">Jenis Prestasi</h3>
-                <p class="mt-1 text-sm text-gray-500">Kategori untuk mengelompokkan prestasi mahasiswa.</p>
+                <p class="mt-1 text-sm text-gray-500">Kategori untuk mengelompokkan prestasi mahasiswa (1 jenis per prestasi).</p>
             </div>
 
-            <form action="{{ route('prestasi-mahasiswa.jenis.store', $prestasiId) }}" method="POST" class="rounded-2xl border border-gray-200 bg-white p-5 shadow-xs">
-                @csrf
-                <label for="newPrestasiJenisSelect" class="mb-2 block text-xs font-bold text-gray-900">Atur / Tambah Jenis</label>
-                <div class="flex flex-col gap-3 sm:flex-row">
-                    <select id="newPrestasiJenisSelect" name="jenis" required class="min-w-0 flex-1 rounded-[10px] bg-gray-100 px-4 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary/30">
-                        <option value="">Pilih Jenis Prestasi</option>
-                        @foreach($jenisOptions as $opt)
-                            <option value="{{ $opt }}" {{ ($jenisPrestasi !== '-' && $jenisPrestasi === $opt) ? 'selected' : '' }}>{{ $opt }}</option>
-                        @endforeach
-                    </select>
-                    <button type="submit" class="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white transition hover:bg-additional">Simpan</button>
-                </div>
-            </form>
-
-            <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-                <x-table>
-                    <x-slot:header>
-                        <x-table.th>Jenis</x-table.th>
-                        <x-table.th class="w-24 text-right">Action</x-table.th>
-                    </x-slot:header>
-
-                    @forelse($jenisList as $jenisItem)
-                        @php($currentJenisName = $jenisItem['jenis'] ?? $jenisItem['nama'] ?? $jenisItem['kategori'] ?? '-')
-                        <x-table.row>
-                            <x-table.cell>
-                                <span class="inline-flex rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
-                                    {{ $currentJenisName }}
-                                </span>
-                            </x-table.cell>
-                            <x-table.cell class="w-24">
-                                <div class="flex items-center justify-end gap-3">
-                                    <button type="button" class="edit-related-record text-amber-500 transition hover:text-amber-600" title="Edit Jenis" data-title="Edit Jenis Prestasi" data-field="jenis" data-value="{{ $currentJenisName !== '-' ? $currentJenisName : '' }}" data-action="{{ route('prestasi-mahasiswa.jenis.update', [$prestasiId, $jenisItem['id'] ?? 1]) }}">
-                                        <x-icon.edit class="h-5 w-5" />
-                                    </button>
-                                    <button type="button" class="text-red-600 transition hover:text-red-700" title="Hapus Jenis" data-confirm-delete data-action="{{ route('prestasi-mahasiswa.jenis.destroy', [$prestasiId, $jenisItem['id'] ?? 1]) }}" data-title="Hapus Jenis Prestasi?" data-message="Jenis ini akan dihapus dari prestasi mahasiswa.">
-                                        <x-icon.delete class="h-5 w-5" />
-                                    </button>
-                                </div>
-                            </x-table.cell>
-                        </x-table.row>
-                    @empty
-                        <x-table.empty colspan="2" message="Belum ada jenis prestasi" submessage="Pilih jenis untuk melengkapi data prestasi." />
-                    @endforelse
-                </x-table>
+            <div class="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-gray-200 text-gray-900 font-semibold text-sm">
+                            <th scope="col" class="py-3.5 px-5 font-semibold tracking-tight">Jenis</th>
+                            <th scope="col" class="py-3.5 px-5 w-28 whitespace-nowrap text-right font-semibold tracking-tight">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 bg-white">
+                        @forelse($jenisList as $jenisItem)
+                            @php($currentJenisName = $jenisItem['jenis'] ?? $jenisItem['nama'] ?? $jenisItem['kategori'] ?? '-')
+                            <tr class="hover:bg-gray-50/70 transition">
+                                <td class="py-3.5 px-5 align-middle">
+                                    <span class="inline-flex rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
+                                        {{ $currentJenisName }}
+                                    </span>
+                                </td>
+                                <td class="py-3.5 px-5 w-28 whitespace-nowrap align-middle">
+                                    <div class="flex items-center justify-end gap-3">
+                                        <button type="button" class="edit-related-record text-amber-500 transition hover:text-amber-600 cursor-pointer" title="Edit Jenis" data-title="Edit Jenis Prestasi" data-field="jenis" data-value="{{ $currentJenisName !== '-' ? $currentJenisName : '' }}" data-action="{{ route('prestasi-mahasiswa.jenis.update', [$prestasiId, $jenisItem['id'] ?? 1]) }}">
+                                            <x-icon.edit class="h-5 w-5" />
+                                        </button>
+                                        <button type="button" class="text-red-600 transition hover:text-red-700 cursor-pointer" title="Hapus Jenis" data-confirm-delete data-action="{{ route('prestasi-mahasiswa.jenis.destroy', [$prestasiId, $jenisItem['id'] ?? 1]) }}" data-title="Hapus Jenis Prestasi?" data-message="Jenis ini akan dihapus dari prestasi mahasiswa.">
+                                            <x-icon.delete class="h-5 w-5" />
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <x-table.empty colspan="2" message="Belum ada jenis prestasi" submessage="Atur jenis prestasi melalui tombol Edit Prestasi di atas." />
+                        @endforelse
+                    </tbody>
+                </table>
             </div>
         </section>
     </div>
