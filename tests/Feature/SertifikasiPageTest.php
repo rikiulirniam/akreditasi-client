@@ -157,7 +157,7 @@ class SertifikasiPageTest extends TestCase
     public function test_create_form_loads_dosen_and_tendik_names_for_owner_dropdowns(): void
     {
         Http::fake([
-            'https://tridharma.fayra.my.id/api/dosen*' => function (ClientRequest $request) {
+            '*/dosen*' => function (ClientRequest $request) {
                 return Http::response([
                     'success' => true,
                     'data' => [
@@ -168,7 +168,7 @@ class SertifikasiPageTest extends TestCase
                     ],
                 ]);
             },
-            'https://tridharma.fayra.my.id/api/tendik*' => Http::response([
+            '*/tendik*' => Http::response([
                 'success' => true,
                 'data' => [
                     ['id_tendik' => 12, 'nama_tendik' => 'Budi Tendik'],
@@ -316,7 +316,7 @@ class SertifikasiPageTest extends TestCase
     public function test_store_uses_the_logged_in_dosen_as_owner_and_sends_a_date_value(): void
     {
         Http::fake([
-            'https://tridharma.fayra.my.id/api/sertifikasi' => Http::response([
+            '*/sertifikasi' => Http::response([
                 'success' => true,
                 'message' => 'Sertifikasi berhasil ditambahkan.',
                 'data' => ['id' => 18],

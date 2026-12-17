@@ -50,17 +50,28 @@
                     <span>{{ is_string($dosen['email'] ?? null) ? $dosen['email'] : '-' }}</span>
                 </div>
 
+                <div class="py-3.5 border-b border-[#CBD5E1] flex items-center gap-3.5 text-xs sm:text-sm font-semibold text-gray-900">
+                    <span class="w-5 shrink-0 text-[10px] font-bold text-gray-500">NIDN</span>
+                    <span>{{ is_string($dosen['nidn'] ?? null) ? $dosen['nidn'] : '-' }}</span>
+                </div>
+
+                <div class="py-3.5 border-b border-[#CBD5E1] flex items-center gap-3.5 text-xs sm:text-sm font-semibold text-gray-900">
+                    <span class="w-5 shrink-0 text-[10px] font-bold text-gray-500">NUPTK</span>
+                    <span>{{ is_string($dosen['nuptk'] ?? null) ? $dosen['nuptk'] : '-' }}</span>
+                </div>
+
                 {{-- Status --}}
                 <div class="py-3.5 border-b border-[#CBD5E1] flex items-center gap-3.5 text-xs sm:text-sm font-semibold text-gray-900">
                     <svg class="w-4 h-4 sm:w-5 sm:h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
                     </svg>
                     @php
-                        $statusKeaktifan = is_string($dosen['status_keaktifan'] ?? null) ? $dosen['status_keaktifan'] : 'Aktif';
+                        $statusKeaktifan = is_string($dosen['status_keaktifan'] ?? null) ? $dosen['status_keaktifan'] : '-';
                         $statusKeaktifanClasses = match ($statusKeaktifan) {
                             'Cuti' => 'bg-amber-100 text-amber-800',
                             'Non-Aktif' => 'bg-red-100 text-red-800',
-                            default => 'bg-emerald-100 text-emerald-800',
+                            'Aktif' => 'bg-emerald-100 text-emerald-800',
+                            default => 'bg-gray-100 text-gray-600',
                         };
                     @endphp
                     <div class="flex flex-wrap items-center gap-2">
@@ -198,7 +209,7 @@
                                 <span class="text-sm sm:text-base font-bold text-gray-900">
                                     {{ is_scalar($item['gelar'] ?? null) ? $item['gelar'] : '-' }}
                                 </span>
-                                @if(!empty($item['jenjang']) && $item['jenjang'] !== '-')
+                                @if(!empty($item['jenjang']) && $item['jenjang'] !== '-' && $item['jenjang'] !== ($item['gelar'] ?? null))
                                 <span class="bg-[#012650] text-white text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-[4px]">
                                     {{ $item['jenjang'] }}
                                 </span>
