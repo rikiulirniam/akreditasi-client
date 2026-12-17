@@ -553,7 +553,7 @@
                         $isTendikPage = request()->routeIs('tenaga-kependidikan.*') || request()->routeIs('tenaga-pendidikan.*') || (request()->routeIs('pendidikan.*') && (request()->filled('id_tendik') || !empty($selectedTendik)));
                         $isDosenPage = request()->routeIs('dosen.*') || (request()->routeIs('pendidikan.*') && !empty($isDosen)) || (request()->routeIs('pendidikan.*') && (request()->filled('id_dosen') || !empty($selectedDosen)));
                         $isMitraPage = request()->routeIs('mitra.*');
-                        $isKerjasamaSdmPage = request()->routeIs('sdm-kerjasama.*') || request()->routeIs('kerjasama-sdm.*');
+                        $isKerjasamaSdmPage = request()->routeIs('kerja-sama.*') || request()->routeIs('sdm-kerjasama.*') || request()->routeIs('kerjasama-sdm.*');
                         $isSdmActive = $isDosenPage || $isTendikPage || $isMitraPage || $isKerjasamaSdmPage;
                     @endphp
                     <div>
@@ -585,12 +585,12 @@
                                 <span class="w-1.5 h-1.5 rounded-full {{ $isTendikPage ? 'bg-secondary' : 'bg-white/40' }} shrink-0"></span>
                                 <span class="truncate">Tendik (Tenaga pendidikan)</span>
                             </a>
-                            <a href="#" class="flex items-center gap-2.5 py-2.5 px-3.5 rounded-xl text-sm font-semibold text-white/80 hover:text-white hover:bg-white/10 transition-all duration-150">
-                                <span class="w-1.5 h-1.5 rounded-full bg-white/40 shrink-0"></span>
+                            <a href="{{ Route::has('mitra.index') ? route('mitra.index') : '#' }}" class="flex items-center gap-2.5 py-2.5 px-3.5 rounded-xl text-sm font-semibold transition-all duration-150 {{ $isMitraPage ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:text-white hover:bg-white/10' }}">
+                                <span class="w-1.5 h-1.5 rounded-full {{ $isMitraPage ? 'bg-secondary' : 'bg-white/40' }} shrink-0"></span>
                                 <span class="truncate">Mitra</span>
                             </a>
-                            <a href="#" class="flex items-center gap-2.5 py-2.5 px-3.5 rounded-xl text-sm font-semibold text-white/80 hover:text-white hover:bg-white/10 transition-all duration-150">
-                                <span class="w-1.5 h-1.5 rounded-full bg-white/40 shrink-0"></span>
+                            <a href="{{ Route::has('kerja-sama.index') ? route('kerja-sama.index') : '#' }}" class="flex items-center gap-2.5 py-2.5 px-3.5 rounded-xl text-sm font-semibold transition-all duration-150 {{ $isKerjasamaSdmPage ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:text-white hover:bg-white/10' }}">
+                                <span class="w-1.5 h-1.5 rounded-full {{ $isKerjasamaSdmPage ? 'bg-secondary' : 'bg-white/40' }} shrink-0"></span>
                                 <span class="truncate">Kerja Sama</span>
                             </a>
                         </div>
@@ -623,9 +623,12 @@
                         <div id="submenu-tridharma"
                             data-is-active="{{ $isTridharmaActive ? 'true' : 'false' }}"
                             class="submenu-container {{ $isTridharmaActive ? '' : 'hidden' }} pl-10 pr-2 pt-1 pb-1 space-y-1.5">
-                                                        <a href="{{ route('penelitian-pkm.index') }}" class="flex items-center gap-2.5 py-2.5 px-3.5 rounded-xl text-sm font-semibold transition-all duration-150 {{ request()->routeIs('penelitian.*') || request()->routeIs('pkm.*') ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:text-white hover:bg-white/10' }}">
-                                <span class="w-1.5 h-1.5 rounded-full {{ request()->routeIs('penelitian.*') || request()->routeIs('pkm.*') ? 'bg-secondary' : 'bg-white/40' }} shrink-0"></span>
-                                <span class="truncate">Penelitian &amp; PKM</span>
+                            @php
+                                $isPenelitianActive = request()->routeIs('penelitian.*') || request()->routeIs('penelitian-pkm.*');
+                            @endphp
+                            <a href="{{ Route::has('penelitian.index') ? route('penelitian.index') : '#' }}" class="flex items-center gap-2.5 py-2.5 px-3.5 rounded-xl text-sm font-semibold transition-all duration-150 {{ $isPenelitianActive ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:text-white hover:bg-white/10' }}">
+                                <span class="w-1.5 h-1.5 rounded-full {{ $isPenelitianActive ? 'bg-secondary' : 'bg-white/40' }} shrink-0"></span>
+                                <span class="truncate">Penelitian</span>
                             </a>
                             <a href="{{ Route::has('pkm.index') ? route('pkm.index') : '#' }}" class="flex items-center gap-2.5 py-2.5 px-3.5 rounded-xl text-sm font-semibold transition-all duration-150 {{ request()->routeIs('pkm.*') ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:text-white hover:bg-white/10' }}">
                                 <span class="w-1.5 h-1.5 rounded-full {{ request()->routeIs('pkm.*') ? 'bg-secondary' : 'bg-white/40' }} shrink-0"></span>

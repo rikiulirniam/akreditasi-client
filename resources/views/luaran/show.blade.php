@@ -4,7 +4,7 @@
 
 @section('title')
     <span class="inline-flex items-center gap-2.5 sm:gap-3.5 flex-wrap">
-        <a href="{{ route('luaran.tridharma.index', ['jenis' => $jenis, 'kategori' => $kategori]) }}" class="transition hover:text-additional">Luaran</a>
+        <a href="{{ route('luaran.index', ['kategori' => $kategori]) }}" class="transition hover:text-additional">Luaran</a>
         <svg class="h-5 w-5 shrink-0 stroke-[3] text-black sm:h-7 sm:w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
         </svg>
@@ -115,7 +115,7 @@
     </div>
 
     <div class="flex flex-wrap justify-end gap-3">
-        <a href="{{ route('luaran.tridharma.index', ['jenis' => $jenis, 'kategori' => $kategori]) }}" class="inline-flex min-w-32 items-center justify-center rounded-lg bg-white-form px-5 py-3 text-sm font-bold text-gray-900 transition hover:bg-gray-300">Kembali</a>
+        <a href="{{ route('luaran.index', ['kategori' => $kategori]) }}" class="inline-flex min-w-32 items-center justify-center rounded-lg bg-white-form px-5 py-3 text-sm font-bold text-gray-900 transition hover:bg-gray-300">Kembali</a>
     </div>
 </div>
 @endsection

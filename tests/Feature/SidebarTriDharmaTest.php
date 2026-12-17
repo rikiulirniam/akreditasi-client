@@ -49,9 +49,11 @@ class SidebarTriDharmaTest extends TestCase
         $response->assertOk();
         $response->assertSee('Tri Dharma');
         $response->assertSee('submenu-tridharma');
-        $response->assertSee(route('penelitian-pkm.index'));
+        $response->assertSee(route('penelitian.index'));
+        $response->assertSee(route('pkm.index'));
         $response->assertSee(route('luaran.index'));
-        $response->assertSee('Penelitian &amp; PKM', false);
+        $response->assertSee('Penelitian');
+        $response->assertSee('PkM');
         $response->assertSee('Luaran');
         // Ensure no leftover broken href="#" for Tri Dharma subitems
         $this->assertStringNotContainsString(
@@ -78,11 +80,12 @@ class SidebarTriDharmaTest extends TestCase
             ]),
         ]);
 
-        $response = $this->withSession($this->authSession())->get(route('penelitian-pkm.index'));
+        $response = $this->withSession($this->authSession())->get(route('penelitian.index'));
 
         $response->assertOk();
         $response->assertSee('data-is-active="true"', false);
-        $response->assertSee(route('penelitian-pkm.index'));
+        $response->assertSee(route('penelitian.index'));
+        $response->assertSee('bg-white/20 text-white shadow-xs font-bold', false);
     }
 
     public function test_tri_dharma_submenu_is_active_on_luaran_page(): void
