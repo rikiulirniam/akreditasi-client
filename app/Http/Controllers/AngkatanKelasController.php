@@ -19,6 +19,7 @@ class AngkatanKelasController extends Controller
             'kelas_id' => ['required'],
             'prodi_id' => ['required'],
             'tahun_akademik_id' => ['required'],
+            'id_kurikulum' => ['nullable', 'integer'],
         ], [
             'angkatan_id.required' => 'Angkatan wajib ditentukan.',
             'kelas_id.required' => 'Kelas wajib dipilih.',
@@ -33,19 +34,46 @@ class AngkatanKelasController extends Controller
             'tahun_akademik_id' => (int) $validated['tahun_akademik_id'],
         ];
 
+        // Guard: hanya angkatan terbaru yang belum naik tingkat yang boleh menambah kelas baru
+        try {
+            $angkatanDetail = $this->akademikService->getAngkatanById($payload['angkatan_id'])->json('data');
+            if (is_array($angkatanDetail)) {
+                $canAdd = $angkatanDetail['can_add_kelas'] ?? null;
+                $tingkatAktif = isset($angkatanDetail['tingkat_aktif']) && $angkatanDetail['tingkat_aktif'] !== null
+                    ? (int) $angkatanDetail['tingkat_aktif']
+                    : null;
+
+                if ($canAdd === false || ($tingkatAktif !== null && $tingkatAktif > 1)) {
+                    return redirect()->back()->with('toast', [
+                        'type' => 'error',
+                        'title' => 'Tidak Diizinkan',
+                        'message' => 'Tambah kelas hanya diperbolehkan untuk angkatan terbaru yang belum naik tingkat.',
+                    ]);
+                }
+            }
+        } catch (\Throwable) {
+            // Biarkan lanjut ke API jika pengecekan detail gagal
+        }
+
+        if (! empty($validated['id_kurikulum'])) {
+            $payload['id_kurikulum'] = (int) $validated['id_kurikulum'];
+        }
+
         $response = $this->akademikService->createAngkatanKelas($payload);
         $body = $response->json();
 
         if ($response->successful() && ($body['success'] ?? true)) {
-            $createdId = $body['data']['id'] ?? time();
-            $custom = session('custom_angkatan_kelas_list', []);
-            $custom[] = array_merge($payload, ['id' => $createdId]);
-            session(['custom_angkatan_kelas_list' => $custom]);
+            session()->forget(['custom_angkatan_kelas_list', 'deleted_angkatan_kelas_ids']);
+
+            $enrolledCourses = (int) ($body['data']['mata_kuliah_ditambahkan'] ?? 0);
+            $successMessage = $enrolledCourses > 0
+                ? "Kelas berhasil ditambahkan beserta {$enrolledCourses} mata kuliah dari kurikulum angkatan."
+                : ($body['message'] ?? 'Kelas berhasil ditambahkan ke angkatan ini.');
 
             return redirect()->back()->with('toast', [
                 'type' => 'success',
                 'title' => 'Berhasil Ditambahkan',
-                'message' => $body['message'] ?? 'Kelas berhasil ditambahkan ke angkatan ini.',
+                'message' => $successMessage,
             ]);
         }
 
@@ -65,6 +93,7 @@ class AngkatanKelasController extends Controller
             'kelas_id' => ['required'],
             'prodi_id' => ['required'],
             'tahun_akademik_id' => ['required'],
+            'id_kurikulum' => ['nullable', 'integer'],
         ], [
             'angkatan_id.required' => 'Angkatan wajib ditentukan.',
             'kelas_id.required' => 'Kelas wajib dipilih.',
@@ -78,6 +107,9 @@ class AngkatanKelasController extends Controller
             'prodi_id' => (int) $validated['prodi_id'],
             'tahun_akademik_id' => (int) $validated['tahun_akademik_id'],
         ];
+        if ($request->has('id_kurikulum')) {
+            $payload['id_kurikulum'] = ! empty($validated['id_kurikulum']) ? (int) $validated['id_kurikulum'] : null;
+        }
 
         $response = $this->akademikService->updateAngkatanKelas($id, $payload);
         $body = $response->json();

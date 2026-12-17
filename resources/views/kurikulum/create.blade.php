@@ -135,6 +135,30 @@
                         <p class="text-xs text-red-500 mt-1">{{ $message }}</p>
                     @enderror
                 </div>
+
+                <div>
+                    <label for="statusSelect" class="block text-xs font-bold text-gray-900 mb-1.5">
+                        Status Kurikulum
+                    </label>
+                    <div class="relative">
+                        <select
+                            name="status"
+                            id="statusSelect"
+                            class="w-full appearance-none px-4 py-2.5 pr-10 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-700 focus:ring-2 focus:ring-primary/20 focus:outline-none cursor-pointer"
+                        >
+                            <option value="Aktif" {{ old('status', 'Aktif') === 'Aktif' ? 'selected' : '' }}>Aktif</option>
+                            <option value="Arsip" {{ old('status') === 'Arsip' ? 'selected' : '' }}>Arsip</option>
+                        </select>
+                        <span class="absolute inset-y-0 right-0 flex items-center pr-3.5 pointer-events-none text-primary">
+                            <svg class="w-5 h-5 stroke-[2.5]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="m6 9 6 6 6-6" />
+                            </svg>
+                        </span>
+                    </div>
+                    @error('status')
+                        <p class="text-xs text-red-500 mt-1">{{ $message }}</p>
+                    @enderror
+                </div>
             </div>
 
             <!-- Tombol Aksi di Kanan Bawah -->

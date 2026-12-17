@@ -270,6 +270,7 @@
                 <x-table.th class="w-16">No</x-table.th>
                 <x-table.th>Kelas</x-table.th>
                 <x-table.th>Kurikulum</x-table.th>
+                <x-table.th>Dosen Pengampu</x-table.th>
                 <x-table.th>Jumlah Mahasiswa</x-table.th>
                 <x-table.th class="w-20 text-right">Action</x-table.th>
             </x-slot:header>
@@ -302,6 +303,21 @@
                         </span>
                     </x-table.cell>
 
+                    <!-- Dosen Pengampu -->
+                    <x-table.cell>
+                        @php
+                            $dosenNama = $item['dosen_pengampu'] ?? ($item['dosen']['nama'] ?? null);
+                        @endphp
+                        @if($dosenNama && $dosenNama !== '-')
+                            <span class="inline-flex items-center gap-1.5 font-medium text-gray-900 text-sm">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                                {{ $dosenNama }}
+                            </span>
+                        @else
+                            <span class="text-gray-400 italic text-sm">Belum ditentukan</span>
+                        @endif
+                    </x-table.cell>
+
                     <!-- Jumlah Mahasiswa -->
                     <x-table.cell>
                         <span class="text-sm font-medium text-gray-800">
@@ -318,6 +334,7 @@
                                 title="Lihat Kelas"
                                 aria-label="Lihat detail {{ $namaKelas }}"
                                 data-kelas="{{ $namaKelas }}"
+                                data-dosen="{{ $item['dosen_pengampu'] ?? ($item['dosen']['nama'] ?? '-') }}"
                                 data-angkatan="{{ $item['angkatan'] }}"
                                 data-jumlah-mahasiswa="{{ $jmlMhs }}"
                                 data-prodi="{{ $item['prodi'] }}"
@@ -341,7 +358,7 @@
                     </x-table.cell>
                 </x-table.row>
             @empty
-                <x-table.empty colspan="5" message="Belum ada kelas terdaftar untuk mata kuliah ini" submessage="Silakan buat kelas baru pada modul Kelas & Angkatan." />
+                <x-table.empty colspan="6" message="Belum ada kelas terdaftar untuk mata kuliah ini" submessage="Silakan buat kelas baru pada modul Kelas & Angkatan." />
             @endforelse
         </x-table>
     </div>
@@ -465,6 +482,7 @@
         <div class="space-y-3 rounded-2xl bg-gray-100 p-5 text-sm text-gray-900">
             <p><span class="font-bold">Angkatan:</span> <span id="classDetailAngkatan"></span></p>
             <p><span class="font-bold">Jumlah Mahasiswa:</span> <span id="classDetailJumlahMahasiswa"></span> Mahasiswa</p>
+            <p><span class="font-bold">Dosen Pengampu:</span> <span id="classDetailDosen" class="font-semibold text-emerald-800">-</span></p>
             <p><span class="font-bold">Program Studi:</span> <span id="classDetailProdi"></span></p>
             <p><span class="font-bold">Tahun Akademik:</span> <span id="classDetailTahunAkademik"></span></p>
             <p><span class="font-bold">Rata-rata IPK Kelas:</span> <span id="classDetailRataRataIpk"></span></p>
@@ -1550,6 +1568,7 @@
                 document.getElementById('classDetailModalTitle').textContent = `Kelas ${this.dataset.kelas}`;
                 document.getElementById('classDetailAngkatan').textContent = this.dataset.angkatan;
                 document.getElementById('classDetailJumlahMahasiswa').textContent = this.dataset.jumlahMahasiswa;
+                document.getElementById('classDetailDosen').textContent = this.dataset.dosen || '-';
                 document.getElementById('classDetailProdi').textContent = this.dataset.prodi;
                 document.getElementById('classDetailTahunAkademik').textContent = this.dataset.tahunAkademik;
                 document.getElementById('classDetailRataRataIpk').textContent = this.dataset.rataRataIpk;

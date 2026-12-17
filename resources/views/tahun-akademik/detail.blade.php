@@ -80,9 +80,19 @@
 
     <!-- Tabel 2: Daftar Mata Kuliah -->
     <div class="space-y-4 pt-4 w-full">
-        <h2 class="text-xl font-bold text-gray-900 tracking-tight">
-            Daftar Mata Kuliah Kelas {{ $kelas['kelas'] ?? $kelas['nama'] ?? $kelas['nama_kelas'] ?? '' }} (Tahun Akademik {{ $tahunAkademik['tahun'] ?? '' }} {{ $tahunAkademik['semester'] ?? '' }})
-        </h2>
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <h2 class="text-xl font-bold text-gray-900 tracking-tight">
+                Daftar Mata Kuliah Kelas {{ $kelas['kelas'] ?? $kelas['nama'] ?? $kelas['nama_kelas'] ?? '' }} (Tahun Akademik {{ $tahunAkademik['tahun'] ?? '' }} {{ $tahunAkademik['semester'] ?? '' }})
+            </h2>
+            @if(!empty($kelas['id']) && !empty($tahunAkademik['id']) && Route::has('kelas.show'))
+                <a
+                    href="{{ route('kelas.show', ['kela' => $kelas['id'], 'tahun_akademik_id' => $tahunAkademik['id']]) }}"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary hover:bg-additional text-white text-xs font-bold shadow-xs transition"
+                >
+                    Kelola Mata Kuliah &amp; Dosen
+                </a>
+            @endif
+        </div>
 
         <div class="w-full rounded-2xl border border-gray-200 overflow-hidden">
             <x-table class="w-full table-fixed">

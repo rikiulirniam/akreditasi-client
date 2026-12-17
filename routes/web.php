@@ -100,9 +100,15 @@ Route::middleware('auth.akademik')->group(function () {
     // MODUL KEMAHASISWAAN & KELAS
     // ==========================================
     Route::middleware('permission:angkatan')->resource('angkatan', AngkatanController::class);
+    Route::middleware('permission:angkatan.update')->put('/angkatan/{angkatan}/kurikulum', [AngkatanController::class, 'assignKurikulum'])->name('angkatan.kurikulum.update');
     Route::middleware('permission:angkatan_kelas')->resource('angkatan-kelas', AngkatanKelasController::class)->only(['store', 'update', 'destroy']);
     Route::middleware('permission:kelas')->resource('kelas', KelasController::class);
     Route::middleware('permission:kelas.update,enrollment_mata_kuliah.create')->post('/kelas/{id}/mata-kuliah', [KelasController::class, 'storeMataKuliah'])->name('kelas.mata-kuliah.store');
+    Route::middleware('permission:kelas.update,enrollment_mata_kuliah.create')->post('/kelas/{id}/sync-mata-kuliah', [KelasController::class, 'syncMataKuliah'])->name('kelas.mata-kuliah.sync');
+    Route::middleware('permission:kelas.update,enrollment_kelas.create')->post('/kelas/{id}/mahasiswa', [KelasController::class, 'storeMahasiswa'])->name('kelas.mahasiswa.store');
+    Route::middleware('permission:kelas.update,enrollment_kelas.create')->post('/kelas/{id}/mahasiswa/import', [KelasController::class, 'importMahasiswa'])->name('kelas.mahasiswa.import');
+    Route::middleware('permission:kelas.read')->get('/kelas/{id}/mahasiswa/template', [KelasController::class, 'downloadMahasiswaTemplate'])->name('kelas.mahasiswa.template');
+    Route::middleware('permission:kelas.update,enrollment_kelas.delete')->delete('/kelas/{id}/mahasiswa/{enrollmentId}', [KelasController::class, 'destroyMahasiswa'])->name('kelas.mahasiswa.destroy');
     Route::middleware('permission:kelas.update,enrollment_mata_kuliah.update')->put('/kelas/{id}/mata-kuliah/{enrollmentId}', [KelasController::class, 'updateMataKuliah'])->name('kelas.mata-kuliah.update');
     Route::middleware('permission:kelas.update,mata_kuliah_angkatan_kelas.delete')->delete('/kelas/{id}/mata-kuliah/{mkAkId}', [KelasController::class, 'destroyMataKuliah'])->name('kelas.mata-kuliah.destroy');
     Route::middleware('permission:kelas.update,enrollment_mata_kuliah.update')->post('/kelas/{id}/mata-kuliah/{enrollmentId}/bukti', [KelasController::class, 'storeBuktiPembelajaran'])->name('kelas.mata-kuliah.bukti.store');
@@ -118,6 +124,8 @@ Route::middleware('auth.akademik')->group(function () {
     Route::post('/mahasiswa/{mahasiswa}/status', [MahasiswaController::class, 'storeStatus'])->name('mahasiswa.status.store');
     Route::put('/mahasiswa/{mahasiswa}/status/{statusId}', [MahasiswaController::class, 'updateStatus'])->name('mahasiswa.status.update');
     Route::delete('/mahasiswa/{mahasiswa}/status/{statusId}', [MahasiswaController::class, 'destroyStatus'])->name('mahasiswa.status.destroy');
+    Route::middleware('permission:prestasi_mahasiswa.create')->post('/mahasiswa/{mahasiswa}/prestasi', [MahasiswaController::class, 'storePrestasi'])->name('mahasiswa.prestasi.store');
+    Route::middleware('permission:prestasi_mahasiswa.delete')->delete('/mahasiswa/{mahasiswa}/prestasi/{prestasiId}', [MahasiswaController::class, 'destroyPrestasi'])->name('mahasiswa.prestasi.destroy');
     Route::resource('kegiatan-mahasiswa', KegiatanMahasiswaController::class);
     Route::get('/lulusan/dashboard', [LulusanController::class, 'dashboard'])->name('lulusan.dashboard');
     Route::get('/lulusan', [LulusanController::class, 'index'])->name('lulusan.index');
@@ -145,8 +153,14 @@ Route::middleware('auth.akademik')->group(function () {
     Route::middleware('permission:tahun_akademik')->resource('tahun-akademik', TahunAkademikController::class);
     Route::middleware('permission:tahun_akademik.read')->get('/tahun-akademik/{id}/kelas', [TahunAkademikController::class, 'daftarKelas'])->name('tahun-akademik.kelas');
     Route::middleware('permission:kelas.read')->get('/tahun-akademik/{id}/kelas/{kelasId}', [TahunAkademikController::class, 'detailKelas'])->name('tahun-akademik.detail-kelas');
+    Route::middleware('permission:tahun_akademik.update')->get('/tahun-akademik/{id}/preview-naik-tingkat', [TahunAkademikController::class, 'previewNaikTingkat'])->name('tahun-akademik.preview-naik-tingkat');
+    Route::middleware('permission:tahun_akademik.update')->post('/tahun-akademik/{id}/naik-tingkat', [TahunAkademikController::class, 'naikTingkat'])->name('tahun-akademik.naik-tingkat');
 
     Route::middleware('permission:kurikulum')->resource('kurikulum', KurikulumController::class);
+    Route::middleware('permission:kurikulum.update')->post('/kurikulum/{kurikulum}/semester', [KurikulumController::class, 'storeSemester'])->name('kurikulum.semester.store');
+    Route::middleware('permission:kurikulum.update')->put('/kurikulum/{kurikulum}/semester/{semester}', [KurikulumController::class, 'updateSemester'])->name('kurikulum.semester.update');
+    Route::middleware('permission:kurikulum.update')->delete('/kurikulum/{kurikulum}/semester/{semester}', [KurikulumController::class, 'destroySemester'])->name('kurikulum.semester.destroy');
+    Route::middleware('permission:kurikulum.update,mata_kuliah.create')->post('/kurikulum/{kurikulum}/semester/{semester}/mata-kuliah', [KurikulumController::class, 'storeMataKuliahSemester'])->name('kurikulum.semester.mata-kuliah.store');
     Route::middleware('permission:kurikulum.update')->put('kurikulum/{kurikulum}/cpl-mata-kuliah', [KurikulumController::class, 'updateMataKuliahCpl'])->name('kurikulum.update-mk-cpl');
     Route::middleware('permission:cpl')->get('/cpl/evaluasi', [CplController::class, 'evaluasi'])->name('cpl.evaluasi');
     Route::middleware('permission:cpl')->resource('cpl', CplController::class);
@@ -155,6 +169,8 @@ Route::middleware('auth.akademik')->group(function () {
     // MODUL NILAI MAHASISWA & AKADEMIK
     // ==========================================
     Route::middleware('permission:nilai_mahasiswa.read')->get('/nilai-mahasiswa', [NilaiMahasiswaController::class, 'index'])->name('nilai-mahasiswa.index');
+    Route::middleware('permission:nilai_mahasiswa.read')->get('/nilai-mahasiswa/kelas/{mkAkId}', [NilaiMahasiswaController::class, 'batchForm'])->name('nilai-mahasiswa.batch-form');
+    Route::middleware('permission:nilai_mahasiswa.create')->post('/nilai-mahasiswa/kelas/{mkAkId}/batch', [NilaiMahasiswaController::class, 'batchStore'])->name('nilai-mahasiswa.batch-store');
     Route::middleware('permission:nilai_mahasiswa.read')->get('/nilai-mahasiswa/template', [NilaiMahasiswaController::class, 'downloadTemplate'])->name('nilai-mahasiswa.template');
     Route::middleware('permission:nilai_mahasiswa.create')->post('/nilai-mahasiswa/import', [NilaiMahasiswaController::class, 'import'])->name('nilai-mahasiswa.import');
     Route::middleware('permission:nilai_mahasiswa.create')->post('/nilai-mahasiswa', [NilaiMahasiswaController::class, 'store'])->name('nilai-mahasiswa.store');

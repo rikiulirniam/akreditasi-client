@@ -96,6 +96,7 @@
                 <x-slot:header>
                     <x-table.th class="w-16">No</x-table.th>
                     <x-table.th>Nama</x-table.th>
+                    <x-table.th class="w-24 text-center">Semester</x-table.th>
                     <x-table.th class="w-20 text-center">SKS</x-table.th>
                     <x-table.th>Kode Mata Kuliah</x-table.th>
                     <x-table.th>Kurikulum</x-table.th>
@@ -109,6 +110,8 @@
                         $nama = $item['nama_mata_kuliah'] ?? $item['nama'] ?? '-';
                         $kode = $item['kode_mata_kuliah'] ?? $item['kode'] ?? '-';
                         $sks = $item['sks'] ?? '-';
+                        $semester = $item['semester'] ?? ($item['semester_kurikulum']['nomor_semester'] ?? null);
+                        $jenis = $item['jenis'] ?? 'Wajib';
                         $kId = $item['id_kurikulum'] ?? $item['kurikulum_id'] ?? null;
                         $kurikulumNama = $item['kurikulum']['nama_kurikulum'] 
                             ?? $item['kurikulum']['nama'] 
@@ -125,6 +128,17 @@
                             <span class="font-bold text-sm text-gray-900 mk-nama tracking-tight">
                                 {{ $nama }}
                             </span>
+                        </x-table.cell>
+
+                        <!-- Semester -->
+                        <x-table.cell class="w-24 text-center">
+                            @if($semester)
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-additional border border-blue-100">
+                                    Smt {{ $semester }}
+                                </span>
+                            @else
+                                <span class="text-gray-400 text-xs">-</span>
+                            @endif
                         </x-table.cell>
 
                         <!-- SKS -->
@@ -162,6 +176,8 @@
                                     data-nama="{{ $nama }}"
                                     data-kode="{{ $kode }}"
                                     data-sks="{{ $sks }}"
+                                    data-semester="{{ $semester ?? '' }}"
+                                    data-jenis="{{ $jenis }}"
                                     data-kurikulum-id="{{ $kId }}"
                                 >
                                     <x-icon.edit class="w-5 h-5" />
@@ -195,7 +211,7 @@
                         </x-table.cell>
                     </x-table.row>
                 @empty
-                    <x-table.empty colspan="6" message="Belum ada data mata kuliah" submessage="Silakan sesuaikan kata kunci pencarian atau klik Tambah Mata Kuliah." />
+                    <x-table.empty colspan="7" message="Belum ada data mata kuliah" submessage="Silakan sesuaikan kata kunci pencarian atau klik Tambah Mata Kuliah." />
                 @endforelse
             </x-table>
 
@@ -284,21 +300,50 @@
                 </div>
             </div>
 
-            <!-- Field 4: SKS -->
-            <div>
-                <label for="createSksMkInput" class="block text-xs font-bold text-gray-900 mb-1.5">
-                    SKS
-                </label>
-                <input 
-                    type="number" 
-                    name="sks" 
-                    id="createSksMkInput" 
-                    placeholder="Masukkan SKS" 
-                    min="1" 
-                    max="20" 
-                    required 
-                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none placeholder:text-gray-500"
-                >
+            <!-- Field 4 & 5: SKS, Semester & Jenis -->
+            <div class="grid grid-cols-3 gap-3">
+                <div>
+                    <label for="createSksMkInput" class="block text-xs font-bold text-gray-900 mb-1.5">
+                        SKS
+                    </label>
+                    <input 
+                        type="number" 
+                        name="sks" 
+                        id="createSksMkInput" 
+                        placeholder="3" 
+                        min="1" 
+                        max="20" 
+                        required 
+                        class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none placeholder:text-gray-500"
+                    >
+                </div>
+                <div>
+                    <label for="createSemesterMkInput" class="block text-xs font-bold text-gray-900 mb-1.5">
+                        Semester
+                    </label>
+                    <input 
+                        type="number" 
+                        name="semester" 
+                        id="createSemesterMkInput" 
+                        placeholder="1-8" 
+                        min="1" 
+                        max="14" 
+                        class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none placeholder:text-gray-500"
+                    >
+                </div>
+                <div>
+                    <label for="createJenisMkSelect" class="block text-xs font-bold text-gray-900 mb-1.5">
+                        Jenis
+                    </label>
+                    <select 
+                        name="jenis" 
+                        id="createJenisMkSelect" 
+                        class="w-full px-3 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none cursor-pointer"
+                    >
+                        <option value="Wajib">Wajib</option>
+                        <option value="Pilihan">Pilihan</option>
+                    </select>
+                </div>
             </div>
 
             <!-- Modal Action Buttons (Batal & Simpan) -->
@@ -400,21 +445,50 @@
                 </div>
             </div>
 
-            <!-- Field 4: SKS -->
-            <div>
-                <label for="editSksMkInput" class="block text-xs font-bold text-gray-900 mb-1.5">
-                    SKS
-                </label>
-                <input 
-                    type="number" 
-                    name="sks" 
-                    id="editSksMkInput" 
-                    placeholder="Masukkan SKS" 
-                    min="1" 
-                    max="20" 
-                    required 
-                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none placeholder:text-gray-500"
-                >
+            <!-- Field 4 & 5: SKS, Semester & Jenis -->
+            <div class="grid grid-cols-3 gap-3">
+                <div>
+                    <label for="editSksMkInput" class="block text-xs font-bold text-gray-900 mb-1.5">
+                        SKS
+                    </label>
+                    <input 
+                        type="number" 
+                        name="sks" 
+                        id="editSksMkInput" 
+                        placeholder="3" 
+                        min="1" 
+                        max="20" 
+                        required 
+                        class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none placeholder:text-gray-500"
+                    >
+                </div>
+                <div>
+                    <label for="editSemesterMkInput" class="block text-xs font-bold text-gray-900 mb-1.5">
+                        Semester
+                    </label>
+                    <input 
+                        type="number" 
+                        name="semester" 
+                        id="editSemesterMkInput" 
+                        placeholder="1-8" 
+                        min="1" 
+                        max="14" 
+                        class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none placeholder:text-gray-500"
+                    >
+                </div>
+                <div>
+                    <label for="editJenisMkSelect" class="block text-xs font-bold text-gray-900 mb-1.5">
+                        Jenis
+                    </label>
+                    <select 
+                        name="jenis" 
+                        id="editJenisMkSelect" 
+                        class="w-full px-3 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none cursor-pointer"
+                    >
+                        <option value="Wajib">Wajib</option>
+                        <option value="Pilihan">Pilihan</option>
+                    </select>
+                </div>
             </div>
 
             <!-- Modal Action Buttons (Batal & Perbarui) -->
@@ -480,13 +554,17 @@
         const editKode = document.getElementById('editKodeMkInput');
         const editKurikulum = document.getElementById('editKurikulumMkSelect');
         const editSks = document.getElementById('editSksMkInput');
+        const editSemester = document.getElementById('editSemesterMkInput');
+        const editJenis = document.getElementById('editJenisMkSelect');
 
-        function openEditModalFromData({ id, action, nama, kode, sks, kurikulumId }) {
+        function openEditModalFromData({ id, action, nama, kode, sks, semester, jenis, kurikulumId }) {
             if (editForm) editForm.action = action;
             if (editNama) editNama.value = nama || '';
             if (editKode) editKode.value = kode || '';
             if (editKurikulum) editKurikulum.value = kurikulumId || '';
             if (editSks) editSks.value = sks || '';
+            if (editSemester) editSemester.value = semester || '';
+            if (editJenis) editJenis.value = jenis || 'Wajib';
 
             showModal(editModal);
             setTimeout(() => editNama?.focus(), 100);
@@ -500,6 +578,8 @@
                     nama: this.getAttribute('data-nama'),
                     kode: this.getAttribute('data-kode'),
                     sks: this.getAttribute('data-sks'),
+                    semester: this.getAttribute('data-semester'),
+                    jenis: this.getAttribute('data-jenis'),
                     kurikulumId: this.getAttribute('data-kurikulum-id')
                 });
             });

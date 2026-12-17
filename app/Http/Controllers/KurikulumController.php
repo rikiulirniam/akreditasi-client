@@ -35,27 +35,9 @@ class KurikulumController extends Controller
             }
         }
 
-        // Apply session modifications
-        $deletedIds = session('deleted_kurikulum_ids', []);
-        $kurikulumList = array_values(
-            array_filter($kurikulumList, fn ($k) => ! in_array((string) ($k['id'] ?? ''), array_map('strval', $deletedIds)))
-        );
-
-        $customList = session('custom_kurikulum_list', []);
-        if (is_array($customList)) {
-            foreach ($customList as $custom) {
-                $found = false;
-                foreach ($kurikulumList as $idx => $k) {
-                    if ((string) ($k['id'] ?? '') === (string) ($custom['id'] ?? '')) {
-                        $kurikulumList[$idx] = $this->normalizeKurikulum(array_merge($kurikulumList[$idx], $custom));
-                        $found = true;
-                        break;
-                    }
-                }
-                if (! $found) {
-                    array_unshift($kurikulumList, $this->normalizeKurikulum($custom));
-                }
-            }
+        // Bersihkan cache session lokal lama (temp_*) agar tabel selalu sinkron dengan database API
+        if ($response->successful()) {
+            session()->forget(['custom_kurikulum_list', 'deleted_kurikulum_ids']);
         }
 
         // Fetch prodi list for filter dropdown
@@ -124,6 +106,7 @@ class KurikulumController extends Controller
             'berlaku_sampai' => ['required', 'integer', 'min:1900', 'max:2100'],
             'link_dokumen' => ['nullable', 'url', 'max:500'],
             'id_prodi' => ['required'],
+            'status' => ['nullable', 'in:Aktif,Arsip'],
             'deskripsi_cpl' => ['nullable', 'string'],
             'kategori_cpl' => ['nullable', 'string', 'max:100'],
         ], [
@@ -150,6 +133,7 @@ class KurikulumController extends Controller
             'sk_kurikulum' => trim($validated['sk_kurikulum']),
             'tahun_mulai' => $tahunMulai,
             'berlaku_sampai' => $berlakuTahun,
+            'status' => $validated['status'] ?? 'Aktif',
             'link_dokumen' => $linkDokumen !== '' ? $linkDokumen : null,
             'dokumen_url' => $linkDokumen !== '' ? $linkDokumen : null,
             'id_prodi' => (int) $validated['id_prodi'],
@@ -157,34 +141,31 @@ class KurikulumController extends Controller
 
         $response = $this->akademikService->createKurikulum($payload);
 
+        if ($response->status() === 401) {
+            return redirect()->route('login')->with('toast', [
+                'type' => 'warning',
+                'title' => 'Sesi Berakhir',
+                'message' => 'Sesi Anda telah kedaluwarsa. Silakan login kembali.',
+            ]);
+        }
+
         $deskripsiCpl = trim($validated['deskripsi_cpl'] ?? '');
         $kategoriCpl = trim($validated['kategori_cpl'] ?? '');
 
         if (! $response->successful()) {
             $message = $this->extractErrorMessage($response, 'Gagal menambahkan data Kurikulum ke server.');
 
-            // Tetap simpan ke session agar pengguna dapat mencoba fitur secara lokal
-            $newId = 'temp_'.time();
-            $customList = session('custom_kurikulum_list', []);
-            $customList[] = array_merge($payload, [
-                'id' => $newId,
-                'berlaku_sampai' => $berlakuTahun,
-                'cpl_deskripsi' => $deskripsiCpl,
-                'cpl_kategori' => $kategoriCpl,
-            ]);
-            session(['custom_kurikulum_list' => $customList]);
-
-            return redirect()->route('kurikulum.index')->with('toast', [
-                'type' => 'success',
-                'title' => 'Berhasil Ditambahkan',
-                'message' => 'Data Kurikulum berhasil disimpan secara lokal.',
+            return back()->withInput()->with('toast', [
+                'type' => 'error',
+                'title' => 'Gagal Menambahkan',
+                'message' => $message,
             ]);
         }
 
-        $newId = $response->json('data.id') ?? time();
+        $newId = $response->json('data.id');
 
         // Handle CPL if provided
-        if (! empty($deskripsiCpl) || ! empty($kategoriCpl)) {
+        if ($newId && (! empty($deskripsiCpl) || ! empty($kategoriCpl))) {
             $this->akademikService->createCpl([
                 'kurikulum_id' => $newId,
                 'deskripsi' => $deskripsiCpl,
@@ -192,15 +173,15 @@ class KurikulumController extends Controller
             ]);
         }
 
-        // Store in session with formatted display
-        $customList = session('custom_kurikulum_list', []);
-        $customList[] = array_merge($payload, [
-            'id' => $newId,
-            'berlaku_sampai' => $berlakuTahun,
-            'cpl_deskripsi' => $deskripsiCpl,
-            'cpl_kategori' => $kategoriCpl,
-        ]);
-        session(['custom_kurikulum_list' => $customList]);
+        session()->forget(['custom_kurikulum_list', 'deleted_kurikulum_ids']);
+
+        if ($newId) {
+            return redirect()->route('kurikulum.show', $newId)->with('toast', [
+                'type' => 'success',
+                'title' => 'Kurikulum Berhasil Ditambahkan',
+                'message' => 'Silakan buat struktur semester dan tambahkan mata kuliah untuk kurikulum ini.',
+            ]);
+        }
 
         return redirect()->route('kurikulum.index')->with('toast', [
             'type' => 'success',
@@ -248,6 +229,20 @@ class KurikulumController extends Controller
         $cplResponse = $this->akademikService->getCplList(['kurikulum_id' => $id]);
         $cplList = $cplResponse->successful() ? ($cplResponse->json('data') ?? []) : [];
 
+        // Fetch semester kurikulum list for this kurikulum
+        $semesterList = [];
+        try {
+            $semesterResponse = $this->akademikService->getSemesterKurikulumList($id);
+            if ($semesterResponse->successful()) {
+                $rawSem = $semesterResponse->json('data') ?? [];
+                $semesterList = isset($rawSem['data']) && is_array($rawSem['data'])
+                    ? $rawSem['data']
+                    : (is_array($rawSem) ? $rawSem : []);
+            }
+        } catch (\Throwable) {
+            $semesterList = [];
+        }
+
         // Fetch mata kuliah for this kurikulum using dedicated endpoint
         $mataKuliahResponse = $this->akademikService->getMataKuliahByKurikulumId($id);
         if (! $mataKuliahResponse->successful()) {
@@ -266,20 +261,7 @@ class KurikulumController extends Controller
             $mataKuliahList = array_values($curriculumMataKuliah);
         }
 
-        // Jika mata kuliah kosong dari API, buat dummy data yang sesuai persis dengan gambar mockup
-        if (empty($mataKuliahList)) {
-            $mataKuliahList = [
-                ['kode_mk' => 'TRK101', 'nama_mk' => 'Algoritma dan Pemrograman', 'sks' => 3, 'kategori_cpl' => 'Kategori CPL', 'deskripsi_cpl' => 'Isian Deskripsi CPL'],
-                ['kode_mk' => 'TRK101', 'nama_mk' => 'Algoritma dan Pemrograman', 'sks' => 3, 'kategori_cpl' => 'Kategori CPL', 'deskripsi_cpl' => 'Isian Deskripsi CPL'],
-                ['kode_mk' => 'TRK101', 'nama_mk' => 'Algoritma dan Pemrograman', 'sks' => 3, 'kategori_cpl' => 'Kategori CPL', 'deskripsi_cpl' => 'Isian Deskripsi CPL'],
-                ['kode_mk' => 'TRK101', 'nama_mk' => 'Algoritma dan Pemrograman', 'sks' => 3, 'kategori_cpl' => 'Kategori CPL', 'deskripsi_cpl' => 'Isian Deskripsi CPL'],
-                ['kode_mk' => 'TRK101', 'nama_mk' => 'Algoritma dan Pemrograman', 'sks' => 3, 'kategori_cpl' => 'Kategori CPL', 'deskripsi_cpl' => 'Isian Deskripsi CPL'],
-                ['kode_mk' => 'TRK101', 'nama_mk' => 'Algoritma dan Pemrograman', 'sks' => 3, 'kategori_cpl' => 'Kategori CPL', 'deskripsi_cpl' => 'Isian Deskripsi CPL'],
-                ['kode_mk' => 'TRK101', 'nama_mk' => 'Algoritma dan Pemrograman', 'sks' => 3, 'kategori_cpl' => 'Kategori CPL', 'deskripsi_cpl' => 'Isian Deskripsi CPL'],
-                ['kode_mk' => 'TRK101', 'nama_mk' => 'Algoritma dan Pemrograman', 'sks' => 3, 'kategori_cpl' => 'Kategori CPL', 'deskripsi_cpl' => 'Isian Deskripsi CPL'],
-                ['kode_mk' => 'TRK101', 'nama_mk' => 'Algoritma dan Pemrograman', 'sks' => 3, 'kategori_cpl' => 'Kategori CPL', 'deskripsi_cpl' => 'Isian Deskripsi CPL'],
-            ];
-        } else {
+        if (! empty($mataKuliahList)) {
             // Normalisasi data mata kuliah dari API (mendukung field kode_mata_kuliah dari API Akademik)
             $mataKuliahList = array_map(function ($mk) use ($kurikulum) {
                 $cplItem = $mk['cpl'][0] ?? null;
@@ -291,6 +273,9 @@ class KurikulumController extends Controller
                     'kode_mk' => $mk['kode_mata_kuliah'] ?? $mk['kode_mk'] ?? $mk['kode'] ?? '-',
                     'nama_mk' => $mk['nama_mata_kuliah'] ?? $mk['nama_mk'] ?? $mk['nama'] ?? '-',
                     'sks' => $mk['sks'] ?? 3,
+                    'semester' => $mk['semester'] ?? ($mk['semester_kurikulum']['nomor_semester'] ?? null),
+                    'semester_kurikulum_id' => $mk['semester_kurikulum_id'] ?? null,
+                    'jenis' => $mk['jenis'] ?? 'Wajib',
                     'kategori_cpl' => ! empty($kategori) ? $kategori : 'Kategori CPL',
                     'deskripsi_cpl' => ! empty($deskripsi) ? $deskripsi : 'Isian Deskripsi CPL',
                 ];
@@ -324,9 +309,135 @@ class KurikulumController extends Controller
         return view('kurikulum.show', [
             'kurikulum' => $kurikulum,
             'cplList' => is_array($cplList) ? $cplList : [],
+            'semesterList' => $semesterList,
             'mataKuliahList' => $mataKuliahList,
             'prodiDetail' => $prodiDetail,
             'kategoriCplList' => $kategoriCplList,
+        ]);
+    }
+
+    public function storeSemester(Request $request, int|string $kurikulumId): RedirectResponse
+    {
+        if ($request->filled('jumlah_semester')) {
+            $validated = $request->validate([
+                'jumlah_semester' => ['required', 'integer', 'between:1,14'],
+            ]);
+
+            $payload = ['jumlah_semester' => (int) $validated['jumlah_semester']];
+        } else {
+            $validated = $request->validate([
+                'nomor_semester' => ['required', 'integer', 'between:1,14'],
+                'nama_semester' => ['nullable', 'string', 'max:100'],
+            ], [
+                'nomor_semester.required' => 'Nomor semester wajib diisi.',
+                'nomor_semester.between' => 'Nomor semester harus antara 1 sampai 14.',
+            ]);
+
+            $payload = [
+                'nomor_semester' => (int) $validated['nomor_semester'],
+                'nama_semester' => ! empty($validated['nama_semester']) ? trim($validated['nama_semester']) : null,
+            ];
+        }
+
+        $response = $this->akademikService->createSemesterKurikulum($kurikulumId, $payload);
+        $body = $response->json();
+
+        if ($response->successful() && ($body['success'] ?? true)) {
+            return redirect()->route('kurikulum.show', $kurikulumId)->with('toast', [
+                'type' => 'success',
+                'title' => 'Berhasil Ditambahkan',
+                'message' => $body['message'] ?? 'Semester kurikulum berhasil ditambahkan.',
+            ]);
+        }
+
+        return back()->withInput()->with('toast', [
+            'type' => 'error',
+            'title' => 'Gagal Menambahkan Semester',
+            'message' => $this->extractErrorMessage($response, 'Gagal menambahkan semester kurikulum.'),
+        ]);
+    }
+
+    public function updateSemester(Request $request, int|string $kurikulumId, int|string $semesterId): RedirectResponse
+    {
+        $validated = $request->validate([
+            'nomor_semester' => ['required', 'integer', 'between:1,14'],
+            'nama_semester' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $response = $this->akademikService->updateSemesterKurikulum($kurikulumId, $semesterId, [
+            'nomor_semester' => (int) $validated['nomor_semester'],
+            'nama_semester' => ! empty($validated['nama_semester']) ? trim($validated['nama_semester']) : null,
+        ]);
+        $body = $response->json();
+
+        if ($response->successful() && ($body['success'] ?? true)) {
+            return redirect()->route('kurikulum.show', $kurikulumId)->with('toast', [
+                'type' => 'success',
+                'title' => 'Berhasil Diperbarui',
+                'message' => $body['message'] ?? 'Semester kurikulum berhasil diperbarui.',
+            ]);
+        }
+
+        return back()->withInput()->with('toast', [
+            'type' => 'error',
+            'title' => 'Gagal Memperbarui Semester',
+            'message' => $this->extractErrorMessage($response, 'Gagal memperbarui semester kurikulum.'),
+        ]);
+    }
+
+    public function destroySemester(int|string $kurikulumId, int|string $semesterId): RedirectResponse
+    {
+        $response = $this->akademikService->deleteSemesterKurikulum($kurikulumId, $semesterId);
+        $body = $response->json();
+
+        if ($response->successful() && ($body['success'] ?? true)) {
+            return redirect()->route('kurikulum.show', $kurikulumId)->with('toast', [
+                'type' => 'success',
+                'title' => 'Berhasil Dihapus',
+                'message' => $body['message'] ?? 'Semester kurikulum berhasil dihapus.',
+            ]);
+        }
+
+        return back()->with('toast', [
+            'type' => 'error',
+            'title' => 'Gagal Menghapus Semester',
+            'message' => $this->extractErrorMessage($response, 'Gagal menghapus semester kurikulum.'),
+        ]);
+    }
+
+    public function storeMataKuliahSemester(Request $request, int|string $kurikulumId, int|string $semesterId): RedirectResponse
+    {
+        $validated = $request->validate([
+            'kode_mata_kuliah' => ['required', 'string', 'max:50'],
+            'nama_mata_kuliah' => ['required', 'string', 'max:255'],
+            'sks' => ['required', 'integer', 'min:1', 'max:20'],
+            'jenis' => ['nullable', 'in:Wajib,Pilihan'],
+        ], [
+            'kode_mata_kuliah.required' => 'Kode mata kuliah wajib diisi.',
+            'nama_mata_kuliah.required' => 'Nama mata kuliah wajib diisi.',
+            'sks.required' => 'SKS wajib diisi.',
+        ]);
+
+        $response = $this->akademikService->createMataKuliahBySemester($kurikulumId, $semesterId, [
+            'kode_mata_kuliah' => trim($validated['kode_mata_kuliah']),
+            'nama_mata_kuliah' => trim($validated['nama_mata_kuliah']),
+            'sks' => (int) $validated['sks'],
+            'jenis' => $validated['jenis'] ?? 'Wajib',
+        ]);
+        $body = $response->json();
+
+        if ($response->successful() && ($body['success'] ?? true)) {
+            return redirect()->route('kurikulum.show', $kurikulumId)->with('toast', [
+                'type' => 'success',
+                'title' => 'Berhasil Ditambahkan',
+                'message' => $body['message'] ?? 'Mata kuliah berhasil ditambahkan ke semester.',
+            ]);
+        }
+
+        return back()->withInput()->with('toast', [
+            'type' => 'error',
+            'title' => 'Gagal Menambahkan Mata Kuliah',
+            'message' => $this->extractErrorMessage($response, 'Gagal menambahkan mata kuliah ke semester.'),
         ]);
     }
 
@@ -420,6 +531,7 @@ class KurikulumController extends Controller
             'berlaku_sampai' => ['required', 'integer', 'min:1900', 'max:2100'],
             'link_dokumen' => ['nullable', 'url', 'max:500'],
             'id_prodi' => ['required'],
+            'status' => ['nullable', 'in:Aktif,Arsip'],
             'deskripsi_cpl' => ['nullable', 'string'],
             'kategori_cpl' => ['nullable', 'string', 'max:100'],
         ], [
@@ -446,67 +558,65 @@ class KurikulumController extends Controller
             'sk_kurikulum' => trim($validated['sk_kurikulum']),
             'tahun_mulai' => $tahunMulai,
             'berlaku_sampai' => $berlakuTahun,
+            'status' => $validated['status'] ?? 'Aktif',
             'link_dokumen' => $linkDokumen !== '' ? $linkDokumen : null,
             'dokumen_url' => $linkDokumen !== '' ? $linkDokumen : null,
             'id_prodi' => (int) $validated['id_prodi'],
         ];
 
-        $deskripsiCpl = trim($validated['deskripsi_cpl'] ?? '');
-        $kategoriCpl = trim($validated['kategori_cpl'] ?? '');
+        $response = $this->akademikService->updateKurikulum($id, $payload);
 
-        $this->akademikService->updateKurikulum($id, $payload);
-
-        // Update session regardless of response (optimistic UI)
-        $customList = session('custom_kurikulum_list', []);
-        $found = false;
-        foreach ($customList as &$k) {
-            if ((string) ($k['id'] ?? '') === (string) $id) {
-                $k = array_merge($k, $payload, [
-                    'id' => $id,
-                    'berlaku_sampai' => $berlakuTahun,
-                    'cpl_deskripsi' => $deskripsiCpl,
-                    'cpl_kategori' => $kategoriCpl,
-                ]);
-                $found = true;
-                break;
-            }
-        }
-        unset($k);
-        if (! $found) {
-            $customList[] = array_merge($payload, [
-                'id' => $id,
-                'berlaku_sampai' => $berlakuTahun,
-                'cpl_deskripsi' => $deskripsiCpl,
-                'cpl_kategori' => $kategoriCpl,
+        if ($response->status() === 401) {
+            return redirect()->route('login')->with('toast', [
+                'type' => 'warning',
+                'title' => 'Sesi Berakhir',
+                'message' => 'Sesi Anda telah kedaluwarsa. Silakan login kembali.',
             ]);
         }
-        session(['custom_kurikulum_list' => $customList]);
+
+        if (! $response->successful()) {
+            return back()->withInput()->with('toast', [
+                'type' => 'error',
+                'title' => 'Gagal Memperbarui',
+                'message' => $this->extractErrorMessage($response, 'Gagal memperbarui data Kurikulum.'),
+            ]);
+        }
+
+        session()->forget(['custom_kurikulum_list', 'deleted_kurikulum_ids']);
 
         return redirect()->route('kurikulum.index')->with('toast', [
             'type' => 'success',
             'title' => 'Berhasil Diperbarui',
-            'message' => 'Data Kurikulum berhasil diperbarui.',
+            'message' => $response->json('message') ?? 'Data Kurikulum berhasil diperbarui.',
         ]);
     }
 
     public function destroy(int|string $id): RedirectResponse
     {
-        $this->akademikService->deleteKurikulum($id);
+        $response = $this->akademikService->deleteKurikulum($id);
 
-        $customList = session('custom_kurikulum_list', []);
-        $customList = array_values(
-            array_filter($customList, fn ($k) => (string) ($k['id'] ?? '') !== (string) $id)
-        );
-        session(['custom_kurikulum_list' => $customList]);
+        if ($response->status() === 401) {
+            return redirect()->route('login')->with('toast', [
+                'type' => 'warning',
+                'title' => 'Sesi Berakhir',
+                'message' => 'Sesi Anda telah kedaluwarsa. Silakan login kembali.',
+            ]);
+        }
 
-        $deletedIds = session('deleted_kurikulum_ids', []);
-        $deletedIds[] = (string) $id;
-        session(['deleted_kurikulum_ids' => $deletedIds]);
+        if (! $response->successful()) {
+            return back()->with('toast', [
+                'type' => 'error',
+                'title' => 'Gagal Menghapus',
+                'message' => $this->extractErrorMessage($response, 'Gagal menghapus data Kurikulum.'),
+            ]);
+        }
+
+        session()->forget(['custom_kurikulum_list', 'deleted_kurikulum_ids']);
 
         return redirect()->route('kurikulum.index')->with('toast', [
             'type' => 'success',
             'title' => 'Berhasil Dihapus',
-            'message' => 'Data Kurikulum berhasil dihapus.',
+            'message' => $response->json('message') ?? 'Data Kurikulum berhasil dihapus.',
         ]);
     }
 
@@ -583,6 +693,9 @@ class KurikulumController extends Controller
             'sk_kurikulum' => $item['sk_kurikulum'] ?? 'SK-08202421/2024',
             'tahun_mulai' => $tahunMulai,
             'berlaku_sampai' => $berlakuSampai,
+            'status' => $item['status'] ?? 'Aktif',
+            'jumlah_semester' => (int) ($item['jumlah_semester'] ?? 0),
+            'jumlah_mata_kuliah' => (int) ($item['jumlah_mata_kuliah'] ?? (is_array($item['mata_kuliah'] ?? null) ? count($item['mata_kuliah']) : 0)),
             'link_dokumen' => $linkDokumen,
             'dokumen_url' => $linkDokumen,
             'id_prodi' => $item['id_prodi'] ?? null,

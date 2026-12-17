@@ -8,21 +8,105 @@
 
 @section('content')
 <div class="space-y-6">
+    <!-- Kurikulum Angkatan Banner -->
+    <div class="bg-white rounded-2xl border border-gray-200/90 p-5 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-lg font-extrabold text-gray-900">Angkatan {{ $tahun }}</h2>
+                @php
+                    $isAngkatanLulus = ! empty($angkatan['is_lulus'])
+                        || ($angkatan['status_angkatan'] ?? '') === 'Lulus'
+                        || (! empty($angkatan['semester_aktif']) && (int) $angkatan['semester_aktif'] > (int) ($angkatan['max_semester'] ?? 8));
+                @endphp
+                @if($isAngkatanLulus)
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Lulus
+                    </span>
+                @elseif(!empty($angkatan['semester_aktif']))
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        Semester {{ $angkatan['semester_aktif'] }} · Tingkat {{ $angkatan['tingkat_aktif'] ?? '-' }}
+                    </span>
+                @endif
+            </div>
+            <p class="text-xs text-gray-600">
+                Kurikulum Aktif:
+                <span class="font-bold text-primary">{{ $angkatan['kurikulum']['nama_kurikulum'] ?? 'Belum ditetapkan' }}</span>
+            </p>
+        </div>
+        @haspermission('angkatan.update')
+        <form action="{{ route('angkatan.kurikulum.update', $angkatan['id']) }}" method="POST" class="flex flex-wrap items-center gap-2.5">
+            @csrf
+            @method('PUT')
+            <select
+                name="id_kurikulum"
+                class="px-3.5 py-2 rounded-xl bg-white-form border border-gray-200 text-xs font-semibold text-gray-900 focus:ring-2 focus:ring-primary/20 focus:outline-none cursor-pointer"
+            >
+                <option value="">-- Pilih Kurikulum --</option>
+                @foreach($kurikulumList ?? [] as $k)
+                    @php $kid = $k['id'] ?? ''; @endphp
+                    <option value="{{ $kid }}" {{ (string) ($angkatan['id_kurikulum'] ?? ($angkatan['kurikulum']['id'] ?? '')) === (string) $kid ? 'selected' : '' }}>
+                        {{ $k['nama_kurikulum'] ?? ('Kurikulum #'.$kid) }}
+                    </option>
+                @endforeach
+            </select>
+            <input type="hidden" name="sync_angkatan_kelas" value="1">
+            <button
+                type="submit"
+                class="px-4 py-2 rounded-xl bg-primary hover:bg-additional text-white text-xs font-bold shadow-xs transition cursor-pointer"
+            >
+                Assign Kurikulum
+            </button>
+        </form>
+        @endhaspermission
+    </div>
+
     <div class="space-y-4">
-        <!-- Top Action Bar: Search Input & Action Buttons -->
-        <div class="flex items-center justify-between gap-3">
-            <div class="relative flex-1 max-w-sm">
-                <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-gray-400">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-                    </svg>
-                </span>
-                <x-input 
-                    type="text" 
-                    id="searchAngkatanKelasInput"
-                    placeholder="Cari..." 
-                    class="pl-10 text-xs"
-                />
+        <!-- Top Action Bar: Search Input, Filter Riwayat & Action Buttons -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3 flex-1">
+                <div class="relative flex-1 min-w-[200px] max-w-sm">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-gray-400">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                        </svg>
+                    </span>
+                    <x-input 
+                        type="text" 
+                        id="searchAngkatanKelasInput"
+                        placeholder="Cari..." 
+                        class="pl-10 text-xs"
+                    />
+                </div>
+
+                @if(($totalRiwayatCount ?? 0) > ($latestKelasCount ?? 0))
+                    <div class="flex items-center gap-2 text-xs">
+                        @if(!empty($showAll))
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-gray-100 text-gray-700 font-semibold">
+                                Semua Riwayat ({{ $totalRiwayatCount }})
+                            </span>
+                            <a
+                                href="{{ route('angkatan.show', $angkatan['id']) }}"
+                                class="text-primary hover:underline font-bold"
+                            >
+                                Tampilkan Kelas Terbaru Saja
+                            </a>
+                        @else
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-50 text-additional border border-blue-100 font-semibold">
+                                Kelas Terbaru{{ !empty($latestTaLabel) ? ' · '.$latestTaLabel : '' }}
+                            </span>
+                            <a
+                                href="{{ route('angkatan.show', ['angkatan' => $angkatan['id'], 'show_all' => 1]) }}"
+                                class="text-gray-500 hover:text-primary hover:underline font-semibold"
+                            >
+                                Lihat Riwayat ({{ $totalRiwayatCount }})
+                            </a>
+                        @endif
+                    </div>
+                @elseif(!empty($latestTaLabel))
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-50 text-additional border border-blue-100 text-xs font-semibold">
+                        Kelas Terbaru · {{ $latestTaLabel }}
+                    </span>
+                @endif
             </div>
             <div class="flex items-center gap-3">
                 <a 
@@ -35,16 +119,18 @@
                     </svg>
                     Kembali
                 </a>
-                <button 
-                    type="button" 
-                    id="openCreateAngkatanKelasModalBtn"
-                    class="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-primary text-white text-sm font-bold shadow-sm hover:bg-additional transition cursor-pointer"
-                >
-                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                    </svg>
-                    Tambah Kelas
-                </button>
+                @if(!empty($canAddKelas))
+                    <button 
+                        type="button" 
+                        id="openCreateAngkatanKelasModalBtn"
+                        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-primary text-white text-sm font-bold shadow-sm hover:bg-additional transition cursor-pointer"
+                    >
+                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                        </svg>
+                        Tambah Kelas
+                    </button>
+                @endif
             </div>
         </div>
 
@@ -72,9 +158,23 @@
 
                     <!-- Nama Kelas -->
                     <x-table.cell class="w-48">
-                        <span class="font-extrabold text-sm text-gray-900 tracking-tight font-mono kelas-name">
-                            {{ $namaKelas }}
-                        </span>
+                        @php
+                            $rowKelasId = $ak['kelas_id'] ?? ($ak['kelas']['id'] ?? null);
+                            $rowTaId = $ak['tahun_akademik_id'] ?? ($ak['tahun_akademik']['id'] ?? ($ak['tahunAkademik']['id'] ?? null));
+                        @endphp
+                        @if($rowKelasId && Route::has('kelas.show'))
+                            <a
+                                href="{{ route('kelas.show', array_filter(['kela' => $rowKelasId, 'tahun_akademik_id' => $rowTaId])) }}"
+                                class="font-extrabold text-sm text-gray-900 hover:text-primary tracking-tight font-mono kelas-name transition"
+                                title="Kelola Mata Kuliah & Dosen untuk {{ $namaKelas }}"
+                            >
+                                {{ $namaKelas }}
+                            </a>
+                        @else
+                            <span class="font-extrabold text-sm text-gray-900 tracking-tight font-mono kelas-name">
+                                {{ $namaKelas }}
+                            </span>
+                        @endif
                     </x-table.cell>
 
                     <!-- Program Studi -->
@@ -134,13 +234,14 @@
                 <x-table.empty 
                     colspan="5" 
                     message="Belum ada kelas terdaftar di Angkatan {{ $tahun }}" 
-                    submessage="Silakan klik tombol Tambah Kelas ke Angkatan untuk menambahkan rombel kelas baru." 
+                    submessage="{{ !empty($canAddKelas) ? 'Silakan klik tombol Tambah Kelas untuk menambahkan rombel kelas baru.' : 'Kelas angkatan ini mengikuti hasil kenaikan tingkat otomatis.' }}" 
                 />
             @endforelse
         </x-table>
     </div>
 </div>
 
+@if(!empty($canAddKelas))
 <!-- ========================================== -->
 <!-- MODAL: Tambahkan Kelas ke Angkatan -->
 <!-- ========================================== -->
@@ -227,13 +328,14 @@
                         required 
                         class="w-full appearance-none px-4 py-2.5 pr-10 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none cursor-pointer"
                     >
-                        <option value="" disabled selected>Pilih Tahun Akademik</option>
+                        <option value="" disabled {{ empty($activeTahunAkademikId) ? 'selected' : '' }}>Pilih Tahun Akademik</option>
                         @foreach($tahunAkademikList as $ta)
                             @php
                                 $taLabel = ($ta['tahun'] ?? '-') . (!empty($ta['semester']) ? ' (' . $ta['semester'] . ')' : '');
+                                $isDefaultTa = !empty($activeTahunAkademikId) && (string) $ta['id'] === (string) $activeTahunAkademikId;
                             @endphp
-                            <option value="{{ $ta['id'] }}">
-                                {{ $taLabel }}
+                            <option value="{{ $ta['id'] }}" {{ $isDefaultTa ? 'selected' : '' }}>
+                                {{ $taLabel }}{{ !empty($ta['is_active']) ? ' — Aktif' : '' }}
                             </option>
                         @endforeach
                     </select>
@@ -263,6 +365,7 @@
         </form>
     </div>
 </div>
+@endif
 
 <!-- ========================================== -->
 <!-- MODAL: Perbarui Kelas di Angkatan -->
@@ -442,7 +545,11 @@
             openCreateBtn.addEventListener('click', function () {
                 if (createProdi) createProdi.selectedIndex = 0;
                 if (createKelas) createKelas.selectedIndex = 0;
-                if (createTa) createTa.selectedIndex = 0;
+                @if(!empty($activeTahunAkademikId))
+                    if (createTa) createTa.value = '{{ $activeTahunAkademikId }}';
+                @else
+                    if (createTa) createTa.selectedIndex = 0;
+                @endif
                 showModal(createModal);
             });
         }

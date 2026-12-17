@@ -29,6 +29,16 @@ class NilaiMahasiswaController extends Controller
         $semester = $request->query('semester');
         $tahunAkademikId = $request->query('tahun_akademik_id');
 
+        $currentUser = session('user', []);
+        $userRole = strtoupper(trim((string) ($currentUser['role'] ?? ($currentUser['role_name'] ?? ''))));
+        $isDosen = str_contains($userRole, 'DOSEN');
+        $currentDosenId = $currentUser['id'] ?? null;
+        $dosenFilter = $request->query('dosen_id');
+
+        if ($isDosen && ! $request->has('dosen_id')) {
+            $dosenFilter = $currentDosenId;
+        }
+
         $queryParams = array_filter([
             'page' => $page,
             'per_page' => $request->wantsJson() ? 100 : $perPage,
@@ -37,6 +47,7 @@ class NilaiMahasiswaController extends Controller
             'kelas_id' => $kelasId,
             'tahun_akademik_id' => $tahunAkademikId,
             'semester' => $semester,
+            'dosen_id' => $dosenFilter,
             'search' => $search,
         ], fn ($v) => $v !== null && $v !== '');
 
@@ -100,18 +111,39 @@ class NilaiMahasiswaController extends Controller
         }
 
         // Ambil data referensi (Mata Kuliah Angkatan Kelas, Kelas, Mata Kuliah, Tahun Akademik, Mahasiswa)
-        $mkAkList = $this->fetchReferenceData('getMataKuliahAngkatanKelasList');
+        $mkAkQuery = ($isDosen && $currentDosenId) ? ['dosen_id' => $currentDosenId] : [];
+        $mkAkList = $this->fetchReferenceData('getMataKuliahAngkatanKelasList', $mkAkQuery);
+        $dosenClasses = $isDosen ? $this->fetchReferenceData('getMyDosenMataKuliahList') : [];
         $kelasList = $this->fetchReferenceData('getKelasList');
         $mataKuliahList = $this->fetchReferenceData('getMataKuliahList');
         $tahunAkademikList = $this->fetchReferenceData('getTahunAkademikList');
         $mahasiswaList = $this->fetchReferenceData('getMahasiswaList');
 
+        $dosenList = [];
+        try {
+            $userDosenResponse = $this->akademikService->getUsersList(['role' => 'DOSEN', 'per_page' => 200]);
+            $userDosenData = $userDosenResponse->successful() ? ($userDosenResponse->json('data') ?? []) : [];
+            if (is_array($userDosenData)) {
+                foreach ($userDosenData as $u) {
+                    if (isset($u['id'])) {
+                        $dosenList[] = [
+                            'id' => (int) $u['id'],
+                            'nama' => $u['nama'] ?? $u['name'] ?? ('Dosen #'.$u['id']),
+                            'email' => $u['email'] ?? '',
+                        ];
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+
         // Filter di sisi client jika filter lokal / pencarian spesifik diterapkan
-        if ($search !== '' || $kelasId || $mataKuliahId) {
-            $nilaiList = array_values(array_filter($nilaiList, function ($item) use ($search, $kelasId, $mataKuliahId) {
+        if ($search !== '' || $kelasId || $mataKuliahId || $dosenFilter) {
+            $nilaiList = array_values(array_filter($nilaiList, function ($item) use ($search, $kelasId, $mataKuliahId, $dosenFilter) {
                 $mhs = $item['mahasiswa'] ?? [];
                 $mkAk = $item['mata_kuliah_angkatan_kelas'] ?? [];
-                $mk = $mkAk['enrollment_mata_kuliah']['mata_kuliah'] ?? [];
+                $emk = $mkAk['enrollment_mata_kuliah'] ?? [];
+                $mk = $emk['mata_kuliah'] ?? [];
                 $kelas = $mkAk['angkatan_kelas']['kelas'] ?? [];
 
                 if ($kelasId && (string) ($kelas['id'] ?? '') !== (string) $kelasId) {
@@ -120,6 +152,13 @@ class NilaiMahasiswaController extends Controller
 
                 if ($mataKuliahId && (string) ($mk['id'] ?? '') !== (string) $mataKuliahId) {
                     return false;
+                }
+
+                if ($dosenFilter) {
+                    $itemDosenId = $mkAk['dosen_id'] ?? ($emk['dosen_id'] ?? null);
+                    if ($itemDosenId && (string) $itemDosenId !== (string) $dosenFilter) {
+                        return false;
+                    }
                 }
 
                 if ($search !== '') {
@@ -143,7 +182,7 @@ class NilaiMahasiswaController extends Controller
 
         // Setup Pagination
         $total = count($nilaiList);
-        if ($apiPagination && is_array($apiPagination) && $search === '' && ! $kelasId && ! $mataKuliahId) {
+        if ($apiPagination && is_array($apiPagination) && $search === '' && ! $kelasId && ! $mataKuliahId && ! $dosenFilter) {
             $pagination = [
                 'total' => (int) ($apiPagination['total'] ?? $total),
                 'per_page' => (int) ($apiPagination['per_page'] ?? $perPage),
@@ -183,6 +222,11 @@ class NilaiMahasiswaController extends Controller
             'selectedMataKuliahId' => $mataKuliahId,
             'selectedSemester' => $semester,
             'selectedTahunAkademikId' => $tahunAkademikId,
+            'selectedDosenId' => $dosenFilter,
+            'isDosen' => $isDosen,
+            'currentDosenId' => $currentDosenId,
+            'dosenList' => $dosenList,
+            'dosenClasses' => $dosenClasses,
             'mkAkList' => $mkAkList,
             'kelasList' => $kelasList,
             'mataKuliahList' => $mataKuliahList,
@@ -193,6 +237,113 @@ class NilaiMahasiswaController extends Controller
                 'lulus' => $totalLulus,
                 'avg_bobot' => $avgBobot,
             ],
+        ]);
+    }
+
+    /**
+     * Menampilkan halaman input nilai massal (batch) per kelas per mata kuliah.
+     */
+    public function batchForm(int|string $mkAkId): View|RedirectResponse
+    {
+        $response = $this->akademikService->getMataKuliahAngkatanKelasNilai($mkAkId);
+
+        if ($response->status() === 401) {
+            return redirect()->route('login')->with('toast', [
+                'type' => 'warning',
+                'title' => 'Sesi Berakhir',
+                'message' => 'Sesi Anda telah kedaluwarsa. Silakan login kembali.',
+            ]);
+        }
+
+        if (! $response->successful() || ! is_array($response->json('data'))) {
+            return redirect()->route('nilai-mahasiswa.index')->with('toast', [
+                'type' => 'error',
+                'title' => 'Data Tidak Ditemukan',
+                'message' => $this->extractErrorMessage($response, 'Data kelas dan mata kuliah tidak ditemukan.'),
+            ]);
+        }
+
+        return view('nilai-mahasiswa.batch', [
+            'offering' => $response->json('data'),
+        ]);
+    }
+
+    /**
+     * Menyimpan nilai seluruh mahasiswa pada satu kelas & mata kuliah sekaligus (batch).
+     */
+    public function batchStore(Request $request, int|string $mkAkId): RedirectResponse
+    {
+        $validated = $request->validate([
+            'tahun_akademik_id' => ['nullable', 'integer'],
+            'nilai' => ['required', 'array', 'min:1'],
+            'nilai.*.mahasiswa_id' => ['required', 'integer'],
+            'nilai.*.nilai_angka' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'nilai.*.nilai_huruf' => ['nullable', 'string', 'max:5'],
+            'nilai.*.bobot' => ['nullable', 'numeric', 'min:0', 'max:4'],
+            'nilai.*.link_nilai' => ['nullable', 'string', 'max:2048'],
+            'nilai.*.link_evidence' => ['nullable', 'string', 'max:2048'],
+        ]);
+
+        $items = [];
+        foreach ($validated['nilai'] as $row) {
+            $hasValue = ($row['nilai_angka'] ?? '') !== '' && $row['nilai_angka'] !== null
+                || ! empty($row['nilai_huruf'])
+                || ! empty($row['link_nilai'])
+                || ! empty($row['link_evidence']);
+
+            if (! $hasValue) {
+                continue;
+            }
+
+            $entry = [
+                'mahasiswa_id' => (int) $row['mahasiswa_id'],
+                'nilai_angka' => ($row['nilai_angka'] ?? '') !== '' && $row['nilai_angka'] !== null ? (float) $row['nilai_angka'] : null,
+                'nilai_huruf' => ! empty($row['nilai_huruf']) ? strtoupper(trim((string) $row['nilai_huruf'])) : null,
+                'bobot' => ($row['bobot'] ?? '') !== '' && $row['bobot'] !== null ? (float) $row['bobot'] : null,
+                'link_nilai' => ! empty($row['link_nilai']) ? trim((string) $row['link_nilai']) : null,
+                'link_evidence' => ! empty($row['link_evidence']) ? trim((string) $row['link_evidence']) : null,
+            ];
+
+            if ($entry['nilai_angka'] !== null && empty($entry['nilai_huruf']) && $entry['bobot'] === null) {
+                $calc = self::hitungBobot($entry['nilai_angka']);
+                $entry['nilai_huruf'] = $calc['huruf'];
+                $entry['bobot'] = $calc['bobot'];
+            }
+
+            $items[] = $entry;
+        }
+
+        if (empty($items)) {
+            return back()->with('toast', [
+                'type' => 'warning',
+                'title' => 'Tidak Ada Nilai Diisi',
+                'message' => 'Silakan isi minimal satu nilai mahasiswa sebelum menyimpan.',
+            ]);
+        }
+
+        $payload = [
+            'mata_kuliah_angkatan_kelas_id' => (int) $mkAkId,
+            'nilai' => $items,
+        ];
+        if (! empty($validated['tahun_akademik_id'])) {
+            $payload['tahun_akademik_id'] = (int) $validated['tahun_akademik_id'];
+        }
+
+        $response = $this->akademikService->batchCreateNilaiMahasiswa($payload);
+        $body = $response->json();
+
+        if ($response->successful() && ($body['success'] ?? true)) {
+            return redirect()->route('nilai-mahasiswa.batch-form', $mkAkId)->with('toast', [
+                'type' => 'success',
+                'title' => 'Nilai Kelas Tersimpan',
+                'message' => $body['message'] ?? sprintf('%d nilai mahasiswa berhasil disimpan.', count($items)),
+            ]);
+        }
+
+        return back()->withInput()->with('toast', [
+            'type' => 'error',
+            'title' => 'Gagal Menyimpan Nilai',
+            'message' => $this->extractErrorMessage($response, 'Gagal menyimpan nilai batch kelas.'),
         ]);
     }
 
