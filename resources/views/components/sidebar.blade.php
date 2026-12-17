@@ -52,29 +52,64 @@
                         <p class="sidebar-text text-[11px] font-bold uppercase tracking-wider text-white/50">Portal Dosen Tim</p>
                     </div>
 
-                    {{-- Tugas Saya --}}
-                    <div>
-                        <a href="{{ route('dosen.my-assignments') }}"
-                            class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs('dosen.my-assignments*') ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
-                            title="Tugas Saya">
-                            <svg class="w-6 h-6 shrink-0 text-white/90 group-hover:text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                            </svg>
-                            <span class="sidebar-text truncate">Tugas Saya</span>
-                        </a>
-                    </div>
+                    @php
+                        $dosenMenu = [
+                            [
+                                'route' => 'dosen.index',
+                                'label' => 'Data Saya',
+                                'active' => ['dosen.index', 'dosen.show'],
+                                'icon' => 'M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z',
+                            ],
+                            [
+                                'route' => 'dosen.my-assignments',
+                                'label' => 'Tugas Saya',
+                                'active' => ['dosen.my-assignments*'],
+                                'icon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
+                            ],
+                            [
+                                'route' => 'sertifikasi.index',
+                                'label' => 'Sertifikasi Saya',
+                                'active' => ['sertifikasi.*'],
+                                'icon' => 'M4.26 10.147a60.438 60.438 0 0 0-.491 6.347A48.62 48.62 0 0 1 12 20.904a48.62 48.62 0 0 1 8.232-4.41 60.46 60.46 0 0 0-.491-6.347m-15.482 0a50.636 50.636 0 0 0-2.658-.813A59.906 59.906 0 0 1 12 3.493a59.903 59.903 0 0 1 10.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.717 50.717 0 0 1 12 13.489a50.702 50.702 0 0 1 7.74-3.342M6.75 15a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm0 0v-3.675A55.378 55.378 0 0 1 12 8.443m-7.007 11.55A5.981 5.981 0 0 0 6.75 15.75v-1.5',
+                            ],
+                            [
+                                'route' => 'penelitian.index',
+                                'label' => 'Penelitian Saya',
+                                'active' => ['penelitian.*'],
+                                'icon' => 'M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 0 1 4.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0 1 12 15a9.065 9.065 0 0 0-6.23-.693L5 14.5m14.8.8 1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0 1 12 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5',
+                            ],
+                            [
+                                'route' => 'pkm.index',
+                                'label' => 'PkM Saya',
+                                'active' => ['pkm.*'],
+                                'icon' => 'M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z',
+                            ],
+                            [
+                                'route' => 'luaran.index',
+                                'label' => 'Luaran Saya',
+                                'active' => ['luaran.*'],
+                                'icon' => 'M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v12',
+                            ],
+                            [
+                                'route' => 'evidence.index',
+                                'label' => 'Evidence',
+                                'active' => ['evidence.*'],
+                                'icon' => 'M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z',
+                            ],
+                        ];
+                    @endphp
 
-                    @foreach ([
-                        ['route' => 'dosen.index', 'label' => 'Data Saya', 'active' => 'dosen.*'],
-                        ['route' => 'sertifikasi.index', 'label' => 'Sertifikasi Saya', 'active' => 'sertifikasi.*'],
-                        ['route' => 'penelitian.index', 'label' => 'Penelitian Saya', 'active' => 'penelitian.*'],
-                        ['route' => 'pkm.index', 'label' => 'PkM Saya', 'active' => 'pkm.*'],
-                    ] as $selfServiceLink)
-                        <a href="{{ route($selfServiceLink['route']) }}"
-                            class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs($selfServiceLink['active']) ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}">
-                            <span class="w-1.5 h-1.5 rounded-full bg-white/50 shrink-0"></span>
-                            <span class="sidebar-text truncate">{{ $selfServiceLink['label'] }}</span>
-                        </a>
+                    @foreach ($dosenMenu as $dosenLink)
+                        <div>
+                            <a href="{{ route($dosenLink['route']) }}"
+                                class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs(...$dosenLink['active']) ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                                title="{{ $dosenLink['label'] }}">
+                                <svg class="w-6 h-6 shrink-0 text-white/90 group-hover:text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="{{ $dosenLink['icon'] }}" />
+                                </svg>
+                                <span class="sidebar-text truncate">{{ $dosenLink['label'] }}</span>
+                            </a>
+                        </div>
                     @endforeach
 
                 @elseif ($isAssessorRole)

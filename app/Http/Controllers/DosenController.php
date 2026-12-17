@@ -831,24 +831,54 @@ class DosenController extends Controller
         return strtolower(trim((string) $role)) === 'dosen';
     }
 
+    /**
+     * Resolve the K2 id_dosen. The SSO user id is never trusted as id_dosen:
+     * K2's Dosen search matches nama/nidn/nuptk, so we search by name and
+     * match the login email locally.
+     */
     private function authenticatedDosenId(): ?int
     {
         $user = session('user', []);
-        $id = is_array($user) ? ($user['id_dosen'] ?? $user['id'] ?? null) : null;
-
-        if (is_numeric($id) && (int) $id > 0) {
-            return (int) $id;
+        if (! is_array($user)) {
+            return null;
         }
 
-        $email = is_array($user) ? ($user['email'] ?? null) : null;
-        if (is_string($email) && $email !== '') {
-            $response = $this->tridharmaService->getDosenList(['search' => $email, 'per_page' => 1]);
-            $records = $response->json('data.data', $response->json('data', []));
-            $id = is_array($records) ? ($records[0]['id_dosen'] ?? null) : null;
-            if (is_numeric($id) && (int) $id > 0) {
-                session(['user.id_dosen' => (int) $id]);
+        $idDosen = $user['id_dosen'] ?? null;
+        if (is_numeric($idDosen) && (int) $idDosen > 0) {
+            return (int) $idDosen;
+        }
 
-                return (int) $id;
+        $email = strtolower(trim((string) ($user['email'] ?? '')));
+        $nama = trim((string) ($user['nama'] ?? ($user['name'] ?? '')));
+
+        if ($email === '' && $nama === '') {
+            $legacyId = $user['id'] ?? null;
+
+            return is_numeric($legacyId) && (int) $legacyId > 0 ? (int) $legacyId : null;
+        }
+
+        $response = $this->tridharmaService->getDosenList([
+            'search' => $nama !== '' ? $nama : $email,
+            'per_page' => 100,
+        ]);
+
+        $payload = $response->json('data', []);
+        $records = is_array($payload) && is_array($payload['data'] ?? null)
+            ? $payload['data']
+            : (is_array($payload) ? $payload : []);
+
+        foreach ($records as $record) {
+            if (! is_array($record)) {
+                continue;
+            }
+
+            $recordEmail = strtolower(trim((string) ($record['email'] ?? '')));
+            $recordId = $record['id_dosen'] ?? ($record['id'] ?? null);
+
+            if ($email !== '' && $recordEmail === $email && is_numeric($recordId) && (int) $recordId > 0) {
+                session(['user.id_dosen' => (int) $recordId]);
+
+                return (int) $recordId;
             }
         }
 

@@ -36,6 +36,11 @@ class EnsureTridharmaAccess
             return $next($request);
         }
 
+        // Luaran & Evidence hanya untuk dibaca Dosen; aksi tulis tetap dibatasi.
+        if ($isLecturer && $isRead && preg_match('#^(?:luaran|evidence)(?:/.*)?$#', $path) === 1) {
+            return $next($request);
+        }
+
         // Preserve existing behavior for roles outside the three roles covered here.
         if (! $isAssessor && ! $isLecturer) {
             return $next($request);
