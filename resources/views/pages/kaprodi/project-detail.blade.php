@@ -150,6 +150,20 @@
         }
     @endphp
 
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+            <h1 class="text-2xl font-extrabold text-primary tracking-tight leading-tight">Detail Project Akreditasi</h1>
+        </div>
+        <div class="flex items-center gap-3">
+            <a
+                href="{{ route('kaprodi.project') }}"
+                class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition-colors cursor-pointer"
+            >
+                &larr; Kembali ke Daftar Project
+            </a>
+        </div>
+    </div>
+
     <section aria-label="Ringkasan composite project">
         <article class="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary via-additional to-sky-700 p-5 text-white shadow-sm">
             @if (! $apiError)
@@ -339,16 +353,13 @@
 
     {{-- Legacy sample matrix is intentionally disabled; only Composite Overview data is rendered.
     @php
-        // Ambil data kriteria 1 (Visi, Misi, Tujuan, dan Strategi) dari API jika ada
-        $apiC1 = collect($apiKriteria ?? [])->first(function ($item) {
-            $nama = strtolower($item['nama_kriteria'] ?? '');
-            return str_contains($nama, 'visi') || str_contains($nama, 'vmts');
-        });
+        // Ambil data dari API atau gunakan fallback lengkap 9 kriteria
+        $apiC1 = !empty($apiKriteria[0]) ? $apiKriteria[0] : null;
 
         $kriteriaList = [
             [
-                'code' => 'C1',
-                'name' => !empty($apiC1['nama_kriteria']) ? $apiC1['nama_kriteria'] : 'Visi, Misi, Tujuan, dan Strategi',
+                'code' => $apiC1['kode_kriteria'] ?? 'C1',
+                'name' => $apiC1['nama_kriteria'] ?? 'Visi, Misi, Tujuan, dan Strategi',
                 'isOpen' => true,
                 'subkriteria' => [
                     [

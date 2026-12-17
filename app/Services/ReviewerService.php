@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Log;
 
@@ -20,6 +21,16 @@ class ReviewerService
      */
     public function getProjects(array $query = []): Response
     {
+        try {
+            $reviewerUrl = $this->apiUrl().'/reviewer/projects';
+            $response = $this->http()->get($reviewerUrl, $query);
+            if ($response->successful()) {
+                return $response;
+            }
+        } catch (\Throwable $e) {
+            // Lanjut ke endpoint utama jika endpoint khusus tidak tersedia
+        }
+
         return $this->akreditasiService->getProjects($query);
     }
 
@@ -53,14 +64,6 @@ class ReviewerService
     public function getIndikators(array $query = []): Response
     {
         return $this->akreditasiService->getIndikators($query);
-    }
-
-    /**
-     * Alias berbahasa Inggris untuk menjaga kompatibilitas pemanggil lama.
-     */
-    public function getIndicators(array $query = []): Response
-    {
-        return $this->getIndikators($query);
     }
 
     /**
@@ -116,5 +119,26 @@ class ReviewerService
         }
 
         return [];
+    }
+
+    protected function http(): PendingRequest
+    {
+        $request = Http::acceptJson()
+            ->withoutVerifying()
+            ->timeout(20);
+        $token = (string) session('access_token');
+
+        if ($token !== '') {
+            $request = $request->withToken($token);
+        }
+
+        return $request;
+    }
+
+    protected function apiUrl(): string
+    {
+        $baseUrl = rtrim((string) config('services.akreditasi.base_url'), '/');
+
+        return str_ends_with($baseUrl, '/api') ? $baseUrl : $baseUrl.'/api';
     }
 }

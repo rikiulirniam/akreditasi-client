@@ -4,6 +4,7 @@
 
 @section('content')
     @php
+        $isDemo = $isDemo ?? false;
         $projectId = $project['id'] ?? $project['project_id'];
         $projectName = $project['nama_project'] ?? $project['name'] ?? 'Project akreditasi';
         $program = $project['program_studi'] ?? $project['prodi'] ?? null;
@@ -11,6 +12,8 @@
         $totalIndicators = count($indicators);
         $savedCount = count(array_filter($savedAssessments, fn (array $assessment): bool => isset($assessment['score'])));
         $selectedScore = (int) old('score', $savedAssessment['score'] ?? 4);
+        $scoreWeight = (float) ($indicator['weight'] ?? 2.5);
+        $weightedScore = $selectedScore * $scoreWeight;
         $apiScore = $savedAssessment['score'] ?? null;
         $apiWeight = $savedAssessment['bobot'] ?? ($indicator['weight'] ?? null);
         $apiWeightedScore = $savedAssessment['skor_terbobot'] ?? null;
@@ -25,16 +28,20 @@
         $assessmentEvidenceStatus = is_string($rawEvidenceStatus) && $rawEvidenceStatus !== '' ? $rawEvidenceStatus : null;
     @endphp
 
+    <div class="space-y-4" id="reviewer-assessment">
     <div class="reviewer-page space-y-5" id="reviewer-assessment">
         <x-toast />
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="min-w-0">
-                <a href="{{ route('reviewer.assessments') }}" class="text-sm font-semibold text-additional hover:text-primary">
+                <a href="{{ route('reviewer.assessments') }}" class="text-xs font-semibold text-additional hover:text-primary">
                     &larr; Kembali ke daftar penilaian
                 </a>
-                <h2 class="mt-1 truncate text-xl font-extrabold tracking-tight text-primary sm:text-2xl">{{ $projectName }}</h2>
-                <p class="text-sm text-slate-500">{{ $programName }} · {{ $project['jenis_instrumen'] ?? $project['instrumen'] ?? 'Instrumen akreditasi' }}</p>
+                <h2 class="mt-1 truncate text-lg font-extrabold tracking-tight text-primary sm:text-xl">{{ $projectName }}</h2>
+                <p class="text-xs text-slate-500">{{ $programName }} · {{ $project['jenis_instrumen'] ?? $project['instrumen'] ?? 'Instrumen akreditasi' }}</p>
             </div>
+            @if ($isDemo)
+                <span class="rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700">Data dummy</span>
+            @endif
         </div>
 
         @if ($apiError)
@@ -49,23 +56,25 @@
         </p>
 
         @if ($indicator)
+            <div class="grid items-start gap-4 xl:grid-cols-[220px_minmax(0,1fr)_280px]">
+                <aside class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <div class="grid items-start gap-4 xl:grid-cols-[250px_minmax(0,1fr)_320px]">
                 <aside class="reviewer-panel overflow-hidden rounded-xl bg-white">
                     <div class="border-b border-slate-100 px-4 py-3">
                         <div class="flex items-center justify-between gap-2">
-                            <h3 class="text-sm font-bold text-slate-800">Navigasi penilaian</h3>
-                            <span class="text-xs font-bold text-additional">{{ $savedCount }}/{{ $totalIndicators }}</span>
+                            <h3 class="text-xs font-bold text-slate-800">Navigasi penilaian</h3>
+                            <span class="text-[10px] font-bold text-additional">{{ $savedCount }}/{{ $totalIndicators }}</span>
                         </div>
                         <div class="reviewer-progress-track mt-2">
                             <div class="reviewer-progress-bar" style="width: {{ $totalIndicators > 0 ? ($savedCount / $totalIndicators) * 100 : 0 }}%"></div>
                         </div>
-                        <p class="mt-1 text-right text-xs text-slate-400">{{ $totalIndicators > 0 ? round(($savedCount / $totalIndicators) * 100) : 0 }}% selesai</p>
+                        <p class="mt-1 text-right text-[9px] text-slate-400">{{ $totalIndicators > 0 ? round(($savedCount / $totalIndicators) * 100) : 0 }}% selesai</p>
                     </div>
 
                     <nav class="max-h-[65vh] space-y-3 overflow-y-auto p-3" aria-label="Daftar indikator">
                         @foreach (collect($indicators)->groupBy('criterion') as $criterion => $criterionIndicators)
                             <div>
-                                <p class="mb-1 px-2 text-xs font-bold uppercase tracking-wide text-slate-500">{{ $criterion }}</p>
+                                <p class="mb-1 px-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">{{ $criterion }}</p>
                                 @foreach ($criterionIndicators as $item)
                                     @php
                                         $isCurrentIndicator = (string) $item['id'] === (string) $indicator['id'];
@@ -73,7 +82,7 @@
                                     @endphp
                                     <a href="{{ route('reviewer.assessment-detail', ['projectId' => $projectId, 'indikator' => $item['id']]) }}"
                                         @class([
-                                            'mb-1 flex items-start gap-2 rounded-lg px-2 py-2 text-xs transition',
+                                            'mb-1 flex items-start gap-2 rounded-lg px-2 py-2 text-[10px] transition',
                                             'bg-blue-50 font-bold text-primary ring-1 ring-inset ring-blue-200' => $isCurrentIndicator,
                                             'text-slate-600 hover:bg-slate-50' => ! $isCurrentIndicator,
                                         ])>
@@ -88,7 +97,7 @@
                             </div>
                         @endforeach
                     </nav>
-                    <div class="flex gap-3 border-t border-slate-100 px-4 py-2 text-xs text-slate-400">
+                    <div class="flex gap-3 border-t border-slate-100 px-4 py-2 text-[9px] text-slate-400">
                         <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-emerald-500"></span>Sudah dinilai</span>
                         <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full border border-slate-300"></span>Belum dinilai</span>
                     </div>
@@ -97,23 +106,23 @@
                 <main class="min-w-0 space-y-3">
                     <section class="reviewer-panel rounded-xl bg-white p-4 sm:p-5">
                         <div class="mb-3 flex items-center justify-between">
-                            <span class="rounded-md bg-blue-50 px-2 py-1 font-mono text-xs font-bold text-additional">{{ $indicator['code'] }}</span>
-                            <span class="text-xs text-slate-400">Indikator {{ $indicatorIndex + 1 }} dari {{ $totalIndicators }}</span>
+                            <span class="rounded-md bg-blue-50 px-2 py-1 font-mono text-[10px] font-bold text-additional">{{ $indicator['code'] }}</span>
+                            <span class="text-[10px] text-slate-400">Indikator {{ $indicatorIndex + 1 }} dari {{ $totalIndicators }}</span>
                         </div>
-                        <h3 class="text-base font-bold leading-relaxed text-slate-800 sm:text-lg">{{ $indicator['title'] }}</h3>
+                        <h3 class="text-sm font-bold leading-relaxed text-slate-800 sm:text-base">{{ $indicator['title'] }}</h3>
                         <div class="mt-3 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5">
-                            <p class="text-xs font-extrabold uppercase tracking-wide text-amber-800">Parameter penilaian</p>
-                            <p class="mt-1 text-sm leading-relaxed text-slate-600">{{ $indicator['parameter'] }}</p>
+                            <p class="text-[9px] font-extrabold uppercase tracking-wide text-amber-800">Parameter penilaian</p>
+                            <p class="mt-1 text-[10px] leading-relaxed text-slate-600">{{ $indicator['parameter'] }}</p>
                         </div>
                     </section>
 
                     <section class="reviewer-panel rounded-xl bg-white p-4 sm:p-5">
                         <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
                             <div>
-                                <h3 class="text-sm font-bold text-slate-800">Narasi program studi</h3>
-                                <p class="mt-0.5 text-xs text-slate-400">Pernyataan yang disampaikan oleh program studi.</p>
+                                <h3 class="text-xs font-bold text-slate-800">Narasi program studi</h3>
+                                <p class="mt-0.5 text-[9px] text-slate-400">Pernyataan yang disampaikan oleh program studi.</p>
                             </div>
-                            <span class="shrink-0 text-xs text-slate-400">Baca saja</span>
+                            <span class="shrink-0 text-[9px] text-slate-400">Baca saja</span>
                         </div>
                         <div class="prose prose-base mt-3 max-w-none whitespace-pre-line text-sm leading-relaxed text-slate-600">{{ filled($indicator['narrative'] ?? null) ? $indicator['narrative'] : 'Belum ada narasi untuk indikator ini.' }}</div>
                     </section>
@@ -130,10 +139,10 @@
                     <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
                         <div class="mb-3 flex items-center justify-between gap-3">
                             <div>
-                                <h3 class="text-sm font-bold text-slate-800">Bukti pendukung</h3>
-                                <p class="mt-0.5 text-xs text-slate-400">Verifikasi relevansi, aksesibilitas, dan keterkaitan bukti.</p>
+                                <h3 class="text-xs font-bold text-slate-800">Bukti pendukung</h3>
+                                <p class="mt-0.5 text-[9px] text-slate-400">Verifikasi relevansi, aksesibilitas, dan keterkaitan bukti.</p>
                             </div>
-                            <span class="rounded-md bg-blue-50 px-2 py-1 text-xs font-bold text-additional">{{ count($evidence) }} bukti</span>
+                            <span class="rounded-md bg-blue-50 px-2 py-1 text-[9px] font-bold text-additional">{{ count($evidence) }} bukti</span>
                         </div>
 
                         @forelse ($evidence as $evidenceIndex => $item)
@@ -152,8 +161,8 @@
                                     </svg>
                                     <div class="min-w-0 flex-1">
                                         <div class="flex flex-wrap items-center justify-between gap-2">
-                                            <p class="text-xs font-bold uppercase tracking-wide text-slate-400">{{ $item['type'] ?? 'Dokumen' }}</p>
-                                            <span class="rounded px-2 py-0.5 text-xs font-bold {{ $statusClasses }}">{{ $evidenceStatus }}</span>
+                                            <p class="text-[8px] font-bold uppercase tracking-wide text-slate-400">{{ $item['type'] ?? 'Dokumen' }}</p>
+                                            <span class="rounded px-2 py-0.5 text-[8px] font-bold {{ $statusClasses }}">{{ $evidenceStatus }}</span>
                                         </div>
                                         <p class="mt-1 text-sm font-bold leading-snug text-slate-800">
                                             @if(!empty($item['url']))
@@ -168,17 +177,17 @@
                                 <div class="mt-2 flex flex-wrap items-center justify-end gap-2">
                                     <span class="mr-auto text-xs text-slate-400">{{ !empty($item['url']) ? 'Buka bukti' : 'Bukti dari database' }}</span>
                                     <button type="submit" form="assessment-form" name="evidence_action" value="{{ $evidenceIndex }}:Disetujui"
-                                        class="rounded-md border border-slate-200 px-2 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700">
+                                        class="rounded-md border border-slate-200 px-2 py-1 text-[9px] font-semibold text-slate-600 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700">
                                         &#10003; Setujui
                                     </button>
                                     <button type="submit" form="assessment-form" name="evidence_action" value="{{ $evidenceIndex }}:Perlu revisi"
-                                        class="rounded-md border border-rose-200 px-2 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50">
+                                        class="rounded-md border border-rose-200 px-2 py-1 text-[9px] font-semibold text-rose-600 transition hover:bg-rose-50">
                                         &#9888; Minta revisi
                                     </button>
                                 </div>
                             </article>
                         @empty
-                            <p class="py-5 text-center text-sm text-slate-400">Belum ada bukti pendukung.</p>
+                            <p class="py-5 text-center text-xs text-slate-400">Belum ada bukti pendukung.</p>
                         @endforelse
                     </section>
 
@@ -243,10 +252,10 @@
                         @csrf
                         <div class="border-b border-slate-100 px-4 py-3">
                             <div class="flex items-center justify-between gap-2">
-                                <h3 class="text-sm font-extrabold text-primary">Panel penilaian</h3>
-                                <span class="text-xs font-semibold text-additional">{{ $indicator['code'] }}</span>
+                                <h3 class="text-xs font-extrabold text-primary">Panel penilaian</h3>
+                                <span class="text-[9px] font-semibold text-additional">{{ $indicator['code'] }}</span>
                             </div>
-                            <p class="mt-0.5 text-xs text-slate-500">Pilih skor berdasarkan rubrik.</p>
+                            <p class="mt-0.5 text-[9px] text-slate-500">Pilih skor berdasarkan rubrik.</p>
                         </div>
 
                         <fieldset class="space-y-1.5 p-3">
@@ -289,7 +298,7 @@
                             @foreach ($rubricOptions as $score => $rubric)
                                 <label data-score-option="{{ $score }}"
                                     class="flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 transition {{ $selectedScore === $score ? 'border-additional bg-blue-50 ring-1 ring-inset ring-additional' : 'border-slate-200 hover:bg-slate-50' }}">
-                                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-100 text-xs font-extrabold text-slate-700">{{ $score }}</span>
+                                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 text-[10px] font-extrabold text-slate-700">{{ $score }}</span>
                                     <span class="min-w-0 flex-1">
                                         <span class="block text-sm font-bold text-slate-800">{{ $rubric['title'] }}</span>
                                     </span>
@@ -307,18 +316,18 @@
                             <textarea id="kaprodi-notes" name="notes" rows="2" maxlength="1000" placeholder="Contoh: aspek X belum didukung bukti yang memadai..."
                                 class="w-full resize-y rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm leading-relaxed text-slate-700 placeholder:text-slate-400 focus:border-additional focus:ring-2 focus:ring-blue-100">{{ old('notes', $savedAssessment['notes'] ?? '') }}</textarea>
                             @error('score')
-                                <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                                <p class="mt-1 text-[9px] text-rose-600">{{ $message }}</p>
                             @enderror
                             @error('notes')
-                                <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                                <p class="mt-1 text-[9px] text-rose-600">{{ $message }}</p>
                             @enderror
                             @error('evidence_action')
-                                <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                                <p class="mt-1 text-[9px] text-rose-600">{{ $message }}</p>
                             @enderror
                             @foreach ($evidence as $evidenceIndex => $item)
                                 <input type="hidden" name="evidence_status[{{ $evidenceIndex }}]" value="{{ $evidenceStatuses[$evidenceIndex] ?? $assessmentEvidenceStatus ?? $item['status'] ?? 'Pending' }}">
                             @endforeach
-                            <p class="mt-1 text-right text-xs text-slate-400"><span id="notes-count">0</span>/1000 karakter</p>
+                            <p class="mt-1 text-right text-[8px] text-slate-400"><span id="notes-count">0</span>/1000 karakter</p>
                         </div>
 
                         <div class="mx-3 rounded-xl border border-[#CAD5DE] bg-[#D6DEE5]/35 px-3 py-2">
@@ -334,7 +343,7 @@
 
                         <div class="p-3">
                             <button type="submit" name="save_assessment" value="1"
-                                class="w-full rounded-lg bg-additional px-3 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-primary focus:outline-none focus:ring-2 focus:ring-additional focus:ring-offset-2">
+                                class="w-full rounded-lg bg-additional px-3 py-2.5 text-[10px] font-bold text-white shadow-sm transition hover:bg-primary focus:outline-none focus:ring-2 focus:ring-additional focus:ring-offset-2">
                                 Simpan penilaian
                             </button>
                         </div>
@@ -343,19 +352,19 @@
                     <div class="grid grid-cols-2 gap-2">
                         @if ($indicatorIndex > 0)
                             <a href="{{ route('reviewer.assessment-detail', ['projectId' => $projectId, 'indikator' => $indicators[$indicatorIndex - 1]['id']]) }}"
-                                class="rounded-lg border border-slate-200 bg-white px-2 py-2 text-center text-xs font-semibold text-slate-600 hover:bg-slate-50">
+                                class="rounded-lg border border-slate-200 bg-white px-2 py-2 text-center text-[9px] font-semibold text-slate-600 hover:bg-slate-50">
                                 &larr; Indikator sebelumnya
                             </a>
                         @else
-                            <span class="rounded-lg border border-slate-100 bg-slate-50 px-2 py-2 text-center text-xs text-slate-300">&larr; Sebelumnya</span>
+                            <span class="rounded-lg border border-slate-100 bg-slate-50 px-2 py-2 text-center text-[9px] text-slate-300">&larr; Sebelumnya</span>
                         @endif
                         @if ($indicatorIndex < $totalIndicators - 1)
                             <a href="{{ route('reviewer.assessment-detail', ['projectId' => $projectId, 'indikator' => $indicators[$indicatorIndex + 1]['id']]) }}"
-                                class="rounded-lg border border-slate-200 bg-white px-2 py-2 text-center text-xs font-semibold text-slate-600 hover:bg-slate-50">
+                                class="rounded-lg border border-slate-200 bg-white px-2 py-2 text-center text-[9px] font-semibold text-slate-600 hover:bg-slate-50">
                                 Indikator berikutnya &rarr;
                             </a>
                         @else
-                            <span class="rounded-lg border border-slate-100 bg-slate-50 px-2 py-2 text-center text-xs text-slate-300">Berikutnya &rarr;</span>
+                            <span class="rounded-lg border border-slate-100 bg-slate-50 px-2 py-2 text-center text-[9px] text-slate-300">Berikutnya &rarr;</span>
                         @endif
                     </div>
                 </aside>

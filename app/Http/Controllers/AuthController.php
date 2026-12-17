@@ -23,7 +23,7 @@ class AuthController extends Controller
     public function showLoginForm(): View|RedirectResponse
     {
         if (session()->has('access_token')) {
-            return redirect()->to($this->resolveDashboardUrl(session('user', [])));
+            return redirect()->route('dashboard');
         }
 
         return view('auth.login');
@@ -70,17 +70,22 @@ class AuthController extends Controller
             $body = $response->json();
 
             if ($response->successful() && ($body['success'] ?? false) === true) {
+                $this->extractAndStoreAuthSession($body, $request, true);
+
+                return redirect()->intended(route('dashboard'))->with('toast', [
+                    'type' => 'success',
+                    'title' => 'Login Berhasil',
+                    'message' => $body['message'] ?? 'Selamat datang kembali!',
+                ]);
                 $sessionData = $this->extractAndStoreAuthSession($body, $request, true);
                 $userData = $sessionData['user'] ?? [];
                 $redirectUrl = $this->resolveDashboardUrl($userData);
-
                 $userProfile = [
                     'nama' => (string) ($userData['nama'] ?? $userData['name'] ?? ''),
                     'email' => (string) ($userData['email'] ?? $credentials['email']),
                     'role' => (string) ($userData['role'] ?? $userData['role_name'] ?? ($userData['roles'][0]['name'] ?? '')),
                     'id_prodi' => $userData['id_prodi'] ?? null,
                 ];
-
                 // Jika request adalah JSON / Axios / AJAX
                 if ($request->wantsJson() || $request->ajax() || $request->isJson()) {
                     return response()->json([
@@ -92,7 +97,6 @@ class AuthController extends Controller
                         'redirect' => $redirectUrl,
                     ]);
                 }
-
                 // Untuk unit testing, kembalikan RedirectResponse langsung
                 if (app()->runningUnitTests()) {
                     return redirect()->intended($redirectUrl)->with('toast', [
@@ -101,7 +105,6 @@ class AuthController extends Controller
                         'message' => $body['message'] ?? 'Selamat datang kembali!',
                     ]);
                 }
-
                 // Simpan JWT Token dan data profil user ke localStorage browser untuk otorisasi Axios
                 $accessToken = (string) $sessionData['access_token'];
                 $encodedToken = json_encode($accessToken);
@@ -111,7 +114,6 @@ class AuthController extends Controller
                 $encodedEmail = json_encode($userProfile['email']);
                 $encodedIdProdi = json_encode($userProfile['id_prodi']);
                 $encodedRedirect = json_encode($redirectUrl);
-
                 $html = <<<HTML
 <!DOCTYPE html>
 <html lang="id">
@@ -155,7 +157,6 @@ class AuthController extends Controller
 </body>
 </html>
 HTML;
-
                 return response($html);
             }
 
@@ -222,9 +223,9 @@ HTML;
             $body = $response->json();
 
             if ($response->successful() && ($body['success'] ?? false) === true) {
-                $sessionData = $this->extractAndStoreAuthSession($body, $request, true);
+                $this->extractAndStoreAuthSession($body, $request, true);
 
-                return redirect()->intended($this->resolveDashboardUrl($sessionData['user'] ?? []))->with('toast', [
+                return redirect()->intended(route('dashboard'))->with('toast', [
                     'type' => 'success',
                     'title' => 'Login Berhasil',
                     'message' => $body['message'] ?? 'Selamat datang kembali!',

@@ -2,11 +2,14 @@
 
 @php
     $sidebarUser = session('user', []);
-    $userRole = strtolower((string) (($sidebarUser['role'] ?? null) ?: ($sidebarUser['role_name'] ?? '')));
+    $sidebarRoles = is_array($sidebarUser['roles'] ?? null) ? $sidebarUser['roles'] : [];
+    $sidebarPrimaryRole = is_array($sidebarRoles[0] ?? null) ? ($sidebarRoles[0]['name'] ?? '') : ($sidebarRoles[0] ?? '');
+    $userRole = strtolower((string) ($sidebarUser['role'] ?? $sidebarUser['role_name'] ?? $sidebarPrimaryRole));
     $isKaprodiRole  = str_contains($userRole, 'kaprodi');
     $isDosenRole    = str_contains($userRole, 'dosen');
     $isReviewerRole = str_contains($userRole, 'reviewer');
-    $isAdminRole = ! $isKaprodiRole && ! $isDosenRole && ! $isReviewerRole;
+    $isAssessorRole = str_contains($userRole, 'asesor') || str_contains($userRole, 'assesor') || str_contains($userRole, 'assessor');
+    $isAdminRole = ! $isKaprodiRole && ! $isDosenRole && ! $isReviewerRole && ! $isAssessorRole;
 @endphp
 
 {{-- Backdrop untuk sidebar mobile --}}
@@ -61,6 +64,38 @@
                         </a>
                     </div>
 
+                    @foreach ([
+                        ['route' => 'dosen.index', 'label' => 'Data Saya', 'active' => 'dosen.*'],
+                        ['route' => 'sertifikasi.index', 'label' => 'Sertifikasi Saya', 'active' => 'sertifikasi.*'],
+                        ['route' => 'penelitian.index', 'label' => 'Penelitian Saya', 'active' => 'penelitian.*'],
+                        ['route' => 'pkm.index', 'label' => 'PkM Saya', 'active' => 'pkm.*'],
+                    ] as $selfServiceLink)
+                        <a href="{{ route($selfServiceLink['route']) }}"
+                            class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs($selfServiceLink['active']) ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}">
+                            <span class="w-1.5 h-1.5 rounded-full bg-white/50 shrink-0"></span>
+                            <span class="sidebar-text truncate">{{ $selfServiceLink['label'] }}</span>
+                        </a>
+                    @endforeach
+
+                @elseif ($isAssessorRole)
+                    <div class="sidebar-section-header pt-1 pb-1 px-3.5">
+                        <p class="sidebar-text text-[11px] font-bold uppercase tracking-wider text-white/50">Data Tri Dharma</p>
+                    </div>
+                    @foreach ([
+                        ['route' => 'dosen.index', 'label' => 'Data Dosen'],
+                        ['route' => 'sertifikasi.index', 'label' => 'Sertifikasi'],
+                        ['route' => 'penelitian.index', 'label' => 'Penelitian'],
+                        ['route' => 'pkm.index', 'label' => 'PkM'],
+                        ['route' => 'luaran.index', 'label' => 'Luaran'],
+                        ['route' => 'kerja-sama.index', 'label' => 'Kerja Sama'],
+                        ['route' => 'evidence.index', 'label' => 'Evidence'],
+                    ] as $readOnlyLink)
+                        <a href="{{ route($readOnlyLink['route']) }}"
+                            class="sidebar-link w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-150 group {{ request()->routeIs(str_replace('.index', '.*', $readOnlyLink['route'])) ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white' }}">
+                            <span class="w-1.5 h-1.5 rounded-full bg-white/50 shrink-0"></span>
+                            <span class="sidebar-text truncate">{{ $readOnlyLink['label'] }}</span>
+                        </a>
+                    @endforeach
                 @else
                     {{-- ============================================================== --}}
                     {{-- MENU UTAMA (KAPRODI / SUPERADMIN / UMUM) --}}
@@ -531,7 +566,7 @@
                         $isTendikPage = request()->routeIs('tenaga-kependidikan.*') || request()->routeIs('tenaga-pendidikan.*') || (request()->routeIs('pendidikan.*') && (request()->filled('id_tendik') || !empty($selectedTendik)));
                         $isDosenPage = request()->routeIs('dosen.*') || (request()->routeIs('pendidikan.*') && !empty($isDosen)) || (request()->routeIs('pendidikan.*') && (request()->filled('id_dosen') || !empty($selectedDosen)));
                         $isMitraPage = request()->routeIs('mitra.*');
-                        $isKerjasamaSdmPage = request()->routeIs('sdm-kerjasama.*') || request()->routeIs('kerjasama-sdm.*');
+                        $isKerjasamaSdmPage = request()->routeIs('kerja-sama.*') || request()->routeIs('sdm-kerjasama.*') || request()->routeIs('kerjasama-sdm.*');
                         $isSdmActive = $isDosenPage || $isTendikPage || $isMitraPage || $isKerjasamaSdmPage;
                     @endphp
                     <div>
@@ -563,12 +598,12 @@
                                 <span class="w-1.5 h-1.5 rounded-full {{ $isTendikPage ? 'bg-secondary' : 'bg-white/40' }} shrink-0"></span>
                                 <span class="truncate">Tendik (Tenaga pendidikan)</span>
                             </a>
-                            <a href="#" class="flex items-center gap-2.5 py-2.5 px-3.5 rounded-xl text-sm font-semibold text-white/80 hover:text-white hover:bg-white/10 transition-all duration-150">
-                                <span class="w-1.5 h-1.5 rounded-full bg-white/40 shrink-0"></span>
+                            <a href="{{ Route::has('mitra.index') ? route('mitra.index') : '#' }}" class="flex items-center gap-2.5 py-2.5 px-3.5 rounded-xl text-sm font-semibold transition-all duration-150 {{ $isMitraPage ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:text-white hover:bg-white/10' }}">
+                                <span class="w-1.5 h-1.5 rounded-full {{ $isMitraPage ? 'bg-secondary' : 'bg-white/40' }} shrink-0"></span>
                                 <span class="truncate">Mitra</span>
                             </a>
-                            <a href="#" class="flex items-center gap-2.5 py-2.5 px-3.5 rounded-xl text-sm font-semibold text-white/80 hover:text-white hover:bg-white/10 transition-all duration-150">
-                                <span class="w-1.5 h-1.5 rounded-full bg-white/40 shrink-0"></span>
+                            <a href="{{ Route::has('kerja-sama.index') ? route('kerja-sama.index') : '#' }}" class="flex items-center gap-2.5 py-2.5 px-3.5 rounded-xl text-sm font-semibold transition-all duration-150 {{ $isKerjasamaSdmPage ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:text-white hover:bg-white/10' }}">
+                                <span class="w-1.5 h-1.5 rounded-full {{ $isKerjasamaSdmPage ? 'bg-secondary' : 'bg-white/40' }} shrink-0"></span>
                                 <span class="truncate">Kerja Sama</span>
                             </a>
                         </div>
@@ -601,12 +636,19 @@
                         <div id="submenu-tridharma"
                             data-is-active="{{ $isTridharmaActive ? 'true' : 'false' }}"
                             class="submenu-container {{ $isTridharmaActive ? '' : 'hidden' }} pl-10 pr-2 pt-1 pb-1 space-y-1.5">
-                            <a href="#" class="flex items-center gap-2.5 py-2.5 px-3.5 rounded-xl text-sm font-semibold transition-all duration-150 {{ $isPenelitianPkmPage ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:text-white hover:bg-white/10' }}">
-                                <span class="w-1.5 h-1.5 rounded-full {{ $isPenelitianPkmPage ? 'bg-secondary' : 'bg-white/40' }} shrink-0"></span>
-                                <span class="truncate">Penelitian &amp; PKM</span>
+                            @php
+                                $isPenelitianActive = request()->routeIs('penelitian.*') || request()->routeIs('penelitian-pkm.*');
+                            @endphp
+                            <a href="{{ Route::has('penelitian.index') ? route('penelitian.index') : '#' }}" class="flex items-center gap-2.5 py-2.5 px-3.5 rounded-xl text-sm font-semibold transition-all duration-150 {{ $isPenelitianActive ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:text-white hover:bg-white/10' }}">
+                                <span class="w-1.5 h-1.5 rounded-full {{ $isPenelitianActive ? 'bg-secondary' : 'bg-white/40' }} shrink-0"></span>
+                                <span class="truncate">Penelitian</span>
                             </a>
-                            <a href="#" class="flex items-center gap-2.5 py-2.5 px-3.5 rounded-xl text-sm font-semibold transition-all duration-150 {{ $isLuaranPage ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:text-white hover:bg-white/10' }}">
-                                <span class="w-1.5 h-1.5 rounded-full {{ $isLuaranPage ? 'bg-secondary' : 'bg-white/40' }} shrink-0"></span>
+                            <a href="{{ Route::has('pkm.index') ? route('pkm.index') : '#' }}" class="flex items-center gap-2.5 py-2.5 px-3.5 rounded-xl text-sm font-semibold transition-all duration-150 {{ request()->routeIs('pkm.*') ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:text-white hover:bg-white/10' }}">
+                                <span class="w-1.5 h-1.5 rounded-full {{ request()->routeIs('pkm.*') ? 'bg-secondary' : 'bg-white/40' }} shrink-0"></span>
+                                <span class="truncate">PkM</span>
+                            </a>
+                            <a href="{{ Route::has('luaran.index') ? route('luaran.index') : '#' }}" class="flex items-center gap-2.5 py-2.5 px-3.5 rounded-xl text-sm font-semibold transition-all duration-150 {{ request()->routeIs('luaran.*') ? 'bg-white/20 text-white shadow-xs font-bold' : 'text-white/80 hover:text-white hover:bg-white/10' }}">
+                                <span class="w-1.5 h-1.5 rounded-full {{ request()->routeIs('luaran.*') ? 'bg-secondary' : 'bg-white/40' }} shrink-0"></span>
                                 <span class="truncate">Luaran</span>
                             </a>
                         </div>

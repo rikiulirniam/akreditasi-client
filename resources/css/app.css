@@ -161,8 +161,61 @@ body {
     }
 }
 
-.flow2-tendik #sidebar:not(.is-collapsed) {
+/* Keep dense forms and dialogs usable on narrow phones. */
+@media (max-width: 639px) {
+    form .grid.grid-cols-2,
+    form .grid.grid-cols-3,
+    form .grid.grid-cols-4,
+    form .grid.grid-cols-5,
+    .modal-card .grid.grid-cols-2,
+    .modal-card .grid.grid-cols-3,
+    .modal-card .grid.grid-cols-4,
+    .modal-card .grid.grid-cols-5 {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .modal-card {
+        padding: 1.25rem;
+    }
+
+    form input,
+    form select,
+    form textarea {
+        max-width: 100%;
+    }
+}
+
+/* Global Sidebar Flow & Positioning Rules */
+@media (min-width: 1024px) {
+    #sidebar {
+        position: static !important;
+        transform: none !important;
+        height: 100% !important;
+        flex-shrink: 0 !important;
+    }
+}
+
+@media (max-width: 1023px) {
+    #sidebar {
+        position: fixed !important;
+        top: 0 !important;
+        bottom: 0 !important;
+        left: 0 !important;
+        z-index: 50 !important;
+    }
+    #sidebarBackdrop {
+        z-index: 49 !important;
+    }
+}
+
+#sidebar:not(.is-collapsed) {
     width: 350px;
+}
+
+@media (max-width: 360px) {
+    #sidebar {
+        width: calc(100vw - 1rem) !important;
+    }
 }
 
 .flow2-tendik .tendik-flow-table > div {
@@ -283,6 +336,16 @@ tbody tr {
                 opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1),
                 transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     z-index: 50;
+}
+
+@media (max-width: 639px) {
+    #profileDropdownMenu {
+        left: auto;
+        right: 0;
+        width: 260px;
+        max-width: calc(100vw - 2rem);
+        overflow-y: auto;
+    }
 }
 
 #profileDropdownContainer.is-open #profileDropdownBtn {

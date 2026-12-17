@@ -3,6 +3,7 @@
 @section('title', 'Plotting Tim Akreditasi')
 
 @section('content')
+<div class="space-y-6 pb-10">
 @php
     // Struktur kriteria/indikator dan daftar user berrole DOSEN berasal dari controller (API backend).
     $kriteriaStructure = is_array($kriteriaStructure ?? null) ? $kriteriaStructure : [];
@@ -57,9 +58,11 @@
     <!-- Toast Notification Component -->
     <x-toast />
 
-    <!-- 1. Header Halaman -->
+    <!-- Header Halaman -->
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
+            <h1 class="text-2xl font-extrabold text-primary tracking-tight leading-tight">Plotting Tim Akreditasi</h1>
+            <p class="text-xs sm:text-sm text-[#5A6E85] mt-1">Bagikan tanggung jawab pengisian setiap indikator borang kepada Dosen atau Operator prodi.</p>
             <div class="flex items-center gap-2">
                 <h1 class="text-2xl font-extrabold text-primary tracking-tight leading-tight">Plotting Tim Akreditasi</h1>
                 <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-primary/10 text-primary">
@@ -113,7 +116,6 @@
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
                     </svg>
-                </div>
             </div>
         </div>
 
@@ -128,10 +130,8 @@
                         Penugasan PJ
                     </span>
                     <span id="pj-ratio-text" class="font-extrabold text-indigo-700">{{ $assignedPjCount }} dari {{ $totalIndikator }}</span>
-                </div>
                 <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
                     <div id="pj-progress-bar" class="h-full bg-indigo-600 rounded-full transition-all duration-300" style="width: {{ $pjPercent }}%"></div>
-                </div>
                 <span class="text-[10px] text-gray-400">Supervisor / Kriteria Lead</span>
             </div>
 
@@ -143,10 +143,8 @@
                         Penugasan PIC
                     </span>
                     <span id="pic-ratio-text" class="font-extrabold text-emerald-700">{{ $assignedPicCount }} dari {{ $totalIndikator }}</span>
-                </div>
                 <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
                     <div id="pic-progress-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: {{ $picPercent }}%"></div>
-                </div>
                 <span class="text-[10px] text-gray-400">Pengisi Borang &amp; Bukti Drive</span>
             </div>
 
@@ -175,7 +173,7 @@
                     class="px-4 py-2 bg-slate-100 text-gray-400 text-xs font-bold rounded-xl cursor-not-allowed transition-colors select-none"
                     disabled
                 >
-                    Reset Pilihan
+                    Hapus Pilihan
                 </button>
 
                 <!-- Tombol Buka Modal Batch -->
@@ -198,9 +196,6 @@
                     class="px-4 py-2 bg-slate-200 text-white text-xs font-bold rounded-xl cursor-not-allowed transition-all select-none inline-flex items-center gap-1.5"
                     disabled
                 >
-                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                    </svg>
                     Tetapkan PIC
                 </button>
 
@@ -242,12 +237,15 @@
                         <button type="button" onclick="setFilter('semua')" id="filter-semua" class="filter-tab px-3 py-1.5 bg-primary text-white text-xs font-bold rounded-lg border border-primary transition-colors cursor-pointer">
                             Semua
                         </button>
+                        <button type="button" onclick="setFilter('belum')" id="filter-belum" class="filter-tab px-3.5 py-1.5 bg-white text-gray-700 hover:bg-gray-100 hover:text-gray-900 text-xs font-bold rounded-lg border border-[#EAEAEA] transition-colors cursor-pointer">
+                            Belum ada PIC
+                        </button>
+                        <button type="button" onclick="setFilter('sudah')" id="filter-sudah" class="filter-tab px-3.5 py-1.5 bg-primary text-white border-primary hover:bg-additional hover:text-white text-xs font-bold rounded-lg border transition-colors cursor-pointer">
+                            Sudah ada PIC
                         <button type="button" onclick="setFilter('belum-pic')" id="filter-belum-pic" class="filter-tab px-3 py-1.5 bg-white text-gray-700 hover:bg-gray-100 text-xs font-bold rounded-lg border border-[#EAEAEA] transition-colors cursor-pointer">
                             Belum PIC
-                        </button>
                         <button type="button" onclick="setFilter('belum-pj')" id="filter-belum-pj" class="filter-tab px-3 py-1.5 bg-white text-gray-700 hover:bg-gray-100 text-xs font-bold rounded-lg border border-[#EAEAEA] transition-colors cursor-pointer">
                             Belum PJ
-                        </button>
                         <button type="button" onclick="setFilter('lengkap')" id="filter-lengkap" class="filter-tab px-3 py-1.5 bg-white text-gray-700 hover:bg-gray-100 text-xs font-bold rounded-lg border border-[#EAEAEA] transition-colors cursor-pointer">
                             Lengkap
                         </button>
@@ -343,6 +341,29 @@
                         </span>
                         <span class="text-[11px] text-gray-400 font-semibold">Read-Only</span>
                     </div>
+
+                    <!-- K2 Group -->
+                    <div class="indicator-group py-2" data-kriteria="K2">
+                        <label class="flex items-center justify-between p-3 hover:bg-slate-50 rounded-xl cursor-pointer transition-colors group select-none">
+                            <div class="flex items-center gap-3">
+                                <input type="checkbox" onchange="toggleGroupCheck(this, 'K2')" class="group-checkbox w-4 h-4 rounded text-primary focus:ring-primary/20 border-gray-300 cursor-pointer">
+                                <span class="text-sm font-extrabold text-primary group-hover:text-additional transition-colors">K2 · Tata Pamong, Tata Kelola, dan Kerja Sama</span>
+                            </div>
+                            <span class="text-xs text-gray-400 font-semibold">3 indikator</span>
+                        </label>
+
+                        <div class="flex flex-col pl-7 pr-2 space-y-1 mt-1">
+                            <!-- K2.1 -->
+                            <div class="indicator-item flex items-center justify-between p-2.5 hover:bg-slate-50 rounded-xl border border-transparent hover:border-[#EAEAEA] transition-all" data-has-pic="true" data-pic-name="Budi Santoso M.Kom." data-kriteria="K2">
+                                <label class="flex items-center gap-3 cursor-pointer flex-1">
+                                    <input type="checkbox" class="ind-checkbox w-4 h-4 rounded text-primary focus:ring-primary/20 border-gray-300 cursor-pointer">
+                                    <span class="text-xs font-bold text-additional shrink-0">K2.1</span>
+                                    <span class="text-xs sm:text-sm text-gray-700 font-medium">Sistem tata pamong dan efektivitas kepemimpinan</span>
+                                </label>
+                                <div class="pic-badge-wrapper shrink-0">
+                                    <div class="px-2.5 py-1 bg-emerald-50 border border-emerald-200 rounded-full flex items-center gap-1.5 shadow-2xs">
+                                        <span class="text-xs font-bold text-emerald-700 pic-label">Budi</span>
+                                        <button type="button" onclick="removePic(this)" class="text-emerald-700 hover:text-red-600 font-bold text-xs ml-0.5 cursor-pointer" title="Lepas PIC">×</button>
                     @if(!empty($placeholderModules))
                         @foreach($placeholderModules as $pm)
                         <div class="indicator-group py-2.5 opacity-80" data-kriteria="{{ $pm['kode'] ?? 'placeholder' }}">
@@ -371,6 +392,16 @@
                                 </div>
                                 <span class="text-xs text-amber-600 font-semibold shrink-0">{{ count($pm['indikators'] ?? []) }} butir</span>
                             </div>
+
+                            <!-- K2.2 -->
+                            <div class="indicator-item flex items-center justify-between p-2.5 hover:bg-slate-50 rounded-xl border border-transparent hover:border-[#EAEAEA] transition-all" data-has-pic="false" data-pic-name="" data-kriteria="K2">
+                                <label class="flex items-center gap-3 cursor-pointer flex-1">
+                                    <input type="checkbox" class="ind-checkbox w-4 h-4 rounded text-primary focus:ring-primary/20 border-gray-300 cursor-pointer">
+                                    <span class="text-xs font-bold text-additional shrink-0">K2.2</span>
+                                    <span class="text-xs sm:text-sm text-gray-700 font-medium">Siklus penjaminan mutu internal (SPMI)</span>
+                                </label>
+                                <div class="pic-badge-wrapper shrink-0">
+                                    <span class="text-xs text-gray-400 italic">Belum ada</span>
                             @if(!empty($pm['indikators']))
                             <div class="flex flex-col pl-7 pr-2 space-y-1.5 mt-1">
                                 @foreach($pm['indikators'] as $ind)
@@ -394,6 +425,18 @@
                                 </div>
                                 @endforeach
                             </div>
+
+                            <!-- K2.3 -->
+                            <div class="indicator-item flex items-center justify-between p-2.5 hover:bg-slate-50 rounded-xl border border-transparent hover:border-[#EAEAEA] transition-all" data-has-pic="true" data-pic-name="Sari Wulandari" data-kriteria="K2">
+                                <label class="flex items-center gap-3 cursor-pointer flex-1">
+                                    <input type="checkbox" class="ind-checkbox w-4 h-4 rounded text-primary focus:ring-primary/20 border-gray-300 cursor-pointer">
+                                    <span class="text-xs font-bold text-additional shrink-0">K2.3</span>
+                                    <span class="text-xs sm:text-sm text-gray-700 font-medium">Kepuasan dan keberlanjutan kerja sama mitra</span>
+                                </label>
+                                <div class="pic-badge-wrapper shrink-0">
+                                    <div class="px-2.5 py-1 bg-emerald-50 border border-emerald-200 rounded-full flex items-center gap-1.5 shadow-2xs">
+                                        <span class="text-xs font-bold text-emerald-700 pic-label">Sari</span>
+                                        <button type="button" onclick="removePic(this)" class="text-emerald-700 hover:text-red-600 font-bold text-xs ml-0.5 cursor-pointer" title="Lepas PIC">×</button>
                             @endif
                         </div>
                         @endforeach
@@ -408,7 +451,6 @@
 
             <!-- RIGHT PANEL: Daftar user berrole DOSEN dari API Akademik -->
             <div class="w-full lg:w-[38%] flex flex-col bg-white">
-                <div class="p-5 border-b border-[#EAEAEA]">
                     <div class="flex items-center justify-between">
                         <h2 class="text-base font-extrabold text-primary tracking-tight">Daftar Dosen</h2>
                         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary">
@@ -431,19 +473,15 @@
                             class="w-full pl-9 pr-3.5 py-2 bg-gray-50/80 hover:bg-gray-100/50 focus:bg-white text-xs font-semibold rounded-xl border border-gray-200 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all placeholder:text-gray-400"
                         >
                     </div>
-                </div>
-
                 <!-- Info Panduan Peran -->
                 <div class="px-5 pt-3 pb-1">
                     <div class="p-3 bg-slate-50 border border-slate-200/80 rounded-xl flex flex-col gap-1.5 text-xs">
                         <div class="flex items-center gap-2">
                             <span class="w-2.5 h-2.5 rounded-full bg-indigo-600 shrink-0"></span>
                             <span class="text-gray-700"><strong>PJ (Penanggung Jawab):</strong> Bertanggung jawab atas substansi kriteria dan kelengkapan dokumen.</span>
-                        </div>
                         <div class="flex items-center gap-2">
                             <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
                             <span class="text-gray-700"><strong>PIC (Pelaksana):</strong> Mengisi narasi borang dan mengunggah tautan Google Drive bukti dukung.</span>
-                        </div>
                     </div>
                 </div>
 
@@ -489,21 +527,56 @@
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary shrink-0">
                                         {{ $d['jabatan'] ?? 'User DOSEN' }}
                                     </span>
-                                </div>
                                 <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-1">
                                     <div class="member-bar h-full bg-additional rounded-full" style="width: 15%"></div>
-                                </div>
                             </div>
                         </label>
                     @empty
                         <div class="text-center py-8 text-gray-400 text-xs">
                             Tidak ada user dengan role DOSEN dari API akademik.
                         </div>
+                    </label>
+
+                    <!-- Card Anggota 3 -->
+                    <label class="block cursor-pointer">
+                        <input type="radio" name="anggota_pic" value="Sari Wulandari" data-short-name="Sari" class="peer sr-only">
+                        <div class="p-4 bg-white border border-[#EAEAEA] rounded-2xl flex flex-col gap-2 hover:border-additional hover:shadow-xs peer-checked:border-additional peer-checked:ring-2 peer-checked:ring-additional/20 peer-checked:bg-sky-50/20 transition-all">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <h3 class="text-sm font-bold text-primary leading-tight">Sari Wulandari</h3>
+                                    <p class="text-xs text-gray-500 font-medium mt-0.5">Operator · <span class="member-count font-bold text-primary">1</span> indikator</p>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">Operator</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-1">
+                                <div class="h-full bg-additional rounded-full" style="width: 25%"></div>
+                            </div>
+                        </div>
+                    </label>
+
+                    <!-- Card Anggota 4 -->
+                    <label class="block cursor-pointer">
+                        <input type="radio" name="anggota_pic" value="Andi Pratama" data-short-name="Andi" class="peer sr-only">
+                        <div class="p-4 bg-white border border-[#EAEAEA] rounded-2xl flex flex-col gap-2 hover:border-additional hover:shadow-xs peer-checked:border-additional peer-checked:ring-2 peer-checked:ring-additional/20 peer-checked:bg-sky-50/20 transition-all">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <h3 class="text-sm font-bold text-primary leading-tight">Andi Pratama</h3>
+                                    <p class="text-xs text-gray-500 font-medium mt-0.5">Operator · <span class="member-count font-bold text-primary">1</span> indikator</p>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">Operator</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-1">
+                                <div class="h-full bg-additional rounded-full" style="width: 25%"></div>
+                            </div>
+                        </div>
+                    </label>
+
                     @endforelse
                 </div>
 
                 <!-- Deadline Section -->
                 <div class="p-5 border-t border-[#EAEAEA] bg-white">
+                    <label for="inputDeadline" class="block text-[11px] font-bold text-gray-500 tracking-wider uppercase mb-1.5">TENGGAT PENGISIAN BORANG</label>
                     <label for="inputDeadline" class="block text-[11px] font-bold text-gray-500 tracking-wider uppercase mb-1.5">
                         TENGGAT PENGISIAN BORANG AKREDITASI
                     </label>
@@ -528,11 +601,12 @@
     document.addEventListener('DOMContentLoaded', function() {
         const checkboxes = document.querySelectorAll('.ind-checkbox');
         const radios = document.querySelectorAll('input[name="anggota_pic"]');
-        const btnTetapkanPic = document.getElementById('btn-tetapkan-pic');
-        const btnTetapkanPj = document.getElementById('btn-tetapkan-pj');
+        const btnTetapkan = document.getElementById('btn-tetapkan');
         const btnHapus = document.getElementById('btn-hapus');
         const selectedCounter = document.getElementById('selected-counter');
         const actionHint = document.getElementById('action-hint');
+
+        function checkFormState() {
         const projectSelector = document.getElementById('projectSelector');
         const searchDosenInput = document.getElementById('search-dosen-input');
         const searchIndicatorInput = document.getElementById('search-indicator-input');
@@ -558,14 +632,12 @@
                 });
             });
         }
-
         // Menyesuaikan lebar select box agar selalu proporsional dan tidak menabrak statistik
         function adjustProjectSelectorWidth() {
             if (!projectSelector) return;
             const selectedOption = projectSelector.options[projectSelector.selectedIndex];
             const text = selectedOption ? (selectedOption.text || selectedOption.innerText) : projectSelector.value;
             if (!text) return;
-
             const tempSpan = document.createElement('span');
             const computed = window.getComputedStyle(projectSelector);
             tempSpan.style.position = 'absolute';
@@ -576,14 +648,11 @@
             tempSpan.style.fontWeight = computed.fontWeight || '700';
             tempSpan.style.letterSpacing = computed.letterSpacing;
             tempSpan.textContent = text;
-
             document.body.appendChild(tempSpan);
             const textWidth = Math.ceil(tempSpan.getBoundingClientRect().width);
             document.body.removeChild(tempSpan);
-
             const totalPadding = 64;
             const requiredWidth = textWidth + totalPadding;
-
             if (window.innerWidth < 640) {
                 projectSelector.style.width = '100%';
             } else {
@@ -592,7 +661,6 @@
                 projectSelector.style.width = `${safeWidth}px`;
             }
         }
-
         // Navigasi saat Project Akreditasi diubah
         if (projectSelector) {
             adjustProjectSelectorWidth();
@@ -607,7 +675,6 @@
                 document.fonts.ready.then(adjustProjectSelectorWidth);
             }
         }
-
         // Cek status form tombol dan counter
         window.checkFormState = function() {
             const checkedBoxes = Array.from(checkboxes).filter(cb => cb.checked);
@@ -629,6 +696,15 @@
             }
 
             if (checkedBoxes.length > 0 && selectedRadio) {
+                btnTetapkan.disabled = false;
+                btnTetapkan.classList.remove('bg-slate-200', 'text-white', 'cursor-not-allowed');
+                btnTetapkan.classList.add('bg-primary', 'text-white', 'hover:bg-additional', 'cursor-pointer', 'shadow-sm');
+                actionHint.innerHTML = `<span class="text-primary font-bold">Siap:</span> Tetapkan <span class="font-bold text-additional">${selectedRadio.value}</span> sebagai PIC untuk ${checkedBoxes.length} indikator.`;
+            } else {
+                btnTetapkan.disabled = true;
+                btnTetapkan.classList.add('bg-slate-200', 'text-white', 'cursor-not-allowed');
+                btnTetapkan.classList.remove('bg-primary', 'hover:bg-additional', 'cursor-pointer', 'shadow-sm');
+                actionHint.innerText = 'Pilih checkbox indikator di kiri dan pilih anggota tim di kanan untuk menetapkan PIC.';
                 // Enable PIC Button
                 btnTetapkanPic.disabled = false;
                 btnTetapkanPic.classList.remove('bg-slate-200', 'text-white', 'cursor-not-allowed');
@@ -663,6 +739,14 @@
             }
         };
 
+        checkboxes.forEach(cb => cb.addEventListener('change', checkFormState));
+        radios.forEach(radio => radio.addEventListener('change', checkFormState));
+        
+        btnHapus.addEventListener('click', function() {
+            checkboxes.forEach(cb => cb.checked = false);
+            document.querySelectorAll('.group-checkbox').forEach(gcb => gcb.checked = false);
+            radios.forEach(radio => radio.checked = false);
+            checkFormState();
         // Event listener saat checkbox indikator berubah
         checkboxes.forEach(cb => {
             cb.addEventListener('change', window.checkFormState);
@@ -681,38 +765,24 @@
         });
 
         // Handler Reset Pilihan
-        btnHapus.addEventListener('click', function() {
-            checkboxes.forEach(cb => cb.checked = false);
-            document.querySelectorAll('.group-checkbox').forEach(gcb => gcb.checked = false);
             radios.forEach(r => r.checked = false);
             window.checkFormState();
         });
 
-        // Handler Tetapkan PIC
-        btnTetapkanPic.addEventListener('click', function() {
-            assignRole('pic');
-        });
-
-        // Handler Tetapkan PJ
-        btnTetapkanPj.addEventListener('click', function() {
-            assignRole('pj');
-        });
-
-        function assignRole(role) {
+        // Event listener saat tombol Tetapkan diklik
+        btnTetapkan.addEventListener('click', function() {
             const selectedRadio = Array.from(radios).find(r => r.checked);
             if (!selectedRadio) return;
 
+            const shortName = selectedRadio.getAttribute('data-short-name') || selectedRadio.value.split(' ')[0];
             const fullName = selectedRadio.value;
             const shortName = selectedRadio.getAttribute('data-short-name') || fullName.split(' ')[0];
             const userId = selectedRadio.getAttribute('data-id') || 1;
             const checkedBoxes = Array.from(checkboxes).filter(cb => cb.checked);
 
-            if (checkedBoxes.length === 0) return;
-
-            const assignmentsPayload = [];
-
             checkedBoxes.forEach(cb => {
                 const item = cb.closest('.indicator-item');
+                if (item) {
                 if (!item) return;
 
                 const code = item.getAttribute('data-code') || cb.value;
@@ -730,8 +800,18 @@
 
                 if (role === 'pic') {
                     item.setAttribute('data-has-pic', 'true');
-                    item.setAttribute('data-pic-name', fullName);
+                    item.setAttribute('data-pic-name', selectedRadio.value);
 
+                    const badgeWrapper = item.querySelector('.pic-badge-wrapper');
+                    if (badgeWrapper) {
+                        badgeWrapper.innerHTML = `
+                            <div class="px-2.5 py-1 bg-emerald-50 border border-emerald-200 rounded-full flex items-center gap-1.5 shadow-2xs">
+                                <span class="text-xs font-bold text-emerald-700 pic-label">${shortName}</span>
+                                <button type="button" onclick="removePic(this)" class="text-emerald-700 hover:text-red-600 font-bold text-xs ml-0.5 cursor-pointer" title="Lepas PIC">×</button>
+                            </div>
+                        `;
+                    }
+                    cb.checked = false;
                     const existingPic = badgesWrapper.querySelector('.pic-badge');
                     const emptyPic = badgesWrapper.querySelector('.pic-empty');
 
@@ -765,12 +845,12 @@
                     else if (emptyPj) emptyPj.outerHTML = newBadgeHtml;
                     else badgesWrapper.insertAdjacentHTML('afterbegin', newBadgeHtml);
                 }
-
-                cb.checked = false;
             });
 
             document.querySelectorAll('.group-checkbox').forEach(gcb => gcb.checked = false);
             updateOverallProgress();
+            checkFormState();
+        });
             updateMemberCounts();
             window.checkFormState();
             setFilter(currentIndicatorFilter);
@@ -824,8 +904,8 @@
         if (!group) return;
         const indCheckboxes = group.querySelectorAll('.ind-checkbox');
         indCheckboxes.forEach(cb => {
-            const item = cb.closest('.indicator-item');
-            if (item && item.style.display !== 'none') {
+            // Hanya check yang terlihat (tidak tersembunyi karena filter)
+            if (cb.closest('.indicator-item').style.display !== 'none') {
                 cb.checked = groupCheckbox.checked;
             }
         });
@@ -834,8 +914,8 @@
         }
     }
 
-    // Lepas Peran (PJ atau PIC) dari indikator
-    function removeRole(button, role, code) {
+    // Lepas PIC dari indikator
+    function removePic(button) {
         const item = button.closest('.indicator-item');
         if (!item) return;
 
@@ -937,7 +1017,7 @@
     const TAB_INACTIVE = ['bg-white', 'text-gray-700', 'border-[#EAEAEA]', 'hover:bg-gray-100'];
     let currentIndicatorFilter = 'semua';
 
-    // Filter Tab (Semua, Belum ada PIC, Belum ada PJ, Lengkap)
+    // Filter Tab (Semua, Belum ada PIC, Sudah ada PIC)
     function setFilter(filterType) {
         currentIndicatorFilter = filterType;
         const tabs = document.querySelectorAll('.filter-tab');
@@ -973,30 +1053,27 @@
         });
     }
 
-    // Update rasio progress bar atas (PJ & PIC)
+    // Inisialisasi filter awal saat halaman dimuat
+    setFilter('sudah');
+
+    // Update rasio progress bar atas
     function updateOverallProgress() {
         const allItems = document.querySelectorAll('.indicator-item');
         const withPicItems = document.querySelectorAll('.indicator-item[data-has-pic="true"]');
         const withPjItems = document.querySelectorAll('.indicator-item[data-has-pj="true"]');
 
         const total = allItems.length;
-        const picCount = withPicItems.length;
-        const pjCount = withPjItems.length;
+        const count = withPicItems.length;
 
-        // Update PIC
-        const picRatioText = document.getElementById('pic-ratio-text');
-        if (picRatioText) picRatioText.innerText = `${picCount} dari ${total}`;
-        const picProgressBar = document.getElementById('pic-progress-bar');
-        if (picProgressBar && total > 0) {
-            picProgressBar.style.width = Math.round((picCount / total) * 100) + '%';
+        const ratioText = document.getElementById('pic-ratio-text');
+        if (ratioText) {
+            ratioText.innerText = `${count} dari ${total} indikator`;
         }
 
-        // Update PJ
-        const pjRatioText = document.getElementById('pj-ratio-text');
-        if (pjRatioText) pjRatioText.innerText = `${pjCount} dari ${total}`;
-        const pjProgressBar = document.getElementById('pj-progress-bar');
-        if (pjProgressBar && total > 0) {
-            pjProgressBar.style.width = Math.round((pjCount / total) * 100) + '%';
+        const progressBar = document.getElementById('pic-progress-bar');
+        if (progressBar && total > 0) {
+            const pct = Math.round((count / total) * 100);
+            progressBar.style.width = pct + '%';
         }
     }
 

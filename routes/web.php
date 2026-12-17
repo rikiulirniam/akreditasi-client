@@ -17,15 +17,21 @@ use App\Http\Controllers\CplController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DosenAssignmentController;
 use App\Http\Controllers\DosenController;
+use App\Http\Controllers\EvidenceController;
 use App\Http\Controllers\KaprodiController;
 use App\Http\Controllers\KegiatanMahasiswaController;
 use App\Http\Controllers\KelasController;
+use App\Http\Controllers\KerjaSamaController;
 use App\Http\Controllers\KurikulumController;
 use App\Http\Controllers\LaporanAkhirController;
+use App\Http\Controllers\LuaranController;
+use App\Http\Controllers\LulusanController;
 use App\Http\Controllers\MahasiswaController;
 use App\Http\Controllers\MataKuliahController;
+use App\Http\Controllers\MitraController;
 use App\Http\Controllers\NilaiMahasiswaController;
 use App\Http\Controllers\PendidikanController;
+use App\Http\Controllers\PenelitianPkmController;
 use App\Http\Controllers\PerguruanTinggiController;
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\PrestasiMahasiswaController;
@@ -43,6 +49,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     if (session()->has('access_token')) {
+        return redirect()->route('dashboard');
         $user = session('user', []);
         $role = strtolower((string) ($user['role'] ?? $user['role_name'] ?? ($user['roles'][0]['name'] ?? '')));
 
@@ -79,9 +86,90 @@ Route::get('/auth/google', [AuthController::class, 'redirectToGoogle'])->name('a
 Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])->name('auth.google.callback');
 
 Route::middleware('auth.akademik')->group(function () {
+    // ... existing routes ...
+
+    // ----- MITRA MODULE -----
+    Route::get('/mitra', [MitraController::class, 'index'])->name('mitra.index');
+    Route::get('/mitra/create', [MitraController::class, 'create'])->name('mitra.create');
+    Route::post('/mitra', [MitraController::class, 'store'])->name('mitra.store');
+
+    Route::get('/mitra/{id}', [MitraController::class, 'show'])->name('mitra.show');
+    Route::get('/mitra/{id}/edit', [MitraController::class, 'edit'])->name('mitra.edit');
+    Route::put('/mitra/{id}', [MitraController::class, 'update'])->name('mitra.update');
+
+    Route::delete('/mitra/{id}', [MitraController::class, 'destroy'])->name('mitra.destroy');
+    // ------------------------
     Route::post('/auth/refresh-token', [AuthController::class, 'refreshToken'])->name('auth.refresh-token');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/reviewer/dashboard', [ReviewerController::class, 'dashboard'])->name('reviewer.dashboard');
+
+    // ==========================================
+    // PENELITIAN & PKM
+    // ==========================================
+
+    Route::middleware('tridharma.access')->group(function () {
+        foreach (['penelitian', 'pkm'] as $slug) {
+            Route::get("/{$slug}", [PenelitianPkmController::class, 'index'])
+                ->name("{$slug}.index");
+
+            Route::get("/{$slug}/export", [PenelitianPkmController::class, 'export'])
+                ->name("{$slug}.export");
+
+            Route::get("/{$slug}/{id}", [PenelitianPkmController::class, 'show'])
+                ->whereNumber('id')
+                ->name("{$slug}.show");
+
+            Route::middleware('role:administrator')->group(function () use ($slug) {
+                Route::get("/{$slug}/create", [PenelitianPkmController::class, 'create'])
+                    ->name("{$slug}.create");
+
+                Route::post("/{$slug}", [PenelitianPkmController::class, 'store'])
+                    ->name("{$slug}.store");
+
+                Route::get("/{$slug}/{id}/edit", [PenelitianPkmController::class, 'edit'])
+                    ->whereNumber('id')
+                    ->name("{$slug}.edit");
+
+                Route::put("/{$slug}/{id}", [PenelitianPkmController::class, 'update'])
+                    ->whereNumber('id')
+                    ->name("{$slug}.update");
+
+                Route::delete("/{$slug}/{id}", [PenelitianPkmController::class, 'destroy'])
+                    ->whereNumber('id')
+                    ->name("{$slug}.destroy");
+                Route::get("/{$slug}/mahasiswa", [PenelitianPkmController::class, 'cariMahasiswa'])->name("{$slug}.mahasiswa");
+            });
+        }
+        Route::get('/penelitian-pkm', [PenelitianPkmController::class, 'index'])->name('penelitian-pkm.index');
+
+        // Luaran per jenis kegiatan dan kategori.
+        Route::get('/{jenis}/luaran/create', [LuaranController::class, 'create'])
+            ->where('jenis', 'penelitian|pkm')
+            ->name('luaran.create');
+        Route::post('/{jenis}/luaran', [LuaranController::class, 'store'])
+            ->where('jenis', 'penelitian|pkm')
+            ->name('luaran.tridharma.store');
+        Route::get('/{jenis}/luaran/{kategori}/{id}', [LuaranController::class, 'show'])
+            ->where([
+                'jenis' => 'penelitian|pkm',
+                'kategori' => 'artikel|buku|hki|seminar',
+                'id' => '[0-9]+',
+            ])
+            ->name('luaran.tridharma.show');
+        Route::get('/{jenis}/luaran/{kategori}/export', [LuaranController::class, 'export'])
+            ->where([
+                'jenis' => 'penelitian|pkm',
+                'kategori' => 'artikel|buku|hki|seminar',
+            ])
+            ->name('luaran.tridharma.export');
+        Route::get('/{jenis}/luaran/{kategori?}', [LuaranController::class, 'index'])
+            ->where([
+                'jenis' => 'penelitian|pkm',
+                'kategori' => 'artikel|buku|hki|seminar',
+            ])
+            ->name('luaran.tridharma.index');
+    });
+
     Route::get('/reviewer/penilaian', [ReviewerController::class, 'assessments'])->name('reviewer.assessments');
     Route::get('/reviewer/penilaian/{projectId}', [ReviewerController::class, 'assessmentDetail'])->name('reviewer.assessment-detail');
     Route::post('/reviewer/penilaian/{projectId}/indikator/{indicatorId}', [ReviewerController::class, 'saveAssessment'])->name('reviewer.assessment-save');
@@ -116,8 +204,10 @@ Route::middleware('auth.akademik')->group(function () {
     // ==========================================
     // MODUL DOSEN (PENUGASAN TIM & EVIDENCE)
     // ==========================================
-    Route::get('/dosen/my-assignments', [DosenAssignmentController::class, 'myAssignments'])->name('dosen.my-assignments');
-    Route::post('/dosen/evidence', [DosenAssignmentController::class, 'storeEvidence'])->name('dosen.evidence.store');
+    Route::middleware('tridharma.access')->group(function () {
+        Route::get('/dosen/my-assignments', [DosenAssignmentController::class, 'myAssignments'])->name('dosen.my-assignments');
+        Route::post('/dosen/evidence', [DosenAssignmentController::class, 'storeEvidence'])->name('dosen.evidence.store');
+    });
 
     // ==========================================
     // NARASI PER INDIKATOR & AUTO EVIDENCE (API v1)
@@ -178,6 +268,11 @@ Route::middleware('auth.akademik')->group(function () {
     Route::put('/mahasiswa/{mahasiswa}/status/{statusId}', [MahasiswaController::class, 'updateStatus'])->name('mahasiswa.status.update');
     Route::delete('/mahasiswa/{mahasiswa}/status/{statusId}', [MahasiswaController::class, 'destroyStatus'])->name('mahasiswa.status.destroy');
     Route::resource('kegiatan-mahasiswa', KegiatanMahasiswaController::class);
+    Route::get('/lulusan/dashboard', [LulusanController::class, 'dashboard'])->name('lulusan.dashboard');
+    Route::get('/lulusan', [LulusanController::class, 'index'])->name('lulusan.index');
+    Route::get('/lulusan/{id}/edit', [LulusanController::class, 'edit'])->name('lulusan.edit');
+    Route::put('/lulusan/{id}', [LulusanController::class, 'update'])->name('lulusan.update');
+    Route::get('/lulusan/{nim}', [LulusanController::class, 'show'])->name('lulusan.show');
 
     Route::get('/kemahasiswaan/jenis-prestasi', [MahasiswaController::class, 'jenisPrestasi'])->name('kemahasiswaan.jenis-prestasi.index');
     Route::post('/kemahasiswaan/jenis-prestasi', [MahasiswaController::class, 'storeJenisPrestasi'])->name('kemahasiswaan.jenis-prestasi.store');
@@ -215,18 +310,60 @@ Route::middleware('auth.akademik')->group(function () {
     // ==========================================
     // MODUL DOSEN & SDM
     // ==========================================
-    Route::get('/dosen/template', [DosenController::class, 'template'])->name('dosen.template');
-    Route::post('/dosen/import', [DosenController::class, 'import'])->name('dosen.import');
-    Route::resource('dosen', DosenController::class);
+    Route::middleware('tridharma.access')->group(function () {
+        Route::get('/dosen/template', [DosenController::class, 'template'])->name('dosen.template');
+        Route::get('/dosen/export', [DosenController::class, 'export'])->name('dosen.export');
+        Route::post('/dosen/import', [DosenController::class, 'import'])->name('dosen.import');
+        Route::patch('/dosen/{dosen}/status', [DosenController::class, 'updateStatus'])->name('dosen.updateStatus');
+        Route::resource('dosen', DosenController::class)->only(['index', 'store', 'show']);
+        Route::get('/dosen/{dosenId}/pendidikan', function ($dosenId) {
+            return redirect()->route('pendidikan.index', ['id_dosen' => $dosenId]);
+        })->name('dosen.pendidikan.index');
+        Route::post('/dosen/{dosenId}/pendidikan', [DosenController::class, 'storePendidikan'])->name('dosen.pendidikan.store');
+        Route::get('/dosen/{dosenId}/sertifikasi', function ($dosenId) {
+            return redirect()->route('sertifikasi.index', ['tipe_pemilik' => 'dosen', 'id_dosen' => $dosenId]);
+        })->name('dosen.sertifikasi.index');
 
-    // Modul Sertifikasi
-    Route::get('/sertifikasi', [SertifikasiController::class, 'index'])->name('sertifikasi.index');
-    Route::get('/sertifikasi/create', [SertifikasiController::class, 'create'])->name('sertifikasi.create');
-    Route::post('/sertifikasi', [SertifikasiController::class, 'store'])->name('sertifikasi.store');
-    Route::get('/sertifikasi/{sertifikasi}/edit', [SertifikasiController::class, 'edit'])->whereNumber('sertifikasi')->name('sertifikasi.edit');
-    Route::put('/sertifikasi/{sertifikasi}', [SertifikasiController::class, 'update'])->whereNumber('sertifikasi')->name('sertifikasi.update');
-    Route::delete('/sertifikasi/{sertifikasi}', [SertifikasiController::class, 'destroy'])->whereNumber('sertifikasi')->name('sertifikasi.destroy');
-    Route::get('/sertifikasi/{sertifikasi}', [SertifikasiController::class, 'show'])->whereNumber('sertifikasi')->name('sertifikasi.show');
+        // ==========================================
+        // MODUL TRI DHARMA: LUARAN (Publikasi, HKI, Buku)
+        // ==========================================
+        Route::get('/luaran/{kategori?}', [LuaranController::class, 'legacyIndex'])->name('luaran.index');
+        Route::get('/luaran/{kategori}/export', [LuaranController::class, 'legacyExport'])
+            ->where('kategori', 'artikel|buku|hki|seminar')
+            ->name('luaran.export');
+        Route::post('/luaran', [LuaranController::class, 'store'])->name('luaran.store');
+        Route::put('/luaran/{id}', [LuaranController::class, 'update'])->name('luaran.update');
+        Route::delete('/luaran/{id}', [LuaranController::class, 'destroy'])->name('luaran.destroy');
+
+        // Modul Sertifikasi
+        Route::get('/sertifikasi', [SertifikasiController::class, 'index'])->name('sertifikasi.index');
+        Route::get('/sertifikasi/create', [SertifikasiController::class, 'create'])->name('sertifikasi.create');
+        Route::post('/sertifikasi', [SertifikasiController::class, 'store'])->name('sertifikasi.store');
+        Route::get('/sertifikasi/{sertifikasi}/edit', [SertifikasiController::class, 'edit'])->whereNumber('sertifikasi')->name('sertifikasi.edit');
+        Route::put('/sertifikasi/{sertifikasi}', [SertifikasiController::class, 'update'])->whereNumber('sertifikasi')->name('sertifikasi.update');
+        Route::delete('/sertifikasi/{sertifikasi}', [SertifikasiController::class, 'destroy'])->whereNumber('sertifikasi')->name('sertifikasi.destroy');
+        Route::get('/sertifikasi/{sertifikasi}', [SertifikasiController::class, 'show'])->whereNumber('sertifikasi')->name('sertifikasi.show');
+
+    });
+
+    Route::middleware('tridharma.access')->group(function () {
+        Route::get('/kerja-sama', [KerjaSamaController::class, 'index'])->name('kerja-sama.index');
+        Route::post('/kerja-sama', [KerjaSamaController::class, 'store'])->name('kerja-sama.store');
+        Route::get('/kerja-sama/{id}/edit', [KerjaSamaController::class, 'edit'])->whereNumber('id')->name('kerja-sama.edit');
+        Route::put('/kerja-sama/{id}', [KerjaSamaController::class, 'update'])->whereNumber('id')->name('kerja-sama.update');
+        Route::delete('/kerja-sama/{id}', [KerjaSamaController::class, 'destroy'])->whereNumber('id')->name('kerja-sama.destroy');
+        Route::get('/kerja-sama/{id}', [KerjaSamaController::class, 'show'])->whereNumber('id')->name('kerja-sama.show');
+
+        // Modul Evidence (Kelompok 2: SDM & Tri Dharma)
+        Route::get('/evidence', [EvidenceController::class, 'index'])->name('evidence.index');
+        Route::post('/evidence', [EvidenceController::class, 'store'])->name('evidence.store');
+        Route::get('/evidence/{id}', [EvidenceController::class, 'show'])->whereNumber('id')->name('evidence.show');
+        Route::put('/evidence/{id}', [EvidenceController::class, 'update'])->whereNumber('id')->name('evidence.update');
+        Route::post('/evidence/{id}/ganti-link', [EvidenceController::class, 'updateLink'])->whereNumber('id')->name('evidence.update-link');
+        Route::post('/evidence/{id}/validasi', [EvidenceController::class, 'validasi'])->whereNumber('id')->name('evidence.validasi');
+        Route::get('/evidence/{id}/download', [EvidenceController::class, 'download'])->whereNumber('id')->name('evidence.download');
+        Route::delete('/evidence/{id}', [EvidenceController::class, 'destroy'])->whereNumber('id')->name('evidence.destroy');
+    });
 
     // Modul Tenaga Kependidikan
     Route::resource('tenaga-kependidikan', TenagaKependidikanController::class);
@@ -252,14 +389,6 @@ Route::middleware('auth.akademik')->group(function () {
     Route::post('/tenaga-kependidikan/{tendikId}/pendidikan', [TenagaKependidikanController::class, 'storePendidikan'])->name('tenaga-kependidikan.pendidikan.store');
     Route::post('/tenaga-pendidikan/{tendikId}/pendidikan', [TenagaKependidikanController::class, 'storePendidikan'])->name('tenaga-pendidikan.pendidikan.store');
 
-    Route::get('/dosen/{dosenId}/sertifikasi', function ($dosenId) {
-        return redirect()->route('sertifikasi.index', ['tipe_pemilik' => 'dosen', 'id_dosen' => $dosenId]);
-    })->name('dosen.sertifikasi.index');
-    Route::get('/dosen/{dosenId}/pendidikan', function ($dosenId) {
-        return redirect()->route('pendidikan.index', ['id_dosen' => $dosenId]);
-    })->name('dosen.pendidikan.index');
-    Route::post('/dosen/{dosenId}/pendidikan', [DosenController::class, 'storePendidikan'])->name('dosen.pendidikan.store');
-
     // Modul Pendidikan
     Route::resource('pendidikan', PendidikanController::class);
 
@@ -269,6 +398,8 @@ Route::middleware('auth.akademik')->group(function () {
     Route::get('/validasi-monitoring', [ValidasiMonitoringController::class, 'index'])->name('validasi-monitoring.index');
     Route::post('/validasi-monitoring/status', [ValidasiMonitoringController::class, 'updateStatus'])->name('validasi-monitoring.update-status');
 
+    Route::get('/spmi/tindak-lanjut', [SpmiController::class, 'tindakLanjut'])->name('spmi.tindak-lanjut');
+    Route::post('/spmi/tindak-lanjut', [SpmiController::class, 'storeTindakLanjut'])->name('spmi.tindak-lanjut.store');
     Route::get('/spmi/evidence', [SpmiController::class, 'evidenceSpmi'])->name('spmi.evidence');
     Route::post('/spmi/evidence', [SpmiController::class, 'storeEvidence'])->name('spmi.evidence.store');
     Route::put('/spmi/evidence/{id}', [SpmiController::class, 'updateEvidence'])->name('spmi.evidence.update');

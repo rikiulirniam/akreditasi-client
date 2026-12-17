@@ -29,7 +29,7 @@
     <!-- Grid (2 Kolom): Rekap Skor Sementara & Status Audit SPMI -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
-        <!-- Card: Rekap Skor Sementara -->
+        <!-- Card 2: Rekap Skor Sementara -->
         <div class="bg-white rounded-2xl border border-[#EAEAEA] p-6 shadow-xs flex flex-col justify-between">
             <div>
                 <div class="flex justify-between items-start mb-6">
@@ -76,7 +76,7 @@
             </div>
         </div>
 
-        <!-- Card: Status Audit SPMI -->
+        <!-- Card 3: Status Audit SPMI -->
         <div class="bg-white rounded-2xl border border-[#EAEAEA] p-6 shadow-xs">
             <h2 class="text-base font-extrabold text-primary tracking-tight">Status audit SPMI</h2>
             <p class="text-xs text-gray-500 mt-1">Siklus PPEPP, AMI, dan RTM</p>

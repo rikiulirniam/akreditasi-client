@@ -24,7 +24,7 @@
         </h2>
 
         <div class="w-full rounded-2xl border border-gray-200 overflow-hidden">
-            <x-table class="w-full table-fixed">
+            <x-table class="w-full !table-auto">
                 <x-slot:header>
                     <x-table.th class="w-[6%] text-center">No</x-table.th>
                     <x-table.th class="w-[18%]">NIM</x-table.th>
@@ -85,7 +85,7 @@
         </h2>
 
         <div class="w-full rounded-2xl border border-gray-200 overflow-hidden">
-            <x-table class="w-full table-fixed">
+            <x-table class="w-full !table-auto">
                 <x-slot:header>
                     <x-table.th class="w-[6%] text-center">No</x-table.th>
                     <x-table.th class="w-[18%]">Kode MK</x-table.th>

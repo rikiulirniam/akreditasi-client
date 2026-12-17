@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\AkreditasiService;
 use App\Services\TridharmaService;
+use App\Services\AkreditasiService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,8 +12,7 @@ use Illuminate\View\View;
 class DashboardController extends Controller
 {
     public function __construct(
-        protected TridharmaService $tridharmaService,
-        protected AkreditasiService $akreditasiService
+        protected TridharmaService $tridharmaService
     ) {}
 
     /**
@@ -27,14 +26,8 @@ class DashboardController extends Controller
             'role' => 'SUPERADMIN',
         ]);
 
-        $role = strtolower((string) ($user['role'] ?? $user['role_name'] ?? ($user['roles'][0]['name'] ?? '')));
-
-        if (str_contains($role, 'reviewer')) {
+        if (str_contains(strtolower((string) ($user['role'] ?? $user['role_name'] ?? '')), 'reviewer')) {
             return redirect()->route('reviewer.dashboard');
-        }
-
-        if (str_contains($role, 'kaprodi')) {
-            return redirect()->route('kaprodi.dashboard');
         }
 
         // Default KPI data matching Figma design
@@ -221,13 +214,6 @@ class DashboardController extends Controller
             'tridharma' => $tridharma,
             'tren' => $tren,
             'prestasiTerbaru' => $prestasiTerbaru,
-            'projectAktif' => $projectAktif,
-            'totalProject' => $totalProject,
-            'instrumenAktif' => $instrumenAktif,
-            'prioritas' => $prioritas,
-            'totalIndikator' => $totalIndikator,
-            'indikatorTerisi' => $indikatorTerisi,
-            'persentase' => $persentase,
         ]);
     }
 }

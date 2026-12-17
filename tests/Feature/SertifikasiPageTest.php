@@ -105,21 +105,18 @@ class SertifikasiPageTest extends TestCase
             ->assertSee('Status Sertifikasi')
             ->assertSee('All Data')
             ->assertSee('data-filter-value="1900"', false)
-            ->assertSee('max-h-40')
+            ->assertSee('max-h-52')
             ->assertSee('w-[248px]')
-            ->assertSee('w-[140px]')
-            ->assertSee('w-[150px]')
-            ->assertSee('flex-1 truncate', false)
+            ->assertSee('sm:w-44')
+            ->assertSee('min-w-0 flex-1 leading-tight', false)
             ->assertSee('bg-white-form')
-            ->assertSee('h-[34px] shrink-0 items-center justify-center gap-1.5 rounded-md bg-additional', false)
-            ->assertSee('h-[34px] w-[140px]', false)
-            ->assertSee('h-[34px] w-[150px]', false)
+            ->assertSee('inline-flex h-10 w-full min-w-0 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-additional', false)
             ->assertSee('!text-[13px] !font-bold border-y border-gray-300', false)
             ->assertSee('rounded-full bg-white text-additional', false)
             ->assertSee('type="text"', false)
             ->assertDontSee('type="search"', false)
             ->assertSee('data-filter-trigger', false)
-            ->assertSee('hover:underline', false)
+            ->assertSee('hover:bg-primary', false)
             ->assertSee('aria-label="Cari"', false)
             ->assertSee('id="sertifikasi-table"', false)
             ->assertDontSee('Terapkan')
@@ -160,7 +157,7 @@ class SertifikasiPageTest extends TestCase
     public function test_create_form_loads_dosen_and_tendik_names_for_owner_dropdowns(): void
     {
         Http::fake([
-            'https://tridharma.fayra.my.id/api/dosen*' => function (ClientRequest $request) {
+            '*/dosen*' => function (ClientRequest $request) {
                 return Http::response([
                     'success' => true,
                     'data' => [
@@ -171,7 +168,7 @@ class SertifikasiPageTest extends TestCase
                     ],
                 ]);
             },
-            'https://tridharma.fayra.my.id/api/tendik*' => Http::response([
+            '*/tendik*' => Http::response([
                 'success' => true,
                 'data' => [
                     ['id_tendik' => 12, 'nama_tendik' => 'Budi Tendik'],
@@ -275,7 +272,7 @@ class SertifikasiPageTest extends TestCase
         $response->assertOk()
             ->assertSee('Perbarui Sertifikasi')
             ->assertSee('value="Sertifikasi Kompetensi"', false)
-            ->assertSee('type="date" name="tahun_sertifikasi" value="2025-01-01"', false)
+            ->assertSee('name="tahun_sertifikasi" value="2025"', false)
             ->assertSee('<a href="'.route('sertifikasi.index').'"', false);
     }
 
@@ -319,7 +316,7 @@ class SertifikasiPageTest extends TestCase
     public function test_store_uses_the_logged_in_dosen_as_owner_and_sends_a_date_value(): void
     {
         Http::fake([
-            'https://tridharma.fayra.my.id/api/sertifikasi' => Http::response([
+            '*/sertifikasi' => Http::response([
                 'success' => true,
                 'message' => 'Sertifikasi berhasil ditambahkan.',
                 'data' => ['id' => 18],
@@ -427,13 +424,13 @@ class SertifikasiPageTest extends TestCase
             ->post(route('sertifikasi.store'), [
                 'owner_type' => 'tendik',
                 'owner_id' => 7,
-                'tahun_sertifikasi' => '2025',
+                'tahun_sertifikasi' => 'bukan-tahun',
             ]);
 
         $response->assertOk()
             ->assertSee('Periksa kembali data yang diisi:')
             ->assertSee('Jenis sertifikasi wajib diisi.')
-            ->assertSee('Tahun sertifikasi harus berupa tanggal yang valid.')
+            ->assertSee('Tahun sertifikasi harus berupa 4 digit tahun (contoh: 2025) atau tanggal valid (YYYY-MM-DD).')
             ->assertSee('border-rose-500', false);
 
         Http::assertNotSent(fn (ClientRequest $request): bool => $request->method() === 'POST'

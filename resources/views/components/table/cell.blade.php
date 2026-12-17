@@ -11,6 +11,6 @@
     $defaultAlign = (str_contains($class, 'text-center') || str_contains($class, 'text-right') || str_contains($class, 'text-justify')) ? '' : 'text-left ';
 @endphp
 
-<td {{ $attributes->except('class')->merge(['class' => 'py-3.5 px-4 sm:px-6 text-sm text-gray-800 align-middle border-b border-gray-200 ' . $defaultAlign . trim($cleanClass)]) }}>
+<td {{ $attributes->except('class')->merge(['class' => 'py-3.5 px-4 sm:px-6 text-sm text-gray-800 align-middle border-b border-gray-200 ' . $defaultAlign . trim($cleanClass) . ' break-words [overflow-wrap:anywhere]']) }}>
     {{ $slot }}
 </td>

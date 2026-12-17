@@ -44,6 +44,7 @@ class ReviewerController extends Controller
 
         return view('pages.reviewer.dashboard', [
             'user' => session('user', []),
+            'isDemo' => false,
             'projects' => array_slice($projects, 0, 5),
             'projectCount' => count($projects),
             'inProgressCount' => count($inProgressProjects),
@@ -68,6 +69,7 @@ class ReviewerController extends Controller
 
         return view('pages.reviewer.assessments', [
             'user' => session('user', []),
+            'isDemo' => false,
             'projects' => $filteredProjects,
             'totalProjects' => count($projects),
             'statuses' => $statuses,
@@ -115,6 +117,7 @@ class ReviewerController extends Controller
             || count(array_filter($indicators, 'is_array')) !== count($indicators)) {
             return view('pages.reviewer.assessment-detail', [
                 'user' => session('user', []),
+                'isDemo' => false,
                 'project' => $project,
                 'indicators' => [],
                 'indicator' => null,
@@ -147,6 +150,7 @@ class ReviewerController extends Controller
 
         return view('pages.reviewer.assessment-detail', [
             'user' => session('user', []),
+            'isDemo' => false,
             'project' => $project,
             'indicators' => $indicators,
             'indicator' => $indicator,

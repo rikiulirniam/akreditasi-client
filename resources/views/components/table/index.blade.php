@@ -4,7 +4,7 @@
 
 @php
     $hasCustomLayout = str_contains($attributes->get('class', ''), 'table-auto') || str_contains($attributes->get('class', ''), 'table-fixed');
-    $defaultLayout = $hasCustomLayout ? '' : 'table-fixed ';
+    $defaultLayout = $hasCustomLayout ? '' : 'table-auto ';
 @endphp
 
 <div class="w-full overflow-x-auto">
@@ -19,7 +19,7 @@
                             $trimmedH = trim(strip_tags((string) $h));
                             $isNo = in_array(strtolower($trimmedH), ['no', 'no.', '#']);
                             $isAction = in_array(strtolower($trimmedH), ['action', 'aksi']);
-                            $thClass = 'py-3.5 px-4 sm:px-6 font-semibold tracking-tight text-gray-900 text-sm border-b border-gray-200';
+                            $thClass = 'py-3.5 px-4 sm:px-6 font-semibold tracking-tight text-gray-900 text-sm border-b border-gray-200 break-words [overflow-wrap:anywhere]';
                             if ($isNo) {
                                 $thClass .= ' w-16 text-left';
                             } elseif ($isAction) {

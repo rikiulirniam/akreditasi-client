@@ -19,6 +19,6 @@
     }
 @endphp
 
-<th scope="col" {{ $attributes->except('class')->merge(['class' => 'py-3.5 px-4 sm:px-6 font-semibold tracking-tight text-gray-900 text-sm border-b border-gray-200 ' . $autoWidth . trim($cleanClass)]) }}>
+<th scope="col" {{ $attributes->except('class')->merge(['class' => 'py-3.5 px-4 sm:px-6 font-semibold tracking-tight text-gray-900 text-sm border-b border-gray-200 break-words [overflow-wrap:anywhere] ' . $autoWidth . trim($cleanClass)]) }}>
     {{ $slot }}
 </th>

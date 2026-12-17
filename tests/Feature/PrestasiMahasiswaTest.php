@@ -77,6 +77,7 @@ class PrestasiMahasiswaTest extends TestCase
         $response->assertSee('Nama Kegiatan');
         $response->assertSee('Sertifikat');
         $response->assertSee('Update Prestasi Mahasiswa');
+        $this->assertSame(['Akademik', 'Non-Akademik'], $response->viewData('jenisOptions'));
     }
 
     public function test_user_can_create_an_achievement_through_akademik_service(): void
@@ -95,7 +96,10 @@ class PrestasiMahasiswaTest extends TestCase
                 'success' => true,
                 'data' => [['angkatan_kelas_id' => 3, 'id_mahasiswa' => 1]],
             ]),
-            '*/api/jenis-prestasi' => Http::response(['success' => true, 'data' => ['id' => 11]], 201),
+            '*/api/jenis-prestasi*' => Http::response([
+                'success' => true,
+                'data' => [['id' => 11, 'kode' => 'JP01', 'nama' => 'Akademik', 'kategori' => 'Akademik']],
+            ]),
             '*/api/evidence-prestasi-mahasiswa' => Http::response(['success' => true, 'data' => ['id' => 12]], 201),
             '*' => Http::response(['success' => true, 'data' => []]),
         ]);
@@ -118,10 +122,8 @@ class PrestasiMahasiswaTest extends TestCase
                 'id_mahasiswa' => 1,
                 'nama_aktivitas' => 'Juara 1 OSN',
                 'tahun' => 2024,
+                'id_jenis_prestasi' => 11,
             ]);
-        Http::assertSent(fn (HttpRequest $request) => $request->method() === 'POST'
-            && str_ends_with($request->url(), '/api/jenis-prestasi')
-            && $request->data() === ['id_prestasi_mahasiswa' => 7, 'jenis' => 'Akademik']);
         Http::assertSent(fn (HttpRequest $request) => $request->method() === 'POST'
             && str_ends_with($request->url(), '/api/evidence-prestasi-mahasiswa')
             && $request->data()['id_prestasi_mahasiswa'] === 7
@@ -135,7 +137,10 @@ class PrestasiMahasiswaTest extends TestCase
                 'success' => true,
                 'message' => 'Data prestasi berhasil diperbarui.',
             ]),
-            '*/api/jenis-prestasi*' => Http::response(['success' => true, 'data' => []]),
+            '*/api/jenis-prestasi*' => Http::response([
+                'success' => true,
+                'data' => [['id' => 11, 'kode' => 'JP01', 'nama' => 'Akademik', 'kategori' => 'Akademik']],
+            ]),
             '*' => Http::response(['success' => true, 'data' => []]),
         ]);
 
@@ -156,6 +161,7 @@ class PrestasiMahasiswaTest extends TestCase
                 'id_mahasiswa' => 1,
                 'nama_aktivitas' => 'Juara 2 OSN',
                 'tahun' => 2025,
+                'id_jenis_prestasi' => 11,
             ]);
         Http::assertSent(fn (HttpRequest $request) => $request->method() === 'DELETE'
             && str_ends_with($request->url(), '/api/prestasi-mahasiswa/7'));
@@ -257,13 +263,22 @@ class PrestasiMahasiswaTest extends TestCase
         $response->assertSee('Akademik');
         $response->assertDontSee('other.pdf');
         $response->assertDontSee('Olahraga');
+        $this->assertSame(['Akademik', 'Non-Akademik'], $response->viewData('jenisOptions'));
     }
 
     public function test_user_can_add_related_evidence_and_type_records(): void
     {
         Http::fake([
+            '*/api/prestasi-mahasiswa/7' => Http::response([
+                'success' => true,
+                'data' => ['id' => 7, 'id_mahasiswa' => 1, 'nama_aktivitas' => 'Juara 1 OSN', 'tahun' => 2024],
+            ]),
             '*/api/evidence-prestasi-mahasiswa' => Http::response(['success' => true], 201),
-            '*/api/jenis-prestasi' => Http::response(['success' => true], 201),
+            '*/api/jenis-prestasi*' => Http::response([
+                'success' => true,
+                'data' => [['id' => 11, 'kode' => 'JP01', 'nama' => 'Akademik', 'kategori' => 'Akademik']],
+            ]),
+            '*' => Http::response(['success' => true]),
         ]);
 
         $evidenceResponse = $this->authenticate()->post(route('prestasi-mahasiswa.evidence.store', 7), [
@@ -279,9 +294,40 @@ class PrestasiMahasiswaTest extends TestCase
         Http::assertSent(fn (HttpRequest $request) => $request->method() === 'POST'
             && str_ends_with($request->url(), '/api/evidence-prestasi-mahasiswa')
             && $request->data() === ['id_prestasi_mahasiswa' => 7, 'evidence' => 'sertifikat.pdf']);
-        Http::assertSent(fn (HttpRequest $request) => $request->method() === 'POST'
-            && str_ends_with($request->url(), '/api/jenis-prestasi')
-            && $request->data() === ['id_prestasi_mahasiswa' => 7, 'jenis' => 'Akademik']);
+        Http::assertSent(fn (HttpRequest $request) => $request->method() === 'PUT'
+            && str_ends_with($request->url(), '/api/prestasi-mahasiswa/7')
+            && ($request->data()['id_jenis_prestasi'] ?? null) === 11);
+    }
+
+    public function test_user_can_update_and_delete_achievement_type(): void
+    {
+        Http::fake([
+            '*/api/prestasi-mahasiswa/7' => Http::response([
+                'success' => true,
+                'data' => ['id' => 7, 'id_mahasiswa' => 1, 'nama_aktivitas' => 'Juara 1 OSN', 'tahun' => 2024],
+            ]),
+            '*/api/jenis-prestasi*' => Http::response([
+                'success' => true,
+                'data' => [['id' => 12, 'kode' => 'JP02', 'nama' => 'Non-Akademik', 'kategori' => 'Non-Akademik']],
+            ]),
+            '*' => Http::response(['success' => true]),
+        ]);
+
+        $updateResponse = $this->authenticate()->put(route('prestasi-mahasiswa.jenis.update', [7, 11]), [
+            'jenis' => 'Non-Akademik',
+        ]);
+        $updateResponse->assertRedirect(route('prestasi-mahasiswa.show', 7));
+
+        $deleteResponse = $this->authenticate()->delete(route('prestasi-mahasiswa.jenis.destroy', [7, 12]));
+        $deleteResponse->assertRedirect(route('prestasi-mahasiswa.show', 7));
+
+        Http::assertSent(fn (HttpRequest $request) => $request->method() === 'PUT'
+            && str_ends_with($request->url(), '/api/prestasi-mahasiswa/7')
+            && ($request->data()['id_jenis_prestasi'] ?? null) === 12);
+        Http::assertSent(fn (HttpRequest $request) => $request->method() === 'PUT'
+            && str_ends_with($request->url(), '/api/prestasi-mahasiswa/7')
+            && array_key_exists('id_jenis_prestasi', $request->data())
+            && $request->data()['id_jenis_prestasi'] === null);
     }
 
     public function test_related_record_cannot_be_changed_from_another_achievement(): void

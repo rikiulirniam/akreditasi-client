@@ -3,15 +3,21 @@
 @section('title', 'Penilaian')
 
 @section('content')
+    @php
+        $isDemo = $isDemo ?? false;
+    @endphp
     <div class="reviewer-page space-y-5">
         <section class="flex flex-wrap items-end justify-between gap-4">
             <div>
+                <p class="text-sm font-medium text-slate-500">Ruang kerja reviewer</p>
+                <h2 class="mt-1 text-2xl font-extrabold tracking-tight text-primary">Project akreditasi</h2>
+                <p class="mt-2 text-sm text-slate-500">Project yang ditugaskan dan progres penilaian indikator.</p>
                 <p class="text-base font-medium text-slate-500">Ruang kerja reviewer</p>
                 <h2 class="mt-1 text-3xl font-extrabold tracking-tight text-primary">Project akreditasi</h2>
                 <p class="mt-2 text-base text-slate-500">Project yang perlu direview dan progres penilaian indikator.</p>
             </div>
             <a href="{{ route('reviewer.dashboard') }}"
-                class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-base font-semibold text-slate-700 shadow-sm transition hover:border-additional hover:text-additional">
+                class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-additional hover:text-additional">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                     <path stroke-linecap="round" stroke-linejoin="round" d="m15 18-6-6 6-6M9 12h12" />
                 </svg>
@@ -20,7 +26,7 @@
         </section>
 
         @if ($apiError)
-            <div role="alert" class="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-base text-rose-800">
+            <div role="alert" class="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
                 <svg class="mt-0.5 h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
                 </svg>
@@ -31,11 +37,17 @@
         <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 bg-slate-50/70 px-5 py-4 sm:px-6">
                 <div>
-                    <h3 class="text-lg font-bold text-slate-800">Daftar project penilaian</h3>
-                    <p class="mt-1 text-sm text-slate-500">{{ count($projects) }} dari {{ $totalProjects }} project perlu direview</p>
+                    <h3 class="font-bold text-slate-800">Daftar project penilaian</h3>
+                    <p class="mt-1 text-xs text-slate-500">{{ count($projects) }} dari {{ $totalProjects }} project ditugaskan</p>
                 </div>
                 <form method="GET" action="{{ route('reviewer.assessments') }}" class="flex flex-wrap items-center gap-2">
+                    @if ($isDemo)
+                        <span class="rounded-lg bg-amber-50 px-3 py-2 text-xs font-bold text-amber-700">Data dummy</span>
+                    @endif
                     <label class="sr-only" for="status-filter">Filter status</label>
+                    <select id="status-filter" name="status" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-sm focus:border-additional focus:outline-none focus:ring-2 focus:ring-blue-100">
+                    <h3 class="text-lg font-bold text-slate-800">Daftar project penilaian</h3>
+                    <p class="mt-1 text-sm text-slate-500">{{ count($projects) }} dari {{ $totalProjects }} project perlu direview</p>
                     <select id="status-filter" name="status" class="reviewer-filter-select">
                         <option value="">Semua status</option>
                         @foreach ($statuses as $statusOption)
@@ -51,20 +63,23 @@
                         @endforeach
                     </select>
                     <label class="sr-only" for="year-filter">Filter tahun</label>
+                    <select id="year-filter" name="tahun" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-sm focus:border-additional focus:outline-none focus:ring-2 focus:ring-blue-100">
                     <select id="year-filter" name="tahun" class="reviewer-filter-select">
                         <option value="">Semua tahun</option>
                         @foreach ($years as $yearOption)
                             <option value="{{ $yearOption }}" @selected($yearFilter === $yearOption)>{{ $yearOption }}</option>
                         @endforeach
                     </select>
-                    <button type="submit" class="rounded-lg bg-additional px-3 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-primary">Filter</button>
+                    <button type="submit" class="rounded-lg bg-additional px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-primary">Filter</button>
                     @if ($statusFilter !== '' || $yearFilter !== '')
-                        <a href="{{ route('reviewer.assessments') }}" class="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100">Reset</a>
+                        <a href="{{ route('reviewer.assessments') }}" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-100">Reset</a>
                     @endif
                 </form>
             </div>
 
             <div class="overflow-x-auto">
+                <table class="w-full min-w-[1050px] text-left">
+                    <thead class="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500">
                 <table class="w-full min-w-[920px] table-fixed text-left">
                     <colgroup>
                         <col class="w-[18%]">
@@ -119,6 +134,9 @@
                                         <span class="line-clamp-2 min-w-0 break-words font-bold leading-5 text-slate-800" title="{{ $projectName }}">{{ $projectName }}</span>
                                     </div>
                                 </td>
+                                <td class="px-4 py-4 text-slate-600">{{ $programName }}</td>
+                                <td class="px-4 py-4">
+                                    <span class="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-600">{{ $degree }}</span>
                                 <td class="px-2 py-4 text-slate-600">
                                     <span class="line-clamp-2 break-words leading-5" title="{{ $programName }}">{{ $programName }}</span>
                                 </td>
@@ -134,20 +152,25 @@
                                         <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
                                             <div class="h-full rounded-full bg-additional" style="width: {{ $progress }}%"></div>
                                         </div>
-                                        <span class="shrink-0 text-xs font-bold text-slate-700">{{ $progressText }}%</span>
+                                        <span class="text-xs font-bold text-slate-700">{{ $progressText }}%</span>
                                     </div>
                                 </td>
+                                <td class="px-4 py-4">
+                                    <span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold {{ $statusClasses }}">{{ $status }}</span>
+                                        <span class="shrink-0 text-xs font-bold text-slate-700">{{ $progressText }}%</span>
                                 <td class="px-2 py-4">
                                     <span class="inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold {{ $statusClasses }}">{{ $status }}</span>
                                 </td>
                                 <td class="px-2 py-4">
                                     @if (isset($project['id']) || isset($project['project_id']))
                                         <a href="{{ route('reviewer.assessment-detail', ['projectId' => $project['id'] ?? $project['project_id']]) }}"
+                                            class="inline-flex whitespace-nowrap items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-additional transition hover:border-additional hover:bg-blue-50">
+                                            {{ $progress > 0 ? 'Lanjutkan' : 'Mulai menilai' }}
                                             class="inline-flex whitespace-nowrap items-center justify-center rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-bold text-additional transition hover:border-additional hover:bg-blue-50">
                                             {{ $progress > 0 ? 'Lanjut' : 'Mulai' }}
                                         </a>
                                     @else
-                                        <span class="text-sm text-slate-400">Belum tersedia</span>
+                                        <span class="text-xs text-slate-400">Belum tersedia</span>
                                     @endif
                                 </td>
                             </tr>
@@ -155,6 +178,7 @@
                             <tr>
                                 <td colspan="8" class="px-6 py-14 text-center">
                                     <p class="font-semibold text-slate-700">Belum ada project penilaian</p>
+                                    <p class="mt-1 text-sm text-slate-500">Project yang ditugaskan akan muncul di halaman ini.</p>
                                     <p class="mt-1 text-base text-slate-500">Project yang perlu direview akan muncul di halaman ini.</p>
                                 </td>
                             </tr>

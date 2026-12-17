@@ -3,7 +3,7 @@
 @section('title', 'Dosen')
 
 @php
-    $hasActiveFilters = !empty($search) || !empty($selectedStatus);
+    $hasActiveFilters = !empty($search) || !empty($selectedStatus) || !empty($selectedStatusKeaktifan) || !empty($jabatanFilter) || !empty($serdosFilter);
 @endphp
 
 @if(!empty($dosenList) && count($dosenList) > 0)
@@ -12,48 +12,70 @@
 
 @section('content')
 @php
-    $canManageJabatan = in_array(strtolower((string) (session('user.role') ?? '')), ['admin', 'administrator', 'reviewer'], true);
+    $eligiblePendidikanList = collect($pendidikanList)
+        ->map(function ($pendidikan) {
+            $jenjang = trim((string) ($pendidikan['jenjang'] ?? ($pendidikan['nama_pendidikan'] ?? ($pendidikan['nama'] ?? ''))));
+            $pendidikan['id'] = $pendidikan['id_pendidikan'] ?? ($pendidikan['id'] ?? '');
+            $pendidikan['jenjang'] = $jenjang;
+            $pendidikan['label'] = $jenjang;
+
+            if (! empty($pendidikan['program_studi']) || ! empty($pendidikan['universitas'])) {
+                $details = array_filter([
+                    $pendidikan['program_studi'] ?? null,
+                    $pendidikan['universitas'] ?? null,
+                ]);
+                $pendidikan['label'] .= ' - '.implode(', ', $details);
+            }
+
+            return $pendidikan;
+        })
+        ->filter(fn ($pendidikan) => !empty($pendidikan['id']) && preg_match('/(?:^|[^A-Z0-9])(?:S[123]|D4)(?:$|[^A-Z0-9])|terapan/i', $pendidikan['jenjang']) === 1)
+        ->unique(fn ($pendidikan) => mb_strtoupper(trim((string) $pendidikan['label'])))
+        ->sortByDesc(function ($pendidikan) {
+            $jenjang = strtoupper($pendidikan['jenjang']);
+
+            return preg_match('/S3/', $jenjang) ? 3 : (preg_match('/S2/', $jenjang) ? 2 : 1);
+        })
+        ->values();
 @endphp
 <div class="space-y-5">
-        <!-- Toolbar: Left (Search & Status Filter Form), Right (Import Excel & Tambah Dosen) -->
-            <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
+        <!-- Toolbar: Search, filters, and actions -->
+            <div class="mb-2 flex flex-col items-stretch justify-between gap-3 lg:flex-row lg:flex-nowrap lg:items-center lg:gap-2">
                 <!-- Left: Search "Cari nama" & Status Dropdown Form -->
-                <form method="GET" action="{{ route('dosen.index') }}" id="searchFilterForm" class="flex items-center gap-3">
+                <form method="GET" action="{{ route('dosen.index') }}" id="searchFilterForm" class="flex min-w-0 flex-wrap items-center gap-2 lg:flex-1">
                     <!-- Search Input -->
-                    <div class="relative w-64 sm:w-80 shrink-0">
+                    <div class="relative w-full min-w-0 sm:w-[248px] sm:shrink-0">
+                        <button type="submit" class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-gray-400 transition hover:text-primary cursor-pointer" aria-label="Cari">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                            </svg>
+                        </button>
                         <input
                             type="text"
                             name="search"
                             id="searchDosenInput"
                             value="{{ $search }}"
                             placeholder="Cari nama"
-                            class="w-full h-[36px] pl-4 pr-10 rounded-[10px] bg-[#D9D9D9] border-2 border-primary text-black text-sm font-medium placeholder:text-gray-600 focus:outline-none focus:ring-2 focus:ring-primary/20 transition"
+                            class="h-10 w-full rounded-lg border border-transparent bg-gray-100 pl-10 pr-3 text-xs font-medium text-gray-800 placeholder:text-gray-800 focus:border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/10 transition"
                         />
-                        <button type="submit" class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-primary hover:scale-110 transition cursor-pointer" aria-label="Cari">
-                            <svg class="w-4 h-4 stroke-[2.5]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
-                            </svg>
-                        </button>
                     </div>
 
                     <!-- Status Filter Dropdown (Custom Mockup Design) -->
-                    <div class="relative w-36 sm:w-40 shrink-0" id="filterStatusDropdown">
+                    <div class="relative w-full min-w-0 sm:w-44 sm:shrink-0" id="filterStatusDropdown">
                         <!-- Trigger Button -->
                         <button
                             type="button"
                             id="filterStatusBtn"
-                            class="w-full h-[36px] pl-3.5 pr-1 bg-[#D9D9D9] border-2 border-primary rounded-[10px] flex items-center justify-between cursor-pointer select-none transition focus:outline-none focus:ring-2 focus:ring-primary/20"
+                            class="flex h-10 w-full cursor-pointer select-none items-center justify-between gap-2 rounded-lg border border-transparent bg-gray-100 px-3 text-xs font-semibold text-gray-800 transition focus:outline-none focus:ring-2 focus:ring-primary/10"
                             aria-expanded="false"
                             aria-haspopup="true"
                         >
-                            <span id="filterStatusLabel" class="text-sm font-semibold text-gray-900 truncate pr-2">
+                            <span id="filterStatusLabel" class="truncate pr-2">
                                 {{ $selectedStatusLabel ?? 'Status' }}
                             </span>
-                            <div class="w-7 h-7 rounded-[6px] bg-secondary border border-primary flex items-center justify-center shrink-0 shadow-2xs">
-                                <svg id="filterStatusChevron" class="w-4 h-4 text-primary stroke-primary transition-transform duration-200 rotate-0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none" viewBox="0 0 24 24">
-                                    <path d="m6 9 6 6 6-6" />
-                                </svg>
-                            </div>
+                            <svg id="filterStatusChevron" class="h-4 w-4 shrink-0 text-gray-500 transition-transform duration-200 rotate-0" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" viewBox="0 0 24 24">
+                                <path d="m6 9 6 6 6-6" />
+                            </svg>
                         </button>
 
                         <!-- Hidden Input for Form/Query state & Event Dispatching -->
@@ -62,12 +84,12 @@
                         <!-- Dropdown Menu Popover -->
                         <div
                             id="filterStatusMenu"
-                            class="hidden absolute left-0 top-full mt-1.5 w-full bg-white border border-primary rounded-[10px] shadow-lg py-1.5 z-40 overflow-hidden transition-all duration-150"
+                            class="hidden absolute left-0 top-full mt-1.5 max-h-52 w-full overflow-y-auto border border-gray-200 rounded-lg bg-white py-1.5 shadow-lg z-40 transition-all duration-150"
                             role="menu"
                         >
                             <button
                                 type="button"
-                                class="status-option-btn w-full text-left px-4 py-1.5 text-xs sm:text-sm font-medium text-gray-900 hover:bg-black/5 hover:text-primary transition cursor-pointer select-none"
+                                class="status-option-btn w-full text-left px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition cursor-pointer select-none"
                                 data-value=""
                                 data-label="All Data"
                             >
@@ -75,7 +97,7 @@
                             </button>
                             <button
                                 type="button"
-                                class="status-option-btn w-full text-left px-4 py-1.5 text-xs sm:text-sm font-medium text-gray-900 hover:bg-black/5 hover:text-primary transition cursor-pointer select-none"
+                                class="status-option-btn w-full text-left px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition cursor-pointer select-none"
                                 data-value="DTPS"
                                 data-label="DTPS"
                             >
@@ -83,7 +105,7 @@
                             </button>
                             <button
                                 type="button"
-                                class="status-option-btn w-full text-left px-4 py-1.5 text-xs sm:text-sm font-medium text-gray-900 hover:bg-black/5 hover:text-primary transition cursor-pointer select-none"
+                                class="status-option-btn w-full text-left px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition cursor-pointer select-none"
                                 data-value="DTT"
                                 data-label="Tidak tetap"
                             >
@@ -91,21 +113,72 @@
                             </button>
                         </div>
                     </div>
+
+                    <select
+                        name="status_keaktifan"
+                        id="filterStatusKeaktifanSelect"
+                        aria-label="Filter status keaktifan dosen"
+                        class="h-10 w-40 shrink-0 rounded-lg border border-transparent bg-gray-100 px-2.5 text-xs font-medium text-gray-800 focus:border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/10"
+                        onchange="this.form.submit()"
+                    >
+                        <option value="">Semua Status Keaktifan</option>
+                        <option value="Aktif" {{ ($selectedStatusKeaktifan ?? '') === 'Aktif' ? 'selected' : '' }}>Aktif</option>
+                        <option value="Cuti" {{ ($selectedStatusKeaktifan ?? '') === 'Cuti' ? 'selected' : '' }}>Cuti</option>
+                        <option value="Non-Aktif" {{ ($selectedStatusKeaktifan ?? '') === 'Non-Aktif' ? 'selected' : '' }}>Non-Aktif</option>
+                    </select>
+
+                    <select
+                        name="jabatan"
+                        id="filterJabatanSelect"
+                        aria-label="Filter jabatan akademik"
+                        class="h-10 w-full min-w-0 rounded-lg border border-transparent bg-gray-100 px-2.5 text-xs font-medium text-gray-800 focus:border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/10 sm:w-36 sm:shrink-0"
+                        onchange="this.form.submit()"
+                    >
+                        <option value="">Semua Jabatan</option>
+                        @foreach($jabatanList as $jabatan)
+                            @php
+                                $filterJabatanId = $jabatan['id_jabatan'] ?? ($jabatan['id'] ?? '');
+                                $filterJabatanName = $jabatan['nama_jabatan'] ?? ($jabatan['nama'] ?? '');
+                            @endphp
+                            @if($filterJabatanId !== '' && $filterJabatanName !== '')
+                                <option value="{{ $filterJabatanId }}" {{ (string) $jabatanFilter === (string) $filterJabatanId ? 'selected' : '' }}>
+                                    {{ $filterJabatanName }}
+                                </option>
+                            @endif
+                        @endforeach
+                    </select>
+
+                    <select
+                        name="serdos"
+                        id="filterSerdosSelect"
+                        aria-label="Filter sertifikasi dosen"
+                        class="h-10 w-full min-w-0 rounded-lg border border-transparent bg-gray-100 px-2.5 text-xs font-medium text-gray-800 focus:border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/10 sm:w-36 sm:shrink-0"
+                        onchange="this.form.submit()"
+                    >
+                        <option value="">Serdos</option>
+                        <option value="tersertifikasi" {{ $serdosFilter === 'tersertifikasi' ? 'selected' : '' }}>Tersertifikasi</option>
+                        <option value="belum" {{ $serdosFilter === 'belum' ? 'selected' : '' }}>Belum Tersertifikasi</option>
+                    </select>
+
                 </form>
 
-                <!-- Right Action Buttons: Import Excel & Tambah Dosen -->
-                <div class="flex items-center gap-3 shrink-0">
-                    <a
-                        href="{{ route('dosen.template') }}"
-                        class="h-[35px] inline-flex items-center gap-2 px-3.5 rounded-[8px] border border-secondary text-secondary hover:bg-secondary/10 text-xs sm:text-[13px] font-bold transition cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
+                <!-- Right Action Buttons: Export, import, and add lecturer -->
+                <div class="flex min-w-0 flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        id="exportDosenBtn"
+                        data-export-url="{{ route('dosen.export') }}"
+                        class="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-blue-600 px-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                        Download Template Excel
-                    </a>
-                    <!-- Import Excel (Green Border, Single Line) -->
+                        <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4m-4 7v1a2 2 0 002 2h12a2 2 0 002-2v-1" />
+                        </svg>
+                        <span class="export-dosen-label">Download Excel</span>
+                    </button>
                     <button
                         type="button"
                         id="openImportModalBtnTable"
-                        class="open-import-modal-btn h-[35px] inline-flex items-center gap-2 px-3.5 rounded-[8px] border border-[#16A34A] text-[#16A34A] bg-white hover:bg-emerald-50 text-xs sm:text-[13px] font-bold transition cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
+                        class="open-import-modal-btn inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-green-700 px-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-green-800"
                     >
                         <svg class="w-4 h-4 stroke-[2.2] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m6.75 12l-3-3m0 0l-3 3m3-3v6m-1.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
@@ -113,11 +186,11 @@
                         <span>Import Excel</span>
                     </button>
 
-                    <!-- Tambah Dosen (Dark Blue Solid, Single Line) -->
                     <button
                         type="button"
                         id="openCreateModalBtnTable"
-                        class="open-create-modal-btn h-[35px] inline-flex items-center gap-2 px-3.5 rounded-[8px] bg-[#01568D] hover:bg-[#012650] text-white text-xs sm:text-[13px] font-bold shadow-xs transition cursor-pointer whitespace-nowrap shrink-0"
+                        class="open-create-modal-btn inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-primary px-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-additional"
+                        style="background-color: #0F294A; color: #FFFFFF;"
                     >
                         <svg class="w-4 h-4 stroke-[2.5] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                             <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
@@ -128,15 +201,17 @@
                 </div>
             </div>
 
-            <div class="mt-7 min-w-0 overflow-x-hidden">
-                <table id="dosen-table" class="w-full table-fixed text-left border-collapse">
+            <div class="mt-7 min-w-0 overflow-x-auto">
+                <table id="dosen-table" class="w-full min-w-262.5 table-fixed text-left border-collapse">
                     <thead>
                         <tr class="border-y border-gray-200 text-gray-900 font-semibold text-sm">
                             <th class="w-16 text-center py-3.5 px-2 sm:px-3">No</th>
-                            <th class="py-3.5 px-2 sm:px-3">Nama Dosen</th>
-                            <th class="py-3.5 px-2 sm:px-3">NIDN</th>
-                            <th class="py-3.5 px-2 sm:px-3">Status</th>
-                            <th class="py-3.5 px-2 sm:px-3">Sertifikasi</th>
+                            <th class="py-3.5 px-2 sm:px-3">Identitas Dosen</th>
+                            <th class="py-3.5 px-2 sm:px-3">Status DTPS/DTT</th>
+                            <th class="py-3.5 px-2 sm:px-3">Status Keaktifan</th>
+                            <th class="py-3.5 px-2 sm:px-3">Pendidikan Terakhir</th>
+                            <th class="py-3.5 px-2 sm:px-3">Jabatan Akademik</th>
+                            <th class="py-3.5 px-2 sm:px-3">Sertifikasi Dosen</th>
                             <th class="w-28 text-center py-3.5 px-2 sm:px-3">Action</th>
                         </tr>
                     </thead>
@@ -146,82 +221,98 @@
                                 $pageCurrent = (int) ($pagination['current_page'] ?? 1);
                                 $pageLimit = (int) ($pagination['per_page'] ?? 10);
                                 $rowNumber = $loop->iteration + (($pageCurrent - 1) * $pageLimit);
-                                $rawId = $d['id_dosen'] ?? ($d['id'] ?? $loop->index);
-                                $dosenId = is_scalar($rawId) ? $rawId : (is_array($rawId) ? ($rawId['id'] ?? $loop->index) : $loop->index);
+                                $rawId = $d['id_dosen'] ?? null;
+                                if (! is_scalar($rawId) || ! is_numeric($rawId) || (float) $rawId <= 0) {
+                                    $rawId = $d['id'] ?? null;
+                                }
+                                $dosenId = is_scalar($rawId) && is_numeric($rawId) && (float) $rawId > 0
+                                    ? $rawId
+                                    : null;
 
-                                $rawNama = $d['nama_dosen'] ?? ($d['nama'] ?? ($d['name'] ?? '-'));
-                                $nama = is_string($rawNama) ? $rawNama : (is_array($rawNama) ? ($rawNama['nama'] ?? ($rawNama['name'] ?? '-')) : '-');
+                                $rawNama = $d['nama_dosen'] ?? null;
+                                $nama = is_scalar($rawNama) ? (string) $rawNama : '-';
 
-                                $rawNidn = $d['nidn'] ?? '-';
+                                $rawNidn = $d['nidn'] ?? null;
                                 $nidn = is_scalar($rawNidn) ? (string) $rawNidn : '-';
+                                $rawNuptk = $d['nuptk'] ?? null;
+                                $nuptk = is_scalar($rawNuptk) ? (string) $rawNuptk : '-';
 
-                                $rawStatus = $d['status_dosen'] ?? ($d['status'] ?? 'DTPS');
-                                $statusDosen = is_string($rawStatus) ? $rawStatus : (is_array($rawStatus) ? ($rawStatus['status'] ?? ($rawStatus['nama'] ?? 'DTPS')) : 'DTPS');
+                                $rawStatus = $d['status_dosen'] ?? null;
+                                $statusDosen = is_scalar($rawStatus) ? (string) $rawStatus : '-';
+                                $rawStatusKeaktifan = $d['status_keaktifan'] ?? null;
+                                $statusKeaktifan = is_scalar($rawStatusKeaktifan) ? (string) $rawStatusKeaktifan : '-';
+                                $statusKeaktifanClasses = match ($statusKeaktifan) {
+                                    'Cuti' => 'bg-amber-100 text-amber-800',
+                                    'Non-Aktif' => 'bg-red-100 text-red-800',
+                                    'Aktif' => 'bg-emerald-100 text-emerald-800',
+                                    default => 'bg-gray-100 text-gray-600',
+                                };
 
-                                $rawEmail = $d['email'] ?? '-';
-                                $email = is_string($rawEmail) ? $rawEmail : '-';
-
-                                $rawSertifikasi = $d['sertifikasi'] ?? '';
-                                $sertifikasi = is_string($rawSertifikasi) ? $rawSertifikasi : (is_array($rawSertifikasi) ? ($rawSertifikasi['url'] ?? ($rawSertifikasi['link'] ?? '')) : '');
-                                $isSertifikasi = ! empty($sertifikasi);
-                                $rawJabatan = $d['id_jabatan'] ?? ($d['jabatan']['id_jabatan'] ?? '');
-                                $idJabatan = is_scalar($rawJabatan) ? (string) $rawJabatan : '';
+                                $sertifikasi = $d['_serdos_status'] ?? 'Belum Tersertifikasi';
+                                $isSertifikasi = $sertifikasi === 'Tersertifikasi';
+                                $rawJabatan = $d['jabatan_akademik'] ?? ($d['jabatan'] ?? []);
+                                $jabatanNama = is_array($rawJabatan)
+                                    ? ($rawJabatan['nama_jabatan'] ?? ($rawJabatan['nama'] ?? ''))
+                                    : (is_string($rawJabatan) ? $rawJabatan : '');
+                                $rawPendidikan = $d['pendidikan_terakhir'] ?? ($d['pendidikan'] ?? []);
+                                $pendidikanJenjang = is_array($rawPendidikan)
+                                    ? ($rawPendidikan['jenjang'] ?? ($rawPendidikan['nama_pendidikan'] ?? ''))
+                                    : (is_string($rawPendidikan) ? $rawPendidikan : '');
+                                $pendidikanJenjang = is_scalar($pendidikanJenjang) ? (string) $pendidikanJenjang : '';
+                                $pendidikanJenjang = preg_match('/(?:^|[^A-Z0-9])(?:S[123]|D4)(?:$|[^A-Z0-9])|terapan/i', $pendidikanJenjang) === 1
+                                    ? $pendidikanJenjang
+                                    : '-';
                             @endphp
                             <tr class="dosen-row border-b border-gray-200 hover:bg-gray-50/60 transition-colors duration-150 group">
                                 <td class="w-16 text-center text-gray-900 py-4 px-2 sm:px-3">{{ $rowNumber }}.</td>
-                                <td class="text-sm font-medium text-gray-900 py-4 px-2 sm:px-3 break-words">{{ $nama }}</td>
-                                <td class="text-sm text-gray-900 py-4 px-2 sm:px-3 break-all">{{ $nidn }}</td>
-                                <td class="text-sm text-gray-900 py-4 px-2 sm:px-3 break-words">{{ $statusDosen }}</td>
-                                <td class="text-sm text-gray-900 py-4 px-2 sm:px-3 break-words">
-                                    <span class="{{ $isSertifikasi ? 'text-gray-900 font-medium' : 'text-gray-500' }}">
-                                        {{ $isSertifikasi ? 'Tersertifikasi' : 'Belum' }}
+                                <td class="text-sm text-gray-900 py-4 px-2 sm:px-3 wrap-break-word">
+                                    <span class="block font-semibold">{{ $nama }}</span>
+                                    <span class="mt-1 block text-xs text-gray-600">NIDN: {{ $nidn }} · NUPTK: {{ $nuptk }}</span>
+                                </td>
+                                <td class="text-sm py-4 px-2 sm:px-3 wrap-break-word">
+                                    <span class="inline-flex rounded-full bg-[#012650] px-2.5 py-1 text-xs font-semibold text-white">{{ $statusDosen }}</span>
+                                </td>
+                                <td class="text-sm py-4 px-2 sm:px-3">
+                                    <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold {{ $statusKeaktifanClasses }}">{{ $statusKeaktifan }}</span>
+                                </td>
+                                <td class="text-sm text-gray-900 py-4 px-2 sm:px-3 wrap-break-word">{{ $pendidikanJenjang }}</td>
+                                <td class="text-sm text-gray-900 py-4 px-2 sm:px-3 wrap-break-word">{{ $jabatanNama !== '' ? $jabatanNama : '-' }}</td>
+                                <td class="text-sm py-4 px-2 sm:px-3">
+                                    <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold {{ $isSertifikasi ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-600' }}">
+                                        {{ $isSertifikasi ? 'Tersertifikasi' : 'Belum Tersertifikasi' }}
                                     </span>
                                 </td>
-                                <td class="w-28 py-4 px-2 sm:px-3">
-                                    <div class="flex items-center justify-center gap-2 sm:gap-4">
-                                        <button
-                                            type="button"
-                                            class="edit-dosen-btn text-[#F59E0B] hover:text-[#D97706] transition p-1 cursor-pointer"
-                                            title="Edit Data Dosen"
-                                            data-id="{{ $dosenId }}"
-                                            data-nama="{{ $nama }}"
-                                            data-nidn="{{ $nidn }}"
-                                            data-status="{{ $statusDosen }}"
-                                            data-email="{{ $email }}"
-                                            data-sertifikasi="{{ $sertifikasi }}"
-                                            data-id-jabatan="{{ $idJabatan }}"
-                                            data-id-pendidikan="{{ $d['id_pendidikan'] ?? ($d['pendidikan']['id_pendidikan'] ?? '') }}"
-                                            data-action="{{ route('dosen.update', $dosenId) }}"
-                                        >
-                                            <x-icon.edit class="w-5 h-5" />
-                                        </button>
-                                        <button
-                                            type="button"
-                                            class="text-[#DC2626] hover:text-[#B91C1C] transition p-1 cursor-pointer"
-                                            title="Hapus Dosen"
-                                            data-confirm-delete
-                                            data-action="{{ route('dosen.destroy', $dosenId) }}"
-                                            data-title="Hapus Data Dosen?"
-                                            data-message="Apakah Anda yakin ingin menghapus data dosen ini? Tindakan ini bersifat permanen dan data tidak dapat dikembalikan."
-                                        >
-                                            <x-icon.delete class="w-5 h-5" />
-                                        </button>
-                                        <a
-                                            href="{{ route('dosen.show', $dosenId) }}"
-                                            class="text-primary hover:text-additional transition p-1 cursor-pointer"
-                                            title="Lihat Detail Dosen"
-                                            data-test="dosen-detail-link"
-                                        >
-                                            <x-icon.eye class="w-5 h-5" />
-                                        </a>
+                                <td class="py-4 px-2 sm:px-3">
+                                    <div class="flex items-center justify-center gap-2">
+                                        @if($dosenId !== null && (string) $dosenId !== '')
+                                            <button
+                                                type="button"
+                                                class="rounded-lg bg-[#01568D] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#012650]"
+                                                data-open-status-modal
+                                                data-status-url="{{ route('dosen.updateStatus', $dosenId) }}"
+                                                data-dosen-name="{{ $nama }}"
+                                                data-dosen-nidn="{{ $nidn }}"
+                                                data-status-keaktifan="{{ $statusKeaktifan }}"
+                                            >
+                                                Ubah Status
+                                            </button>
+                                            <a
+                                                href="{{ route('dosen.show', $dosenId) }}"
+                                                class="text-primary hover:text-additional transition p-1 cursor-pointer"
+                                                title="Lihat Detail Dosen"
+                                                data-test="dosen-detail-link"
+                                            >
+                                                <x-icon.eye class="w-5 h-5" />
+                                            </a>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>
                         @empty
                             @if($hasActiveFilters)
-                                <tr><td colspan="6" class="py-12 px-6 border-b border-gray-200 text-center text-gray-400"><p class="text-sm font-semibold text-gray-600">Tidak ada data dosen yang sesuai</p><p class="text-xs text-gray-400 mt-1">Coba ubah kata kunci pencarian atau filter status Anda.</p></td></tr>
+                                <tr><td colspan="8" class="py-12 px-6 border-b border-gray-200 text-center text-gray-400"><p class="text-sm font-semibold text-gray-600">Tidak ada data dosen yang sesuai</p><p class="text-xs text-gray-400 mt-1">Coba ubah kata kunci pencarian atau filter Anda.</p></td></tr>
                             @else
-                                <tr><td colspan="6" class="py-12 px-6 border-b border-gray-200 text-center text-gray-400"><p class="text-sm font-semibold text-gray-600">Belum ada data dosen</p><p class="text-xs text-gray-400 mt-1">Silakan klik tombol Tambah Dosen atau Import Excel untuk menambahkan data.</p></td></tr>
+                                <tr><td colspan="8" class="py-12 px-6 border-b border-gray-200 text-center text-gray-400"><p class="text-sm font-semibold text-gray-600">Belum ada data dosen</p><p class="text-xs text-gray-400 mt-1">Silakan klik tombol Tambah Dosen atau Import Excel untuk menambahkan data.</p></td></tr>
                             @endif
                         @endforelse
                     </tbody>
@@ -233,6 +324,59 @@
     <x-pagination :paginator="$pagination" />
 </div>
 
+<!-- MODAL: UBAH STATUS KEAKTIFAN DOSEN -->
+<div
+    id="statusDosenModal"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-[1px] opacity-0 pointer-events-none transition-all duration-200 select-none"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="statusDosenModalTitle"
+>
+    <div class="dosen-modal-card relative bg-white rounded-[20px] p-8 max-w-110 w-full shadow-2xl text-left transform scale-95 transition-all duration-200">
+        <h3 id="statusDosenModalTitle" class="text-xl font-bold text-gray-900 tracking-tight text-center mb-6">
+            Ubah Status Keaktifan Dosen
+        </h3>
+
+        <form id="statusDosenForm" action="{{ route('dosen.updateStatus', 0) }}" method="POST" class="space-y-4">
+            @csrf
+            @method('PATCH')
+
+            <div>
+                <label for="statusDosenNama" class="block text-xs font-bold text-gray-900 mb-1.5">Nama Dosen</label>
+                <input id="statusDosenNama" type="text" readonly class="w-full px-4 py-2.5 rounded-[10px] bg-gray-100 border-none text-sm font-medium text-gray-700">
+            </div>
+
+            <div>
+                <label for="statusDosenNidn" class="block text-xs font-bold text-gray-900 mb-1.5">NIDN</label>
+                <input id="statusDosenNidn" type="text" readonly class="w-full px-4 py-2.5 rounded-[10px] bg-gray-100 border-none text-sm font-medium text-gray-700">
+            </div>
+
+            <div>
+                <label for="statusKeaktifanSelect" class="block text-xs font-bold text-gray-900 mb-1.5">Status Keaktifan</label>
+                <select
+                    name="status_keaktifan"
+                    id="statusKeaktifanSelect"
+                    required
+                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-700 focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                >
+                    <option value="Aktif">Aktif</option>
+                    <option value="Cuti">Cuti</option>
+                    <option value="Non-Aktif">Non-Aktif</option>
+                </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 pt-3">
+                <button type="button" id="closeStatusModalBtn" class="w-full py-2.5 px-6 rounded-lg bg-white-form hover:bg-gray-300 text-gray-900 font-bold text-sm transition cursor-pointer text-center">
+                    Batal
+                </button>
+                <button type="submit" class="w-full py-2.5 px-6 rounded-lg bg-[#01568D] hover:bg-[#012650] text-white font-bold text-sm shadow-xs transition cursor-pointer text-center">
+                    Simpan Status
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- MODAL: TAMBAHKAN DOSEN -->
 <div 
     id="createDosenModal" 
@@ -241,13 +385,13 @@
     aria-modal="true"
     aria-labelledby="createDosenModalTitle"
 >
-    <div class="dosen-modal-card relative bg-white rounded-[20px] p-8 max-w-[440px] w-full shadow-2xl text-left transform scale-95 transition-all duration-200 overflow-hidden">
+    <div class="dosen-modal-card relative bg-white rounded-[20px] p-8 max-w-110 w-full shadow-2xl text-left transform scale-95 transition-all duration-200 max-h-[90vh] overflow-y-auto">
         <!-- Title: Tambahkan Dosen -->
         <h3 id="createDosenModalTitle" class="text-xl font-bold text-gray-900 tracking-tight text-center mb-6">
             Tambahkan Dosen
         </h3>
 
-        <form action="{{ route('dosen.store') }}" method="POST" class="space-y-4">
+        <form id="createDosenForm" action="{{ route('dosen.store') }}" method="POST" class="space-y-4">
             @csrf
 
             <!-- 1. Nama -->
@@ -280,6 +424,17 @@
                 >
             </div>
 
+            <div>
+                <label for="createNuptkInput" class="block text-xs font-bold text-gray-900 mb-1.5">NUPTK</label>
+                <input
+                    type="text"
+                    name="nuptk"
+                    id="createNuptkInput"
+                    placeholder="Isi NUPTK (opsional)"
+                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-primary/20 focus:outline-none placeholder:text-gray-500"
+                >
+            </div>
+
             <!-- 3. Status -->
             <div>
                 <label for="createStatusSelect" class="block text-xs font-bold text-gray-900 mb-1.5">
@@ -294,10 +449,10 @@
                     >
                         <option value="" disabled selected>Pilih Status Dosen</option>
                         <option value="DTPS">DTPS</option>
-                        <option value="Tidak Tetap">Tidak Tetap</option>
+                        <option value="DTT">Tidak Tetap</option>
                     </select>
                     <span class="absolute inset-y-0 right-0 flex items-center pr-3.5 pointer-events-none text-primary">
-                        <svg class="w-5 h-5 stroke-[3]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                        <svg class="w-5 h-5 stroke-3" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
                             <path d="m6 9 6 6 6-6" />
                         </svg>
                     </span>
@@ -319,18 +474,62 @@
                 >
             </div>
 
-            <!-- 5. Sertifikasi (G. Drive) -->
             <div>
-                <label for="createSertifikasiInput" class="block text-xs font-bold text-gray-900 mb-1.5">
-                    Sertifikasi (G. Drive)
+                <label for="createJurusanInput" class="block text-xs font-bold text-gray-900 mb-1.5">
+                    Jurusan
                 </label>
                 <input
                     type="text"
-                    name="sertifikasi"
-                    id="createSertifikasiInput"
-                    placeholder="Masukkan Tautan Sertifikasi"
+                    name="jurusan"
+                    id="createJurusanInput"
+                    list="createJurusanOptions"
+                    maxlength="255"
+                    placeholder="Isi jurusan homebase"
                     class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-primary/20 focus:outline-none placeholder:text-gray-500"
                 >
+                <datalist id="createJurusanOptions">
+                    <option value="Teknik Elektro"></option>
+                    <option value="Teknik Mesin"></option>
+                    <option value="Akuntansi"></option>
+                    <option value="Administrasi Bisnis"></option>
+                    <option value="Teknik Sipil"></option>
+                </datalist>
+            </div>
+
+            <div>
+                <label for="createProdiInput" class="block text-xs font-bold text-gray-900 mb-1.5">
+                    Program Studi
+                </label>
+                <input
+                    type="text"
+                    name="prodi"
+                    id="createProdiInput"
+                    list="createProdiOptions"
+                    maxlength="255"
+                    placeholder="Isi program studi homebase"
+                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-primary/20 focus:outline-none placeholder:text-gray-500"
+                >
+                <datalist id="createProdiOptions">
+                    <option value="D4 - Teknologi Rekayasa Komputer"></option>
+                    <option value="D3 - Teknik Informatika"></option>
+                    <option value="Mata Kuliah Umum"></option>
+                </datalist>
+            </div>
+
+            <!-- 5. Sertifikasi Dosen -->
+            <div>
+                <label for="createSertifikasiInput" class="block text-xs font-bold text-gray-900 mb-1.5">
+                    Sertifikasi Dosen (Serdos)
+                </label>
+                <select
+                    name="sertifikasi_dosen"
+                    id="createSertifikasiInput"
+                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-700 focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                >
+                    <option value="">Pilih Status Serdos</option>
+                    <option value="Tersertifikasi">Tersertifikasi</option>
+                    <option value="Belum Tersertifikasi">Belum Tersertifikasi</option>
+                </select>
             </div>
 
             @if($canManageJabatan)
@@ -352,13 +551,12 @@
                             @endforeach
                         </select>
                         <span class="absolute inset-y-0 right-0 flex items-center pr-3.5 pointer-events-none text-primary">
-                            <svg class="w-5 h-5 stroke-[3]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+                            <svg class="w-5 h-5 stroke-3" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>
                         </span>
                     </div>
                 </div>
             @endif
 
-            <!-- 6. Pendidikan Terakhir -->
             <div>
                 <label for="createPendidikanSelect" class="block text-xs font-bold text-gray-900 mb-1.5">
                     Pendidikan Terakhir
@@ -367,26 +565,16 @@
                     <select
                         name="id_pendidikan"
                         id="createPendidikanSelect"
+                        required
                         class="w-full appearance-none px-4 py-2.5 pr-10 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-700 focus:ring-2 focus:ring-primary/20 focus:outline-none cursor-pointer"
                     >
-                        @php
-                            $sortedPendidikanList = collect($pendidikanList)
-                                ->map(function ($pendidikan) {
-                                    $pendidikan['id'] = $pendidikan['id_pendidikan'] ?? ($pendidikan['id'] ?? '');
-                                    $pendidikan['nama'] = $pendidikan['nama_pendidikan'] ?? ($pendidikan['jenjang'] ?? ($pendidikan['nama'] ?? $pendidikan['id']));
-
-                                    return $pendidikan;
-                                })
-                                ->filter(fn ($pendidikan) => ! empty($pendidikan['id']) && preg_match('/\bS[23]\b/i', (string) $pendidikan['nama']) === 1)
-                                ->unique(fn ($pendidikan) => mb_strtoupper(trim((string) $pendidikan['nama'])))
-                                ->sortBy(fn ($pendidikan) => preg_match('/\bS3\b/i', (string) $pendidikan['nama']) === 1 ? 1 : 0);
-                        @endphp
-                        @foreach($sortedPendidikanList as $p)
-                            <option value="{{ $p['id'] }}">{{ $p['nama'] }}</option>
+                        <option value="">Pilih Pendidikan Terakhir</option>
+                        @foreach($eligiblePendidikanList as $pendidikanOption)
+                            <option value="{{ $pendidikanOption['id'] }}">{{ $pendidikanOption['label'] }}</option>
                         @endforeach
                     </select>
                     <span class="absolute inset-y-0 right-0 flex items-center pr-3.5 pointer-events-none text-primary">
-                        <svg class="w-5 h-5 stroke-[3]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                        <svg class="w-5 h-5 stroke-3" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
                             <path d="m6 9 6 6 6-6" />
                         </svg>
                     </span>
@@ -398,164 +586,15 @@
                 <button
                     type="button"
                     id="closeCreateModalBtn"
-                    class="w-full py-2.5 px-6 rounded-[8px] bg-white-form hover:bg-gray-300 text-gray-900 font-bold text-sm transition cursor-pointer text-center"
+                    class="w-full py-2.5 px-6 rounded-lg bg-white-form hover:bg-gray-300 text-gray-900 font-bold text-sm transition cursor-pointer text-center"
                 >
                     Batal
                 </button>
                 <button
                     type="submit"
-                    class="w-full py-2.5 px-6 rounded-[8px] bg-[#01568D] hover:bg-primary text-white font-bold text-sm shadow-xs transition cursor-pointer text-center"
+                    class="dosen-submit-btn w-full py-2.5 px-6 rounded-lg bg-additional hover:bg-primary text-white font-bold text-sm shadow-xs transition cursor-pointer text-center disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                    Simpan
-                </button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<!-- MODAL: PERBARUI DATA DOSEN -->
-<div 
-    id="editDosenModal" 
-    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-[1px] opacity-0 pointer-events-none transition-all duration-200 select-none"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="editDosenModalTitle"
->
-    <div class="dosen-modal-card relative bg-white rounded-[20px] p-8 max-w-[440px] w-full shadow-2xl text-left transform scale-95 transition-all duration-200 overflow-hidden">
-        <!-- Title: Perbarui Data Dosen -->
-        <h3 id="editDosenModalTitle" class="text-xl font-bold text-gray-900 tracking-tight text-center mb-6">
-            Perbarui Data Dosen
-        </h3>
-
-        <form id="editDosenForm" action="#" method="POST" class="space-y-4">
-            @csrf
-            @method('PUT')
-            <input type="hidden" name="id_pendidikan" id="editPendidikanPreserved" value="">
-
-            <!-- 1. Nama -->
-            <div>
-                <label for="editNamaInput" class="block text-xs font-bold text-gray-900 mb-1.5">
-                    Nama
-                </label>
-                <input 
-                    type="text" 
-                    name="nama_dosen" 
-                    id="editNamaInput" 
-                    placeholder="Isi Nama Dosen" 
-                    required 
-                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-primary/20 focus:outline-none placeholder:text-gray-500"
-                >
-            </div>
-
-            <!-- 2. NIDN -->
-            <div>
-                <label for="editNidnInput" class="block text-xs font-bold text-gray-900 mb-1.5">
-                    NIDN
-                </label>
-                <input 
-                    type="text" 
-                    name="nidn" 
-                    id="editNidnInput" 
-                    placeholder="Isi NIDN Dosen" 
-                    required 
-                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-primary/20 focus:outline-none placeholder:text-gray-500"
-                >
-            </div>
-
-            <!-- 3. Status -->
-            <div>
-                <label for="editStatusSelect" class="block text-xs font-bold text-gray-900 mb-1.5">
-                    Status
-                </label>
-                <div class="relative">
-                    <select 
-                        name="status_dosen" 
-                        id="editStatusSelect" 
-                        required 
-                        class="w-full appearance-none px-4 py-2.5 pr-10 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-700 focus:ring-2 focus:ring-primary/20 focus:outline-none cursor-pointer"
-                    >
-                        <option value="" disabled selected>Pilih Status Dosen</option>
-                        <option value="DTPS">DTPS</option>
-                        <option value="Tidak Tetap">Tidak Tetap</option>
-                    </select>
-                    <span class="absolute inset-y-0 right-0 flex items-center pr-3.5 pointer-events-none text-primary">
-                        <svg class="w-5 h-5 stroke-[3]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="m6 9 6 6 6-6" />
-                        </svg>
-                    </span>
-                </div>
-            </div>
-
-            <!-- 4. Email -->
-            <div>
-                <label for="editEmailInput" class="block text-xs font-bold text-gray-900 mb-1.5">
-                    Email
-                </label>
-                <input 
-                    type="email" 
-                    name="email" 
-                    id="editEmailInput" 
-                    placeholder="Isi Email" 
-                    required 
-                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-primary/20 focus:outline-none placeholder:text-gray-500"
-                >
-            </div>
-
-            <!-- 5. Sertifikasi (G. Drive) -->
-            <div>
-                <label for="editSertifikasiInput" class="block text-xs font-bold text-gray-900 mb-1.5">
-                    Sertifikasi (G. Drive)
-                </label>
-                <input
-                    type="text"
-                    name="sertifikasi"
-                    id="editSertifikasiInput"
-                    placeholder="Masukkan Tautan Sertifikasi"
-                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-primary/20 focus:outline-none placeholder:text-gray-500"
-                >
-            </div>
-
-            @if($canManageJabatan)
-                <div>
-                    <label for="editJabatanSelect" class="block text-xs font-bold text-gray-900 mb-1.5">
-                        Jabatan Akademik
-                    </label>
-                    <div class="relative">
-                        <select name="id_jabatan" id="editJabatanSelect" class="w-full appearance-none px-4 py-2.5 pr-10 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-700 focus:ring-2 focus:ring-primary/20 focus:outline-none cursor-pointer">
-                            <option value="">Pilih Jabatan Akademik</option>
-                            @foreach($jabatanList as $jabatan)
-                                @php
-                                    $jabatanId = $jabatan['id_jabatan'] ?? ($jabatan['id'] ?? '');
-                                    $jabatanNama = $jabatan['nama_jabatan'] ?? ($jabatan['nama'] ?? '');
-                                @endphp
-                                @if($jabatanId !== '' && $jabatanNama !== '')
-                                    <option value="{{ $jabatanId }}">{{ $jabatanNama }}</option>
-                                @endif
-                            @endforeach
-                        </select>
-                        <span class="absolute inset-y-0 right-0 flex items-center pr-3.5 pointer-events-none text-primary">
-                            <svg class="w-5 h-5 stroke-[3]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>
-                        </span>
-                    </div>
-                </div>
-            @else
-                <input type="hidden" name="id_jabatan" id="editJabatanPreserved" value="">
-            @endif
-
-            <!-- Action Buttons: Batal & Simpan -->
-            <div class="grid grid-cols-2 gap-4 pt-3">
-                <button
-                    type="button"
-                    id="closeEditModalBtn"
-                    class="w-full py-2.5 px-6 rounded-[8px] bg-white-form hover:bg-gray-300 text-gray-900 font-bold text-sm transition cursor-pointer text-center"
-                >
-                    Batal
-                </button>
-                <button
-                    type="submit"
-                    class="w-full py-2.5 px-6 rounded-[8px] bg-[#01568D] hover:bg-primary text-white font-bold text-sm shadow-xs transition cursor-pointer text-center"
-                >
-                    Simpan
+                    <span class="dosen-submit-label">Simpan</span>
                 </button>
             </div>
         </form>
@@ -570,11 +609,21 @@
     aria-modal="true"
     aria-labelledby="importExcelModalTitle"
 >
-    <div class="dosen-modal-card relative bg-white rounded-[20px] p-8 max-w-[440px] w-full shadow-2xl text-left transform scale-95 transition-all duration-200 overflow-hidden">
+    <div class="dosen-modal-card relative bg-white rounded-[20px] p-8 max-w-110 w-full shadow-2xl text-left transform scale-95 transition-all duration-200 overflow-hidden">
         <!-- Title: Import Data Dosen -->
         <h3 id="importExcelModalTitle" class="text-xl font-bold text-gray-900 tracking-tight text-center mb-6">
             Import Data Dosen
         </h3>
+
+        <a
+            href="{{ route('dosen.template') }}"
+            class="mb-4 inline-flex w-full items-center justify-center gap-2 rounded-lg border-0 bg-amber-400 px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-amber-500"
+        >
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4m-4 7v1a2 2 0 002 2h12a2 2 0 002-2v-1" />
+            </svg>
+            Download Template Excel
+        </a>
 
         <form id="importExcelForm" action="{{ route('dosen.import') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
             @csrf
@@ -614,7 +663,7 @@
             <!-- Dashed Dropzone / Upload Area -->
             <div 
                 id="dropzoneArea" 
-                class="w-full h-36 rounded-xl border-2 border-dashed border-[#8093A7] hover:border-primary/60 bg-transparent flex flex-col items-center justify-center cursor-pointer transition select-none group"
+                class="w-full h-36 rounded-xl border-2 border-dashed border-gray-form hover:border-primary/60 bg-transparent flex flex-col items-center justify-center cursor-pointer transition select-none group"
             >
                 <div class="flex flex-col items-center justify-center pointer-events-none">
                     <svg class="w-10 h-10 text-gray-800 stroke-[2.2] mb-1.5 transition-transform group-hover:-translate-y-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -632,7 +681,7 @@
                 <button
                     type="button"
                     id="closeImportModalBtnSingle"
-                    class="w-full py-2.5 px-6 rounded-[8px] bg-white-form hover:bg-gray-300 text-gray-900 font-bold text-sm transition cursor-pointer text-center"
+                    class="w-full py-2.5 px-6 rounded-lg bg-white-form hover:bg-gray-300 text-gray-900 font-bold text-sm transition cursor-pointer text-center"
                 >
                     Batal
                 </button>
@@ -643,13 +692,13 @@
                 <button
                     type="button"
                     id="closeImportModalBtnDual"
-                    class="w-full py-2.5 px-6 rounded-[8px] bg-white-form hover:bg-gray-300 text-gray-900 font-bold text-sm transition cursor-pointer text-center"
+                    class="w-full py-2.5 px-6 rounded-lg bg-white-form hover:bg-gray-300 text-gray-900 font-bold text-sm transition cursor-pointer text-center"
                 >
                     Batal
                 </button>
                 <button
                     type="submit"
-                    class="w-full py-2.5 px-6 rounded-[8px] bg-[#01568D] hover:bg-primary text-white font-bold text-sm shadow-xs transition cursor-pointer text-center"
+                    class="w-full py-2.5 px-6 rounded-lg bg-additional hover:bg-primary text-white font-bold text-sm shadow-xs transition cursor-pointer text-center"
                 >
                     Import
                 </button>
@@ -662,6 +711,52 @@
 
 <script>
     document.addEventListener('DOMContentLoaded', function () {
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+        function showDosenToast(message, type, title) {
+            if (typeof window.showToast === 'function') {
+                window.showToast(message, type, title);
+            } else {
+                alert(message);
+            }
+        }
+
+        function clearDosenFormErrors(form) {
+            form.querySelectorAll('[data-validation-error]').forEach(error => error.remove());
+            form.querySelectorAll('[aria-invalid="true"]').forEach(field => field.removeAttribute('aria-invalid'));
+        }
+
+        function showDosenFormErrors(form, errors) {
+            if (!errors || typeof errors !== 'object') return;
+
+            Object.entries(errors).forEach(([name, messages]) => {
+                const field = Array.from(form.elements).find(element => element.name === name);
+                const message = Array.isArray(messages) ? messages[0] : messages;
+                if (!field || typeof message !== 'string') return;
+
+                const container = field.closest('.relative')?.parentElement || field.parentElement;
+                if (!container) return;
+
+                field.setAttribute('aria-invalid', 'true');
+                const errorElement = document.createElement('p');
+                errorElement.dataset.validationError = '';
+                errorElement.className = 'mt-1 text-xs text-red-600';
+                errorElement.textContent = message;
+                container.append(errorElement);
+            });
+        }
+
+        const savedToast = sessionStorage.getItem('dosen-success-toast');
+        if (savedToast) {
+            sessionStorage.removeItem('dosen-success-toast');
+            try {
+                const toast = JSON.parse(savedToast);
+                showDosenToast(toast.message, 'success', 'Berhasil');
+            } catch (error) {
+                console.error('Notifikasi dosen tidak dapat dipulihkan.', error);
+            }
+        }
+
         function showModal(modalEl) {
             if (!modalEl) return;
             const card = modalEl.querySelector('.dosen-modal-card');
@@ -701,6 +796,109 @@
         if (closeCreateBtn) {
             closeCreateBtn.addEventListener('click', () => hideModal(createModal));
         }
+
+        const createForm = document.getElementById('createDosenForm');
+
+        async function submitDosenForm(form, modal) {
+            const submitButton = form.querySelector('.dosen-submit-btn');
+            const submitLabel = submitButton?.querySelector('.dosen-submit-label');
+            if (submitButton?.disabled) return;
+
+            clearDosenFormErrors(form);
+            if (submitButton) submitButton.disabled = true;
+            if (submitLabel) submitLabel.textContent = 'Menyimpan...';
+
+            try {
+                const formData = new FormData(form);
+                const payload = {};
+                formData.forEach((value, key) => {
+                    if (key !== '_token' && key !== '_method') payload[key] = value;
+                });
+                ['id_jabatan', 'id_pendidikan'].forEach(key => {
+                    if (payload[key]) payload[key] = Number(payload[key]);
+                });
+
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json().catch(() => ({}));
+
+                if (!response.ok || result.success === false) {
+                    const error = new Error(result.message || 'Data dosen gagal disimpan.');
+                    error.validationErrors = result.errors || {};
+                    throw error;
+                }
+
+                form.reset();
+                clearDosenFormErrors(form);
+                hideModal(modal);
+                sessionStorage.setItem('dosen-success-toast', JSON.stringify({
+                    message: result.message || 'Data dosen berhasil ditambahkan.'
+                }));
+                window.location.reload();
+            } catch (error) {
+                showDosenFormErrors(form, error.validationErrors);
+                showDosenToast(error.message || 'Data dosen gagal disimpan.', 'error', 'Gagal');
+            } finally {
+                if (submitButton) submitButton.disabled = false;
+                if (submitLabel) submitLabel.textContent = 'Simpan';
+            }
+        }
+
+        createForm?.addEventListener('submit', function (event) {
+            event.preventDefault();
+            submitDosenForm(createForm, createModal);
+        });
+
+        const exportButton = document.getElementById('exportDosenBtn');
+        exportButton?.addEventListener('click', async function () {
+            const button = this;
+            const label = button.querySelector('.export-dosen-label');
+            if (button.disabled) return;
+
+            button.disabled = true;
+            if (label) label.textContent = 'Mengunduh...';
+
+            try {
+                const response = await fetch(button.dataset.exportUrl, {
+                    headers: { 'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
+                });
+                const contentType = response.headers.get('content-type') || '';
+
+                if (!response.ok || !contentType.includes('spreadsheetml')) {
+                    const body = await response.text();
+                    let message = 'Gagal mengunduh file Excel dosen.';
+                    try {
+                        message = JSON.parse(body).message || message;
+                    } catch (error) {
+                        if (response.redirected) message = 'Sesi Anda berakhir. Silakan login kembali.';
+                    }
+                    throw new Error(message);
+                }
+
+                const responseBlob = await response.blob();
+                const objectUrl = window.URL.createObjectURL(new Blob([responseBlob], { type: contentType }));
+                const downloadLink = document.createElement('a');
+                downloadLink.href = objectUrl;
+                downloadLink.download = 'Data_Dosen.xlsx';
+                document.body.append(downloadLink);
+                downloadLink.click();
+                downloadLink.remove();
+                window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 1000);
+            } catch (error) {
+                showDosenToast(error.message || 'Gagal mengunduh file Excel dosen.', 'error', 'Gagal');
+            } finally {
+                button.disabled = false;
+                if (label) label.textContent = 'Download Excel';
+            }
+        });
 
         // 2. Import Modal & File Upload Logic
         const importModal = document.getElementById('importExcelModal');
@@ -806,75 +1004,45 @@
             });
         }
 
-        // 3. Edit Modal
-        const editModal = document.getElementById('editDosenModal');
-        const editForm = document.getElementById('editDosenForm');
-        const closeEditBtn = document.getElementById('closeEditModalBtn');
-        const editNama = document.getElementById('editNamaInput');
-        const editNidn = document.getElementById('editNidnInput');
-        const editStatus = document.getElementById('editStatusSelect');
-        const editEmail = document.getElementById('editEmailInput');
-        const editSertifikasi = document.getElementById('editSertifikasiInput');
-        const editJabatan = document.getElementById('editJabatanSelect');
-        const editJabatanPreserved = document.getElementById('editJabatanPreserved');
-        const editPendidikanPreserved = document.getElementById('editPendidikanPreserved');
+        const statusModal = document.getElementById('statusDosenModal');
+        const statusForm = document.getElementById('statusDosenForm');
+        const closeStatusModalBtn = document.getElementById('closeStatusModalBtn');
+        const statusDosenNama = document.getElementById('statusDosenNama');
+        const statusDosenNidn = document.getElementById('statusDosenNidn');
+        const statusKeaktifanSelect = document.getElementById('statusKeaktifanSelect');
 
-        document.querySelectorAll('.edit-dosen-btn').forEach(btn => {
-            btn.addEventListener('click', function () {
-                const action = this.getAttribute('data-action');
-                const nama = this.getAttribute('data-nama');
-                const nidn = this.getAttribute('data-nidn');
-                const status = this.getAttribute('data-status');
-                const email = this.getAttribute('data-email');
-                const sertifikasi = this.getAttribute('data-sertifikasi');
-                const idJabatan = this.getAttribute('data-id-jabatan') || '';
-                const idPendidikan = this.getAttribute('data-id-pendidikan') || '';
+        document.querySelectorAll('[data-open-status-modal]').forEach(button => {
+            button.addEventListener('click', function () {
+                if (!statusForm || !statusKeaktifanSelect) return;
 
-                if (editForm) editForm.action = action;
-                if (editNama) editNama.value = nama || '';
-                if (editNidn) editNidn.value = (nidn && nidn !== '-') ? nidn : '';
-                if (editStatus) {
-                    if (status === 'Tidak Tetap' || status === 'DTT' || (status && status.toLowerCase().includes('tidak tetap'))) {
-                        editStatus.value = 'Tidak Tetap';
-                    } else if (status === 'DTPS') {
-                        editStatus.value = 'DTPS';
-                    } else {
-                        editStatus.value = status || '';
-                    }
-                }
-                if (editEmail) editEmail.value = (email && email !== '-') ? email : '';
-                if (editSertifikasi) editSertifikasi.value = sertifikasi || '';
-                if (editJabatan) editJabatan.value = idJabatan;
-                if (editJabatanPreserved) editJabatanPreserved.value = idJabatan;
-                if (editPendidikanPreserved) editPendidikanPreserved.value = idPendidikan;
-
-                showModal(editModal);
-                setTimeout(() => editNama?.focus(), 100);
+                statusForm.action = this.dataset.statusUrl;
+                if (statusDosenNama) statusDosenNama.value = this.dataset.dosenName || '';
+                if (statusDosenNidn) statusDosenNidn.value = this.dataset.dosenNidn || '';
+                statusKeaktifanSelect.value = this.dataset.statusKeaktifan || 'Aktif';
+                showModal(statusModal);
             });
         });
 
-        if (closeEditBtn) {
-            closeEditBtn.addEventListener('click', () => hideModal(editModal));
-        }
+        closeStatusModalBtn?.addEventListener('click', () => hideModal(statusModal));
 
-        // 4. Close on Backdrop Click
-        [createModal, editModal, importModal].forEach(m => {
+        // 3. Close on Backdrop Click
+        [createModal, statusModal, importModal].forEach(m => {
             m?.addEventListener('click', function (e) {
                 if (e.target === m) hideModal(m);
             });
         });
 
-        // 5. Close on Escape Key
+        // 4. Close on Escape Key
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') {
                 hideModal(createModal);
-                hideModal(editModal);
+                hideModal(statusModal);
                 hideModal(importModal);
                 closeStatusFilterMenu();
             }
         });
 
-        // 6. Custom Status Filter Dropdown Logic
+        // 5. Custom Status Filter Dropdown Logic
         const statusFilterDropdown = document.getElementById('filterStatusDropdown');
         const statusFilterBtn = document.getElementById('filterStatusBtn');
         const statusFilterMenu = document.getElementById('filterStatusMenu');

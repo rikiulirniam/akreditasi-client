@@ -36,8 +36,9 @@ class MahasiswaController extends Controller
         $statusFilter = trim((string) $request->query('status', ''));
         $tahunFilter = trim((string) $request->query('tahun', ''));
         $jenisFilter = trim((string) $request->query('jenis', ''));
+        $kategoriFilter = trim((string) $request->query('kategori', ''));
 
-        $hasFilter = ($search !== '' || $statusFilter !== '' || $tahunFilter !== '' || $jenisFilter !== '');
+        $hasFilter = ($search !== '' || $statusFilter !== '' || $tahunFilter !== '' || $jenisFilter !== '' || $kategoriFilter !== '');
 
         $apiParams = [
             'page' => $hasFilter ? 1 : $page,
@@ -45,6 +46,9 @@ class MahasiswaController extends Controller
         ];
         if ($search !== '') {
             $apiParams['search'] = $search;
+        }
+        if ($kategoriFilter !== '') {
+            $apiParams['kategori'] = $kategoriFilter;
         }
 
         $response = $this->akademikService->getMahasiswaList($apiParams);
@@ -201,6 +205,13 @@ class MahasiswaController extends Controller
                 }));
             }
 
+            if ($kategoriFilter !== '') {
+                $katLower = mb_strtolower($kategoriFilter);
+                $mahasiswaList = array_values(array_filter($mahasiswaList, function ($item) use ($katLower) {
+                    return mb_strtolower((string) ($item['jenis_pendaftaran'] ?? '')) === $katLower;
+                }));
+            }
+
             // Paginate filtered results
             $total = count($mahasiswaList);
             $lastPage = max(1, (int) ceil($total / $perPage));
@@ -255,17 +266,20 @@ class MahasiswaController extends Controller
             'Transfer',
             'Kerjasama',
         ];
+        $prodiList = $this->fetchProdiList();
 
         return view('mahasiswa.index', [
             'mahasiswaList' => $mahasiswaList,
             'pagination' => $pagination,
             'tahunOptions' => $tahunOptions,
             'jenisPendaftaranOptions' => $jenisPendaftaranOptions,
+            'prodiList' => $prodiList,
             'statusOptions' => self::STATUS_OPTIONS,
             'search' => $search,
             'selectedStatus' => $statusFilter,
             'selectedTahun' => $tahunFilter,
             'selectedJenis' => $jenisFilter,
+            'selectedKategori' => $kategoriFilter,
         ]);
     }
 
@@ -281,6 +295,9 @@ class MahasiswaController extends Controller
             'nim' => ['required', 'string', 'max:50'],
             'tahun_masuk' => ['required', 'integer'],
             'jenis_pendaftaran' => ['required', 'string', 'max:100'],
+            'prodi_id' => ['nullable', 'integer'],
+            'kewarganegaraan' => ['nullable', 'string', 'max:100'],
+            'asal_transfer' => ['nullable', 'string', 'max:255'],
             'tanggal_kelulusan' => ['nullable', 'date'],
             'masa_studi_bulan' => ['nullable', 'integer', 'min:1', 'max:120'],
         ], [
@@ -306,6 +323,9 @@ class MahasiswaController extends Controller
             'nim' => $numericNim,
             'tahun_masuk' => (int) $validated['tahun_masuk'],
             'jenis_pendaftaran' => trim($validated['jenis_pendaftaran']),
+            'prodi_id' => isset($validated['prodi_id']) ? (int) $validated['prodi_id'] : null,
+            'kewarganegaraan' => isset($validated['kewarganegaraan']) ? trim($validated['kewarganegaraan']) : null,
+            'asal_transfer' => isset($validated['asal_transfer']) ? trim($validated['asal_transfer']) : null,
             'tanggal_kelulusan' => ! empty($validated['tanggal_kelulusan']) ? $validated['tanggal_kelulusan'] : null,
             'masa_studi_bulan' => ! empty($validated['masa_studi_bulan']) ? (int) $validated['masa_studi_bulan'] : 48,
         ];
@@ -422,6 +442,7 @@ class MahasiswaController extends Controller
 
         // Fetch tahun akademik list for modal dropdown
         $tahunAkademikList = $this->fetchTahunAkademikList();
+        $prodiList = $this->fetchProdiList();
 
         // Fetch angkatan/tahun for dropdown
         $tahunOptions = [];
@@ -462,6 +483,7 @@ class MahasiswaController extends Controller
             'statusOptions' => self::STATUS_OPTIONS,
             'semesterOptions' => self::SEMESTER_OPTIONS,
             'tahunAkademikList' => $tahunAkademikList,
+            'prodiList' => $prodiList,
             'tahunOptions' => $tahunOptions,
         ]);
     }
@@ -478,6 +500,9 @@ class MahasiswaController extends Controller
             'nim' => ['required', 'string', 'max:50'],
             'tahun_masuk' => ['required', 'integer'],
             'jenis_pendaftaran' => ['required', 'string', 'max:100'],
+            'prodi_id' => ['nullable', 'integer'],
+            'kewarganegaraan' => ['nullable', 'string', 'max:100'],
+            'asal_transfer' => ['nullable', 'string', 'max:255'],
             'tanggal_kelulusan' => ['nullable', 'date'],
             'masa_studi_bulan' => ['nullable', 'integer', 'min:1', 'max:120'],
         ], [
@@ -503,6 +528,9 @@ class MahasiswaController extends Controller
             'nim' => $numericNim,
             'tahun_masuk' => (int) $validated['tahun_masuk'],
             'jenis_pendaftaran' => trim($validated['jenis_pendaftaran']),
+            'prodi_id' => isset($validated['prodi_id']) ? (int) $validated['prodi_id'] : null,
+            'kewarganegaraan' => isset($validated['kewarganegaraan']) ? trim($validated['kewarganegaraan']) : null,
+            'asal_transfer' => isset($validated['asal_transfer']) ? trim($validated['asal_transfer']) : null,
             'tanggal_kelulusan' => ! empty($validated['tanggal_kelulusan']) ? $validated['tanggal_kelulusan'] : null,
             'masa_studi_bulan' => ! empty($validated['masa_studi_bulan']) ? (int) $validated['masa_studi_bulan'] : 48,
         ];
@@ -898,6 +926,26 @@ class MahasiswaController extends Controller
         }
 
         return $map;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    protected function fetchProdiList(): array
+    {
+        try {
+            $response = $this->akademikService->getProdiList(['per_page' => 500]);
+            if ($response->successful()) {
+                $raw = $response->json('data');
+                if (is_array($raw)) {
+                    return isset($raw['data']) && is_array($raw['data']) ? $raw['data'] : $raw;
+                }
+            }
+        } catch (\Throwable) {
+            return [];
+        }
+
+        return [];
     }
 
     /**
