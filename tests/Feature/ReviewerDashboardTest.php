@@ -258,11 +258,14 @@ class ReviewerDashboardTest extends TestCase
 
         $detail->assertOk()
             ->assertSee('C.2.1.1')
+            ->assertSee('Daftar indikator')
             ->assertSee('Narasi program studi')
             ->assertSee('Bukti pendukung')
             ->assertSee('Panel penilaian')
             ->assertSee('Alasan skor / catatan penilaian')
-            ->assertSee('Simpan penilaian');
+            ->assertSee('Simpan penilaian')
+            ->assertDontSee('name="evidence_action"', false)
+            ->assertDontSee('belum memiliki ID self-assessment');
 
         $save = $this->withSession($session)->post(route('reviewer.assessment-save', [
             'projectId' => 1,
@@ -270,11 +273,6 @@ class ReviewerDashboardTest extends TestCase
         ]), [
             'score' => 3,
             'notes' => 'Perjelas evaluasi bersama pemangku kepentingan.',
-            'evidence_status' => [
-                0 => 'Disetujui',
-                1 => 'Pending',
-                2 => 'Perlu revisi',
-            ],
         ]);
 
         $save->assertRedirect(route('reviewer.assessment-detail', [
@@ -420,6 +418,7 @@ class ReviewerDashboardTest extends TestCase
             ->assertSee('IND-C.1.1.1')
             ->assertSee('Konsistensi dan efektivitas pelaksanaan siklus PPEPP')
             ->assertSee('Dokumen standar SPMI dan laporan AMI')
+            ->assertSee('Rincian rubrik')
             ->assertSee('Sangat Baik: Siklus PPEPP berjalan secara konsisten')
             ->assertSee('Dokumen bukti sahih sangat lengkap.');
     }

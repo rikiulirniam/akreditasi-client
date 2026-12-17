@@ -176,7 +176,7 @@ class ReviewerProjectIndicatorsTest extends TestCase
         $this->withSession($this->reviewerSession())
             ->get(route('reviewer.assessment-detail', ['projectId' => 4]))
             ->assertOk()
-            ->assertSee('Indikator 1 dari 3')
+            ->assertSee('Belum dinilai · 1/3')
             ->assertSee('1.1.A')
             ->assertSee('1.1.B')
             ->assertSee('1.1.C')
@@ -205,14 +205,18 @@ class ReviewerProjectIndicatorsTest extends TestCase
                 'success' => true,
                 'data' => [
                     'id_project' => 4,
-                    'total' => 2,
+                    'total' => 3,
                     'indikator' => [
                         ['id' => 61, 'kode_butir' => '1.1.A', 'deskripsi_indikator' => 'Pertama'],
                         ['id' => 62, 'kode_butir' => '1.1.B', 'deskripsi_indikator' => 'Kedua'],
+                        ['id' => 63, 'kode_butir' => '1.1.C', 'deskripsi_indikator' => 'Ketiga'],
                     ],
                 ],
             ]),
             'https://akreditasi.example.test/api/v1/master/rubrik*' => Http::response(['success' => true, 'data' => []]),
+            'https://akreditasi.example.test/api/v1/self-assessment' => static fn (HttpRequest $request) => $request['catatan_reviewer'] === 'Draf saat API gagal.'
+                ? Http::response(['success' => false, 'message' => 'Gagal menyimpan penilaian.'], 503)
+                : Http::response(['success' => true, 'data' => []]),
             'https://akreditasi.example.test/api/v1/self-assessment*' => Http::response(['success' => true, 'data' => []]),
         ]);
 
@@ -221,13 +225,22 @@ class ReviewerProjectIndicatorsTest extends TestCase
                 'score' => 3,
                 'notes' => 'Penilaian indikator di luar mapping.',
             ])
-            ->assertRedirect(route('reviewer.assessment-detail', ['projectId' => 4, 'indikator' => 62]));
+            ->assertRedirect(route('reviewer.assessment-detail', ['projectId' => 4, 'indikator' => 63]));
 
         Http::assertSent(fn (HttpRequest $request): bool => $request->url() === 'https://akreditasi.example.test/api/v1/self-assessment'
             && $request->method() === 'POST'
             && $request['id_project'] === 4
             && $request['id_indikator'] === 62
             && $request['catatan_reviewer'] === 'Penilaian indikator di luar mapping.');
+
+        $this->withSession($this->reviewerSession())
+            ->post(route('reviewer.assessment-save', ['projectId' => 4, 'indicatorId' => 62]), [
+                'score' => 2,
+                'notes' => 'Draf saat API gagal.',
+            ])
+            ->assertRedirect(route('reviewer.assessment-detail', ['projectId' => 4, 'indikator' => 62]))
+            ->assertSessionHasInput('score', 2)
+            ->assertSessionHasInput('notes', 'Draf saat API gagal.');
     }
 
     public function test_penjelasan_prodi_posts_tanggapan_kaprodi_api_contract(): void

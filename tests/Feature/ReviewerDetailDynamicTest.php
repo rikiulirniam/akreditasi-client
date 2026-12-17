@@ -196,14 +196,15 @@ class ReviewerDetailDynamicTest extends TestCase
             ]),
         ]);
 
-        $this->withSession([
+        $response = $this->withSession([
             'access_token' => 'reviewer-token',
             'user' => ['id' => 77, 'nama' => 'Kaprodi', 'role' => 'KAPRODI'],
         ])->get('/reviewer/penilaian/9')
             ->assertOk()
             ->assertSee('Penjelasan prodi dari database backend.')
-            ->assertSee('name="evidence_status[0]" value="Disetujui"', false)
-            ->assertSee('name="evidence_status[1]" value="Disetujui"', false)
-            ->assertDontSee('Masih ada bukti berstatus pending.');
+            ->assertDontSee('belum diperiksa')
+            ->assertDontSee('name="evidence_action"', false);
+
+        $this->assertSame(2, substr_count($response->getContent(), '>Disetujui</span>'));
     }
 }
