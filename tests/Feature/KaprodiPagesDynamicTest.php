@@ -87,7 +87,7 @@ class KaprodiPagesDynamicTest extends TestCase
 
         Http::assertSent(fn (HttpRequest $request): bool => str_contains($request->url(), '/api/v1/master/indikator'));
         Http::assertSent(fn (HttpRequest $request): bool => str_contains($request->url(), '/api/users')
-            && ! str_contains($request->url(), 'role=')
+            && str_contains($request->url(), '?role=DOSEN')
             && ! str_contains($request->url(), 'per_page='));
         Http::assertNotSent(fn (HttpRequest $request): bool => str_contains($request->url(), '/api/dosen')
             || str_contains($request->url(), '/external/dosen'));
@@ -142,11 +142,11 @@ class KaprodiPagesDynamicTest extends TestCase
             ->assertDontSee('Tanpa Role Dosen', false);
 
         Http::assertSent(fn (HttpRequest $request): bool => str_contains($request->url(), '/api/users')
-            && ! str_contains($request->url(), 'role=')
+            && str_contains($request->url(), '?role=DOSEN')
             && ! str_contains($request->url(), 'per_page='));
     }
 
-    public function test_plotting_follows_api_users_pagination_without_unsupported_filters(): void
+    public function test_plotting_preserves_dosen_filter_on_every_users_page(): void
     {
         Http::fake([
             '*/api/v1/projects' => Http::response([
@@ -190,7 +190,10 @@ class KaprodiPagesDynamicTest extends TestCase
             ->assertDontSee('Reviewer Halaman Satu', false);
 
         Http::assertSent(fn (HttpRequest $request): bool => str_contains($request->url(), '/api/users')
+            && str_contains($request->url(), 'role=DOSEN')
             && str_contains($request->url(), 'page=2'));
+        Http::assertNotSent(fn (HttpRequest $request): bool => str_contains($request->url(), '/api/users')
+            && ! str_contains($request->url(), 'role=DOSEN'));
     }
 
     public function test_plotting_shows_login_error_when_users_api_returns_401(): void
@@ -405,7 +408,7 @@ class KaprodiPagesDynamicTest extends TestCase
 
         Http::assertSent(fn (HttpRequest $request): bool => str_contains($request->url(), '/api/users')
             && $request->hasHeader('Authorization', 'Bearer login-kaprodi-token')
-            && ! str_contains($request->url(), 'role=')
+            && str_contains($request->url(), '?role=DOSEN')
             && ! str_contains($request->url(), 'per_page='));
 
         Http::assertNotSent(fn (HttpRequest $request): bool => str_contains($request->url(), '/api/users')
