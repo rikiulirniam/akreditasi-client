@@ -263,67 +263,82 @@
                             <!-- Group Header -->
                             <label class="flex items-center justify-between p-3 hover:bg-slate-50 rounded-xl cursor-pointer transition-colors group select-none">
                                 <div class="flex items-center gap-3">
-                                    <input type="checkbox" onchange="toggleGroupCheck(this, '{{ $kCode }}')" class="group-checkbox w-4 h-4 rounded text-primary focus:ring-primary/20 border-gray-300 cursor-pointer">
+                                    <input type="checkbox" onchange="toggleGroupCheck(this)" class="group-checkbox w-4 h-4 rounded text-primary focus:ring-primary/20 border-gray-300 cursor-pointer">
                                     <span class="text-sm font-extrabold text-primary group-hover:text-additional transition-colors">{{ $kData['nama'] }}</span>
                                 </div>
                                 <span class="text-xs text-gray-400 font-semibold">{{ count($kData['indikator']) }} butir</span>
                             </label>
 
-                            <!-- Group Items -->
-                            <div class="flex flex-col pl-7 pr-2 space-y-1.5 mt-1">
-                                @foreach($kData['indikator'] as $ind)
+                            <div class="mt-1 space-y-2 sm:pl-7">
+                                @foreach(collect($kData['indikator'])->groupBy('subkriteria_key') as $subIndicators)
                                     @php
-                                        $code = $ind['code'];
-                                        $pjName = $assignments[$code]['pj'] ?? null;
-                                        $picName = $assignments[$code]['pic'] ?? null;
+                                        $sub = $subIndicators->first();
+                                        $subCode = $sub['subkriteria_code'] ?? '';
+                                        $subName = $sub['subkriteria_name'] ?? '';
+                                        $subLabel = trim(implode(' · ', array_unique(array_filter([$subCode, $subName])))) ?: 'Indikator lainnya';
                                     @endphp
-                                    <div
-                                        class="indicator-item flex flex-col sm:flex-row sm:items-center justify-between p-3 hover:bg-slate-50/80 rounded-xl border border-transparent hover:border-[#EAEAEA] transition-all gap-3"
-                                        data-has-pic="{{ $picName ? 'true' : 'false' }}"
-                                        data-pic-name="{{ $picName ?? '' }}"
-                                        data-has-pj="{{ $pjName ? 'true' : 'false' }}"
-                                        data-pj-name="{{ $pjName ?? '' }}"
-                                        data-kriteria="{{ $kCode }}"
-                                        data-code="{{ $code }}"
-                                        data-search="{{ strtolower($code . ' ' . $ind['desc']) }}"
-                                        data-id="{{ $ind['id'] }}"
-                                    >
-                                        <label class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
-                                            <input type="checkbox" value="{{ $code }}" class="ind-checkbox w-4 h-4 rounded text-primary focus:ring-primary/20 border-gray-300 cursor-pointer shrink-0">
-                                            <div class="flex flex-col">
-                                                <div class="flex items-center gap-2">
-                                                    <span class="text-xs font-extrabold text-additional shrink-0">{{ $code }}</span>
-                                                    <span class="text-[10px] text-gray-400 font-semibold">Bobot: {{ $ind['bobot'] }}</span>
+                                    <details class="indicator-subgroup rounded-xl border border-slate-200">
+                                        <summary class="cursor-pointer rounded-xl bg-slate-50 px-3 py-2.5 text-sm font-semibold text-primary hover:bg-slate-100">
+                                            {{ $subLabel }}
+                                            <span class="ml-2 text-xs font-medium text-slate-500"><span data-subgroup-count>{{ $subIndicators->count() }}</span> butir</span>
+                                        </summary>
+                                        <div class="space-y-1 p-1">
+                                            @foreach($subIndicators as $ind)
+                                            @php
+                                                $code = $ind['code'];
+                                                $pjName = $assignments[$code]['pj'] ?? null;
+                                                $picName = $assignments[$code]['pic'] ?? null;
+                                            @endphp
+                                            <div
+                                                class="indicator-item flex flex-col sm:flex-row sm:items-center justify-between p-3 hover:bg-slate-50/80 rounded-xl border border-transparent hover:border-[#EAEAEA] transition-all gap-3"
+                                                data-has-pic="{{ $picName ? 'true' : 'false' }}"
+                                                data-pic-name="{{ $picName ?? '' }}"
+                                                data-has-pj="{{ $pjName ? 'true' : 'false' }}"
+                                                data-pj-name="{{ $pjName ?? '' }}"
+                                                data-kriteria="{{ $kCode }}"
+                                                data-code="{{ $code }}"
+                                                data-search="{{ strtolower($subLabel . ' ' . $code . ' ' . $ind['desc']) }}"
+                                                data-id="{{ $ind['id'] }}"
+                                            >
+                                                <label class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
+                                                    <input type="checkbox" value="{{ $code }}" class="ind-checkbox w-4 h-4 rounded text-primary focus:ring-primary/20 border-gray-300 cursor-pointer shrink-0">
+                                                    <div class="flex flex-col">
+                                                        <div class="flex items-center gap-2">
+                                                            <span class="text-xs font-extrabold text-additional shrink-0">{{ $code }}</span>
+                                                            <span class="text-[10px] text-gray-400 font-semibold">Bobot: {{ $ind['bobot'] }}</span>
+                                                        </div>
+                                                        <span class="text-xs sm:text-sm text-gray-700 font-medium break-words leading-tight mt-0.5">{{ $ind['desc'] }}</span>
+                                                    </div>
+                                                </label>
+
+                                                <!-- Kolom Penugasan: PJ dan PIC -->
+                                                <div class="indicator-badges-wrapper flex items-center gap-2 shrink-0">
+                                                    <!-- Badge PJ -->
+                                                    @if($pjName)
+                                                        <div class="pj-badge px-2.5 py-1 bg-indigo-50 border border-indigo-200/80 rounded-full flex items-center gap-1.5 shadow-2xs">
+                                                            <span class="text-[10px] font-extrabold uppercase tracking-wide text-indigo-500">PJ:</span>
+                                                            <span class="text-xs font-bold text-indigo-800 pj-label">{{ $getShortName($pjName) }}</span>
+                                                            <button type="button" onclick="removeRole(this, 'pj', '{{ $code }}')" class="text-indigo-600 hover:text-red-600 font-bold text-xs ml-0.5 cursor-pointer leading-none" title="Lepas PJ">×</button>
+                                                        </div>
+                                                    @else
+                                                        <span class="pj-empty text-[11px] text-gray-400 font-medium italic">PJ: Belum ada</span>
+                                                    @endif
+
+                                                    <!-- Badge PIC -->
+                                                    @if($picName)
+                                                        <div class="pic-badge px-2.5 py-1 bg-emerald-50 border border-emerald-200/80 rounded-full flex items-center gap-1.5 shadow-2xs">
+                                                            <span class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-600">PIC:</span>
+                                                            <span class="text-xs font-bold text-emerald-800 pic-label">{{ $getShortName($picName) }}</span>
+                                                            <button type="button" onclick="removeRole(this, 'pic', '{{ $code }}')" class="text-emerald-600 hover:text-red-600 font-bold text-xs ml-0.5 cursor-pointer leading-none" title="Lepas PIC">×</button>
+                                                        </div>
+                                                    @else
+                                                        <span class="pic-empty text-[11px] text-gray-400 font-medium italic">PIC: Belum ada</span>
+                                                    @endif
                                                 </div>
-                                                <span class="text-xs sm:text-sm text-gray-700 font-medium break-words leading-tight mt-0.5">{{ $ind['desc'] }}</span>
                                             </div>
-                                        </label>
-
-                                        <!-- Kolom Penugasan: PJ dan PIC -->
-                                        <div class="indicator-badges-wrapper flex items-center gap-2 shrink-0">
-                                            <!-- Badge PJ -->
-                                            @if($pjName)
-                                                <div class="pj-badge px-2.5 py-1 bg-indigo-50 border border-indigo-200/80 rounded-full flex items-center gap-1.5 shadow-2xs">
-                                                    <span class="text-[10px] font-extrabold uppercase tracking-wide text-indigo-500">PJ:</span>
-                                                    <span class="text-xs font-bold text-indigo-800 pj-label">{{ $getShortName($pjName) }}</span>
-                                                    <button type="button" onclick="removeRole(this, 'pj', '{{ $code }}')" class="text-indigo-600 hover:text-red-600 font-bold text-xs ml-0.5 cursor-pointer leading-none" title="Lepas PJ">×</button>
-                                                </div>
-                                            @else
-                                                <span class="pj-empty text-[11px] text-gray-400 font-medium italic">PJ: Belum ada</span>
-                                            @endif
-
-                                            <!-- Badge PIC -->
-                                            @if($picName)
-                                                <div class="pic-badge px-2.5 py-1 bg-emerald-50 border border-emerald-200/80 rounded-full flex items-center gap-1.5 shadow-2xs">
-                                                    <span class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-600">PIC:</span>
-                                                    <span class="text-xs font-bold text-emerald-800 pic-label">{{ $getShortName($picName) }}</span>
-                                                    <button type="button" onclick="removeRole(this, 'pic', '{{ $code }}')" class="text-emerald-600 hover:text-red-600 font-bold text-xs ml-0.5 cursor-pointer leading-none" title="Lepas PIC">×</button>
-                                                </div>
-                                            @else
-                                                <span class="pic-empty text-[11px] text-gray-400 font-medium italic">PIC: Belum ada</span>
-                                            @endif
+                                            @endforeach
                                         </div>
-                                    </div>
+                                    </details>
                                 @endforeach
                             </div>
                         </div>
@@ -819,7 +834,7 @@
     });
 
     // Checkbox select all per group
-    function toggleGroupCheck(groupCheckbox, kriteriaCode) {
+    function toggleGroupCheck(groupCheckbox) {
         const group = groupCheckbox.closest('.indicator-group');
         if (!group) return;
         const indCheckboxes = group.querySelectorAll('.ind-checkbox');
@@ -954,22 +969,33 @@
 
         const searchQuery = (document.getElementById('search-indicator-input')?.value || '').trim().toLowerCase();
         document.querySelectorAll('.indicator-group').forEach(group => {
-            let visibleCount = 0;
-            group.querySelectorAll('.indicator-item').forEach(item => {
-                const hasPic = item.getAttribute('data-has-pic') === 'true';
-                const hasPj = item.getAttribute('data-has-pj') === 'true';
-                const matchesFilter = filterType === 'semua'
-                    || (filterType === 'belum-pic' && !hasPic)
-                    || (filterType === 'belum-pj' && !hasPj)
-                    || (filterType === 'lengkap' && hasPic && hasPj);
-                const matchesSearch = !searchQuery || (item.getAttribute('data-search') || '').includes(searchQuery);
-                const visible = matchesFilter && matchesSearch;
+            const subgroups = group.querySelectorAll('.indicator-subgroup');
+            if (!subgroups.length) return;
 
-                item.style.display = visible ? '' : 'none';
-                if (visible) visibleCount++;
+            let matchingGroups = 0;
+            subgroups.forEach(subgroup => {
+                let matchingItems = 0;
+                subgroup.querySelectorAll('.indicator-item').forEach(item => {
+                    const hasPic = item.dataset.hasPic === 'true';
+                    const hasPj = item.dataset.hasPj === 'true';
+                    const matchesFilter = filterType === 'semua'
+                        || (filterType === 'belum-pic' && !hasPic)
+                        || (filterType === 'belum-pj' && !hasPj)
+                        || (filterType === 'lengkap' && hasPic && hasPj);
+                    const visible = matchesFilter && (item.dataset.search ?? '').includes(searchQuery);
+                    item.style.display = visible ? '' : 'none';
+                    if (visible) matchingItems++;
+                });
+
+                subgroup.hidden = matchingItems === 0;
+                subgroup.querySelector('[data-subgroup-count]').textContent = matchingItems;
+                if (matchingItems > 0) {
+                    matchingGroups++;
+                    if (searchQuery) subgroup.open = true;
+                }
             });
 
-            group.style.display = visibleCount ? '' : 'none';
+            group.style.display = matchingGroups ? '' : 'none';
         });
     }
 

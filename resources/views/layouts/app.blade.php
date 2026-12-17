@@ -273,6 +273,7 @@
                     sidebarTexts.forEach(el => el.classList.add('hidden'));
                     sidebarChevrons.forEach(el => el.classList.add('hidden'));
                     submenuContainers.forEach(el => el.classList.add('hidden'));
+                    sidebar.querySelectorAll('.submenu-toggle-btn[aria-expanded]').forEach(btn => btn.setAttribute('aria-expanded', 'false'));
                 } else {
                     sidebar.classList.remove('w-20', 'is-collapsed');
                     sidebar.classList.add(sidebarExpandedWidth);
@@ -285,6 +286,7 @@
                         const btn = document.querySelector(`.submenu-toggle-btn[data-target="${targetId}"]`);
                         const chevron = btn ? btn.querySelector('.submenu-chevron') : null;
                         const shouldBeOpen = openSubmenus.has(targetId) || container.getAttribute('data-is-active') === 'true';
+                        if (btn?.hasAttribute('aria-expanded')) btn.setAttribute('aria-expanded', String(shouldBeOpen));
 
                         if (shouldBeOpen) {
                             container.classList.remove('hidden');
@@ -360,6 +362,7 @@
 
                     if (targetSubmenu) {
                         const isHidden = targetSubmenu.classList.contains('hidden');
+                        if (this.hasAttribute('aria-expanded')) this.setAttribute('aria-expanded', String(isHidden));
                         if (isHidden) {
                             targetSubmenu.classList.remove('hidden');
                             if (chevron) chevron.classList.add('rotate-180');
