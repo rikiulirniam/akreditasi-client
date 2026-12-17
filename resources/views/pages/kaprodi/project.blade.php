@@ -308,14 +308,12 @@
 
     <!-- STATE 2: ADA DATA (TABEL DARI API MENGGUNAKAN X-TABLE) -->
     <div id="data-state" class="{{ $hasProjects ? '' : 'hidden' }} bg-white rounded-2xl border border-[#EAEAEA] shadow-xs overflow-hidden mt-6">
-        <x-table class="min-w-[1100px] table-auto">
+        <x-table class="min-w-[980px] table-fixed">
             <x-slot:header>
-                <x-table.th class="min-w-[240px]">Program Studi / Project</x-table.th>
-                <x-table.th class="min-w-[170px] whitespace-nowrap">Jenjang & Jenis</x-table.th>
-                <x-table.th class="min-w-[140px] whitespace-nowrap">Instrumen & Tahun</x-table.th>
-                <x-table.th class="min-w-[120px] whitespace-nowrap">Kelengkapan</x-table.th>
-                <x-table.th class="text-center min-w-[170px] whitespace-nowrap">Status Project</x-table.th>
-                <x-table.th class="text-right min-w-[200px] whitespace-nowrap">Action</x-table.th>
+                <x-table.th class="w-[32%]">Program Studi / Project</x-table.th>
+                <x-table.th class="w-[13%] whitespace-nowrap">Kelengkapan</x-table.th>
+                <x-table.th class="w-[21%] text-center whitespace-nowrap">Status Project</x-table.th>
+                <x-table.th class="w-[34%] text-right whitespace-nowrap">Aksi</x-table.th>
             </x-slot:header>
 
             @foreach($projects as $item)
@@ -354,30 +352,8 @@
                             @else
                                 <span class="text-primary font-bold text-sm tracking-tight leading-snug">{{ $namaProject }}</span>
                             @endif
-                            <span class="text-gray-400 text-[10px] font-semibold uppercase mt-0.5">{{ $lembagaNama }} · {{ $versiNomor }}</span>
-                        </div>
-                    </x-table.cell>
-
-                    <!-- Jenjang & Jenis (2 Data) -->
-                    <x-table.cell>
-                        <div class="flex flex-col items-start gap-1">
-                            <span class="text-xs font-bold text-gray-900 tracking-tight leading-tight">{{ $jenjangNama }}</span>
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200/80 leading-snug">
-                                {{ $jenisNama }}
-                            </span>
-                        </div>
-                    </x-table.cell>
-
-                    <!-- Instrumen & Tahun (2 Data) -->
-                    <x-table.cell>
-                        <div class="flex flex-col items-start gap-1">
-                            <span class="text-xs font-bold text-primary tracking-tight leading-tight">{{ $versiNomor }}</span>
-                            <span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-                                <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                </svg>
-                                <span>Tahun {{ $tahunSubmit }}</span>
-                            </span>
+                            <span class="mt-1 text-[11px] font-medium text-gray-500">{{ $lembagaNama }} · {{ $versiNomor }}</span>
+                            <span class="text-[11px] text-gray-400">{{ $jenjangNama }} · {{ $jenisNama }} · Tahun {{ $tahunSubmit }}</span>
                         </div>
                     </x-table.cell>
 
@@ -427,13 +403,13 @@
                     </x-table.cell>
 
                     <!-- Action (Kesiapan, Plotting & Monitoring vertikal, Edit & Delete) -->
-                    <x-table.cell class="text-right whitespace-nowrap min-w-[220px]">
-                        <div class="flex items-center justify-end gap-2.5">
+                    <x-table.cell class="text-right min-w-[280px]">
+                        <div class="grid w-[264px] grid-cols-2 gap-2 ml-auto">
                             <!-- Tombol Kesiapan Submit (Readiness Check) -->
                             <button
                                 type="button"
                                 onclick="openReadinessModal({{ $id }}, '{{ addslashes($namaProject) }}')"
-                                class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors cursor-pointer shadow-2xs shrink-0"
+                                class="inline-flex min-h-9 items-center justify-center gap-1 px-2 py-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 hover:shadow-sm border border-emerald-200 rounded-lg transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 active:scale-[.98]"
                                 title="Pengecekan Kesiapan Submit (Readiness Check)"
                             >
                                 <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -446,7 +422,7 @@
                             <button
                                 type="button"
                                 onclick="openScoringSimulationModal({{ $id }}, '{{ addslashes($namaProject) }}')"
-                                class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition-colors cursor-pointer shadow-2xs shrink-0"
+                                class="inline-flex min-h-9 items-center justify-center gap-1 px-2 py-1 text-[11px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 hover:shadow-sm border border-indigo-200 rounded-lg transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 active:scale-[.98]"
                                 title="Simulasi Skor Kuantitatif SDM Dosen LAM-INFOKOM"
                             >
                                 <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -456,11 +432,11 @@
                             </button>
 
                             <!-- Stack Vertikal Tombol Plotting & Monitoring -->
-                            <div class="flex flex-col gap-1.5 items-end shrink-0 min-w-[105px]">
+                            <div class="contents">
                                 @if(Route::has('kaprodi.plotting'))
                                 <a
                                     href="{{ route('kaprodi.plotting', ['project_id' => $id]) }}"
-                                    class="inline-flex items-center justify-center gap-1.5 w-full px-2.5 py-1 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200/80 rounded-lg transition shrink-0 whitespace-nowrap"
+                                    class="inline-flex min-h-9 items-center justify-center gap-1.5 px-2 py-1 text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 hover:shadow-sm border border-slate-200 rounded-lg transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 active:scale-[.98]"
                                     title="Plotting Tim Akreditasi"
                                 >
                                     <svg class="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -472,7 +448,7 @@
 
                                 <a
                                     href="{{ route('kaprodi.project.detail', $id) }}"
-                                    class="inline-flex items-center justify-center gap-1.5 w-full px-2.5 py-1 text-xs font-bold text-white bg-primary hover:bg-additional rounded-lg shadow-xs transition shrink-0 whitespace-nowrap"
+                                    class="inline-flex min-h-9 items-center justify-center gap-1.5 px-2 py-1 text-[11px] font-bold text-white bg-primary hover:bg-additional rounded-lg shadow-xs hover:shadow-sm transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 active:scale-[.98]"
                                     title="Monitoring Detail"
                                 >
                                     <span>Monitoring</span>
@@ -483,14 +459,15 @@
                             </div>
 
                             <!-- Tombol Edit & Delete -->
-                            <div class="flex items-center gap-1 shrink-0">
+                            <div class="contents">
                                 <button
                                     type="button"
                                     onclick="openEditModal({{ json_encode($item) }})"
-                                    class="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer shrink-0"
+                                    class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2 text-[11px] font-semibold text-blue-700 transition hover:bg-blue-100 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[.98]"
                                     title="Edit Project"
                                 >
-                                    <x-icon.edit class="w-4 h-4 shrink-0" />
+                                    <x-icon.edit class="w-3.5 h-3.5 shrink-0" />
+                                    <span>Edit</span>
                                 </button>
 
                                 @if($id)
@@ -504,10 +481,11 @@
                                         @method('DELETE')
                                         <button
                                             type="submit"
-                                            class="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer shrink-0"
+                                            class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2 text-[11px] font-semibold text-rose-700 transition hover:bg-rose-100 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 active:scale-[.98]"
                                             title="Hapus Project"
                                         >
-                                            <x-icon.delete class="w-4 h-4 shrink-0" />
+                                            <x-icon.delete class="w-3.5 h-3.5 shrink-0" />
+                                            <span>Hapus</span>
                                         </button>
                                     </form>
                                 @endif

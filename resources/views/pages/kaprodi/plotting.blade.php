@@ -70,24 +70,12 @@
                 Petakan pembagian tugas user berrole DOSEN antara <strong>Penanggung Jawab (PJ)</strong> kriteria dan <strong>Pelaksana (PIC)</strong> bukti dukung borang.
             </p>
         </div>
-        <div class="flex items-center gap-2">
-            <a
-                href="{{ route('kaprodi.project') }}"
-                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition-colors cursor-pointer"
-            >
-                &larr; Daftar Project
-            </a>
-            <button
-                type="button"
-                onclick="openAssignDosenModal('modal-assign-dosen')"
-                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-additional text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
-            >
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                </svg>
-                <span>Modal Batch Plotting</span>
-            </button>
-        </div>
+        <a
+            href="{{ route('kaprodi.project') }}"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition-colors cursor-pointer"
+        >
+            &larr; Daftar Project
+        </a>
     </div>
 
     @if(!empty($dataError))
@@ -162,13 +150,6 @@
                 <span class="text-[10px] text-gray-400">Pengisi Borang &amp; Bukti Drive</span>
             </div>
 
-            <!-- Status Badge -->
-            <div class="flex items-center self-start sm:self-center">
-                <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-2xs">
-                    <span class="size-2 bg-emerald-500 rounded-full animate-pulse"></span>
-                    <span>Aktif</span>
-                </span>
-            </div>
         </div>
     </div>
 
@@ -245,12 +226,19 @@
             <div class="w-full lg:w-[62%] border-r border-[#EAEAEA] flex flex-col">
 
                 <!-- Header Panel Indikator & Filter Tabs -->
-                <div class="p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-[#EAEAEA] bg-white">
+                <div class="p-5 flex flex-col gap-3 border-b border-[#EAEAEA] bg-white">
                     <div>
                         <h2 class="text-base font-extrabold text-primary tracking-tight">Daftar Indikator Instrumen Akreditasi</h2>
                         <p class="text-xs text-gray-500 mt-0.5">Dua kolom penugasan: <strong>PJ</strong> (Penanggung Jawab Kriteria) &amp; <strong>PIC</strong> (Pelaksana Pengunggah Bukti)</p>
                     </div>
-                    <div class="flex flex-wrap items-center gap-1.5 select-none">
+                    <div class="flex flex-col xl:flex-row xl:items-center gap-3">
+                        <div class="relative flex-1 min-w-0">
+                            <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                            </svg>
+                            <input id="search-indicator-input" type="search" placeholder="Cari kode atau nama indikator..." aria-label="Cari indikator" class="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-gray-200 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary">
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5 select-none">
                         <button type="button" onclick="setFilter('semua')" id="filter-semua" class="filter-tab px-3 py-1.5 bg-primary text-white text-xs font-bold rounded-lg border border-primary transition-colors cursor-pointer">
                             Semua
                         </button>
@@ -263,6 +251,7 @@
                         <button type="button" onclick="setFilter('lengkap')" id="filter-lengkap" class="filter-tab px-3 py-1.5 bg-white text-gray-700 hover:bg-gray-100 text-xs font-bold rounded-lg border border-[#EAEAEA] transition-colors cursor-pointer">
                             Lengkap
                         </button>
+                        </div>
                     </div>
                 </div>
 
@@ -296,6 +285,7 @@
                                         data-pj-name="{{ $pjName ?? '' }}"
                                         data-kriteria="{{ $kCode }}"
                                         data-code="{{ $code }}"
+                                        data-search="{{ strtolower($code . ' ' . $ind['desc']) }}"
                                         data-id="{{ $ind['id'] }}"
                                     >
                                         <label class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
@@ -545,6 +535,11 @@
         const actionHint = document.getElementById('action-hint');
         const projectSelector = document.getElementById('projectSelector');
         const searchDosenInput = document.getElementById('search-dosen-input');
+        const searchIndicatorInput = document.getElementById('search-indicator-input');
+
+        if (searchIndicatorInput) {
+            searchIndicatorInput.addEventListener('input', () => setFilter(currentIndicatorFilter));
+        }
 
         // Pencarian Dosen di Right Panel
         if (searchDosenInput) {
@@ -778,6 +773,7 @@
             updateOverallProgress();
             updateMemberCounts();
             window.checkFormState();
+            setFilter(currentIndicatorFilter);
 
             const roleLabel = role === 'pj' ? 'Penanggung Jawab (PJ)' : 'Pelaksana (PIC)';
             if (typeof window.showToast === 'function') {
@@ -874,6 +870,7 @@
 
         updateOverallProgress();
         updateMemberCounts();
+        setFilter(currentIndicatorFilter);
         button.disabled = true;
 
         const restore = () => {
@@ -890,6 +887,7 @@
             });
             updateOverallProgress();
             updateMemberCounts();
+            setFilter(currentIndicatorFilter);
             button.disabled = false;
         };
 
@@ -937,9 +935,11 @@
     // Kelas styling tab filter
     const TAB_ACTIVE = ['bg-primary', 'text-white', 'border-primary'];
     const TAB_INACTIVE = ['bg-white', 'text-gray-700', 'border-[#EAEAEA]', 'hover:bg-gray-100'];
+    let currentIndicatorFilter = 'semua';
 
     // Filter Tab (Semua, Belum ada PIC, Belum ada PJ, Lengkap)
     function setFilter(filterType) {
+        currentIndicatorFilter = filterType;
         const tabs = document.querySelectorAll('.filter-tab');
         tabs.forEach(tab => {
             tab.classList.remove(...TAB_ACTIVE);
@@ -952,20 +952,24 @@
             activeTab.classList.add(...TAB_ACTIVE);
         }
 
-        const items = document.querySelectorAll('.indicator-item');
-        items.forEach(item => {
-            const hasPic = item.getAttribute('data-has-pic') === 'true';
-            const hasPj = item.getAttribute('data-has-pj') === 'true';
+        const searchQuery = (document.getElementById('search-indicator-input')?.value || '').trim().toLowerCase();
+        document.querySelectorAll('.indicator-group').forEach(group => {
+            let visibleCount = 0;
+            group.querySelectorAll('.indicator-item').forEach(item => {
+                const hasPic = item.getAttribute('data-has-pic') === 'true';
+                const hasPj = item.getAttribute('data-has-pj') === 'true';
+                const matchesFilter = filterType === 'semua'
+                    || (filterType === 'belum-pic' && !hasPic)
+                    || (filterType === 'belum-pj' && !hasPj)
+                    || (filterType === 'lengkap' && hasPic && hasPj);
+                const matchesSearch = !searchQuery || (item.getAttribute('data-search') || '').includes(searchQuery);
+                const visible = matchesFilter && matchesSearch;
 
-            if (filterType === 'semua') {
-                item.style.display = 'flex';
-            } else if (filterType === 'belum-pic') {
-                item.style.display = !hasPic ? 'flex' : 'none';
-            } else if (filterType === 'belum-pj') {
-                item.style.display = !hasPj ? 'flex' : 'none';
-            } else if (filterType === 'lengkap') {
-                item.style.display = (hasPic && hasPj) ? 'flex' : 'none';
-            }
+                item.style.display = visible ? '' : 'none';
+                if (visible) visibleCount++;
+            });
+
+            group.style.display = visibleCount ? '' : 'none';
         });
     }
 
