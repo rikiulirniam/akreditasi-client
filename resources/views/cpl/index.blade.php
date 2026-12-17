@@ -4,16 +4,6 @@
 
 @section('content')
 <div class="space-y-6">
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-            <h1 class="text-xl font-extrabold tracking-tight text-gray-900">Capaian Pembelajaran Lulusan (CPL)</h1>
-            <p class="mt-1 text-sm text-gray-500">Kelola CPL dan lihat evaluasi ketercapaiannya.</p>
-        </div>
-        <a href="{{ route('cpl.evaluasi') }}" class="inline-flex items-center gap-2 self-start rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white transition hover:bg-additional">
-            Evaluasi Ketercapaian CPL
-        </a>
-    </div>
-
     @if($stats['total'] === 0 && empty($search) && empty($selectedKategori) && empty($selectedKurikulum))
         <!-- ======================================================== -->
         <!-- EMPTY STATE: Belum Ada Data CPL                         -->
@@ -48,9 +38,9 @@
         <div class="space-y-4">
             <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
                 <!-- Search & Filters Form -->
-                <form method="GET" action="{{ route('cpl.index') }}" id="cplFilterForm" class="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
+                <form method="GET" action="{{ route('cpl.index') }}" id="cplFilterForm" class="flex min-w-0 flex-col flex-wrap items-stretch gap-3 sm:flex-row sm:items-center sm:flex-1">
                     <!-- Search Input -->
-                    <div class="relative flex-1 max-w-sm">
+                    <div class="relative w-full min-w-0 max-w-sm sm:flex-1">
                         <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-gray-400">
                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
@@ -75,9 +65,10 @@
                             class="w-full appearance-none px-3.5 py-2.5 pr-9 rounded-[8px] bg-white-form border border-white-bone text-gray-900 font-medium text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary cursor-pointer transition"
                         >
                             <option value="">Semua Kategori</option>
-                            @foreach($kategoriOptions as $kategoriOption)
-                                <option value="{{ $kategoriOption }}" {{ $selectedKategori === $kategoriOption ? 'selected' : '' }}>{{ $kategoriOption }}</option>
-                            @endforeach
+                            <option value="Sikap" {{ $selectedKategori === 'Sikap' ? 'selected' : '' }}>Sikap</option>
+                            <option value="Pengetahuan" {{ $selectedKategori === 'Pengetahuan' ? 'selected' : '' }}>Pengetahuan</option>
+                            <option value="Keterampilan Umum" {{ $selectedKategori === 'Keterampilan Umum' ? 'selected' : '' }}>Keterampilan Umum</option>
+                            <option value="Keterampilan Khusus" {{ $selectedKategori === 'Keterampilan Khusus' ? 'selected' : '' }}>Keterampilan Khusus</option>
                         </select>
                         <span class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-primary">
                             <svg class="w-4 h-4 stroke-[2.5]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
@@ -274,7 +265,6 @@
 
         <form action="{{ route('cpl.store') }}" method="POST" class="space-y-4">
             @csrf
-            <input type="hidden" name="cpl_form" value="create">
 
             <!-- Field 1: Kurikulum -->
             <div>
@@ -286,9 +276,9 @@
                         name="id_kurikulum" 
                         id="createKurikulumCplSelect" 
                         required 
-                        class="w-full px-4 py-2.5 pr-10 rounded-[10px] bg-white-form border @error('id_kurikulum') border-rose-500 @else border-transparent @enderror text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none appearance-none cursor-pointer"
+                        class="w-full px-4 py-2.5 pr-10 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none appearance-none cursor-pointer"
                     >
-                        <option value="" disabled {{ old('cpl_form') !== 'create' || old('id_kurikulum') === null ? 'selected' : '' }}>Pilih Kurikulum</option>
+                        <option value="" disabled selected>Pilih Kurikulum</option>
                         @foreach($kurikulumList as $k)
                             @php
                                 $kid = $k['id'] ?? '';
@@ -305,9 +295,6 @@
                         </svg>
                     </div>
                 </div>
-                @error('id_kurikulum')
-                    <p class="mt-1.5 text-xs font-semibold text-rose-600">{{ $message }}</p>
-                @enderror
             </div>
 
             <!-- Field 2: Kode CPL -->
@@ -319,15 +306,12 @@
                     type="text" 
                     name="kode_cpl" 
                     id="createKodeCplInput" 
-                    value="{{ old('cpl_form') === 'create' ? old('kode_cpl') : '' }}"
+                    value="{{ old('kode_cpl') }}"
                     placeholder="Contoh: CPL-01" 
                     maxlength="50" 
                     required 
-                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border @error('kode_cpl') border-rose-500 @else border-transparent @enderror text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none placeholder:text-gray-500 uppercase"
+                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none placeholder:text-gray-500 uppercase"
                 >
-                @error('kode_cpl')
-                    <p class="mt-1.5 text-xs font-semibold text-rose-600">{{ $message }}</p>
-                @enderror
             </div>
 
             <!-- Field 3: Kategori -->
@@ -340,12 +324,13 @@
                         name="kategori" 
                         id="createKategoriCplSelect" 
                         required 
-                        class="w-full px-4 py-2.5 pr-10 rounded-[10px] bg-white-form border @error('kategori') border-rose-500 @else border-transparent @enderror text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none appearance-none cursor-pointer"
+                        class="w-full px-4 py-2.5 pr-10 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none appearance-none cursor-pointer"
                     >
-                        <option value="" disabled {{ old('cpl_form') !== 'create' || old('kategori') === null ? 'selected' : '' }}>Pilih Kategori</option>
-                        @foreach($kategoriOptions as $kategoriOption)
-                            <option value="{{ $kategoriOption }}" {{ old('cpl_form') === 'create' && old('kategori') === $kategoriOption ? 'selected' : '' }}>{{ $kategoriOption }}</option>
-                        @endforeach
+                        <option value="" disabled selected>Pilih Kategori</option>
+                        <option value="Sikap" {{ old('kategori') === 'Sikap' ? 'selected' : '' }}>Sikap</option>
+                        <option value="Pengetahuan" {{ old('kategori') === 'Pengetahuan' ? 'selected' : '' }}>Pengetahuan</option>
+                        <option value="Keterampilan Umum" {{ old('kategori') === 'Keterampilan Umum' ? 'selected' : '' }}>Keterampilan Umum</option>
+                        <option value="Keterampilan Khusus" {{ old('kategori') === 'Keterampilan Khusus' ? 'selected' : '' }}>Keterampilan Khusus</option>
                     </select>
                     <div class="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500">
                         <svg class="w-4 h-4 stroke-[2.5]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -353,9 +338,6 @@
                         </svg>
                     </div>
                 </div>
-                @error('kategori')
-                    <p class="mt-1.5 text-xs font-semibold text-rose-600">{{ $message }}</p>
-                @enderror
             </div>
 
             <!-- Field 4: Deskripsi CPL -->
@@ -369,11 +351,8 @@
                     rows="4"
                     placeholder="Tuliskan rumusan capaian pembelajaran lulusan..." 
                     required 
-                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border @error('deskripsi_cpl') border-rose-500 @else border-transparent @enderror text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none placeholder:text-gray-500 resize-none"
-                >{{ old('cpl_form') === 'create' ? old('deskripsi_cpl') : '' }}</textarea>
-                @error('deskripsi_cpl')
-                    <p class="mt-1.5 text-xs font-semibold text-rose-600">{{ $message }}</p>
-                @enderror
+                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none placeholder:text-gray-500 resize-none"
+                >{{ old('deskripsi_cpl') }}</textarea>
             </div>
 
             <!-- Modal Action Buttons (Batal & Simpan) -->
@@ -410,11 +389,9 @@
             Edit CPL
         </h3>
 
-        <form id="editCplForm" action="#" method="POST" class="space-y-4" data-restore-action="{{ old('cpl_form') === 'edit' && old('cpl_id') ? route('cpl.update', old('cpl_id')) : '' }}">
+        <form id="editCplForm" action="#" method="POST" class="space-y-4">
             @csrf
             @method('PUT')
-            <input type="hidden" name="cpl_form" value="edit">
-            <input type="hidden" name="cpl_id" id="editCplIdInput" value="{{ old('cpl_form') === 'edit' ? old('cpl_id') : '' }}">
 
             <!-- Field 1: Kurikulum -->
             <div>
@@ -426,15 +403,15 @@
                         name="id_kurikulum" 
                         id="editKurikulumCplSelect" 
                         required 
-                        class="w-full px-4 py-2.5 pr-10 rounded-[10px] bg-white-form border @error('id_kurikulum') border-rose-500 @else border-transparent @enderror text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none appearance-none cursor-pointer"
+                        class="w-full px-4 py-2.5 pr-10 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none appearance-none cursor-pointer"
                     >
-                        <option value="" disabled {{ old('cpl_form') !== 'edit' || old('id_kurikulum') === null ? 'selected' : '' }}>Pilih Kurikulum</option>
+                        <option value="" disabled>Pilih Kurikulum</option>
                         @foreach($kurikulumList as $k)
                             @php
                                 $kid = $k['id'] ?? '';
                                 $knama = $k['nama_kurikulum'] ?? $k['nama'] ?? 'Kurikulum #'.$kid;
                             @endphp
-                            <option value="{{ $kid }}" {{ old('cpl_form') === 'edit' && (string) old('id_kurikulum') === (string) $kid ? 'selected' : '' }}>{{ $knama }}</option>
+                            <option value="{{ $kid }}">{{ $knama }}</option>
                         @endforeach
                     </select>
                     <div class="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500">
@@ -443,9 +420,6 @@
                         </svg>
                     </div>
                 </div>
-                @error('id_kurikulum')
-                    <p class="mt-1.5 text-xs font-semibold text-rose-600">{{ $message }}</p>
-                @enderror
             </div>
 
             <!-- Field 2: Kode CPL -->
@@ -457,15 +431,11 @@
                     type="text" 
                     name="kode_cpl" 
                     id="editKodeCplInput" 
-                    value="{{ old('cpl_form') === 'edit' ? old('kode_cpl') : '' }}"
                     placeholder="Contoh: CPL-01" 
                     maxlength="50" 
                     required 
-                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border @error('kode_cpl') border-rose-500 @else border-transparent @enderror text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none placeholder:text-gray-500 uppercase"
+                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none placeholder:text-gray-500 uppercase"
                 >
-                @error('kode_cpl')
-                    <p class="mt-1.5 text-xs font-semibold text-rose-600">{{ $message }}</p>
-                @enderror
             </div>
 
             <!-- Field 3: Kategori -->
@@ -478,12 +448,13 @@
                         name="kategori" 
                         id="editKategoriCplSelect" 
                         required 
-                        class="w-full px-4 py-2.5 pr-10 rounded-[10px] bg-white-form border @error('kategori') border-rose-500 @else border-transparent @enderror text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none appearance-none cursor-pointer"
+                        class="w-full px-4 py-2.5 pr-10 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none appearance-none cursor-pointer"
                     >
-                        <option value="" disabled {{ old('cpl_form') !== 'edit' || old('kategori') === null ? 'selected' : '' }}>Pilih Kategori</option>
-                        @foreach($kategoriOptions as $kategoriOption)
-                            <option value="{{ $kategoriOption }}" {{ old('cpl_form') === 'edit' && old('kategori') === $kategoriOption ? 'selected' : '' }}>{{ $kategoriOption }}</option>
-                        @endforeach
+                        <option value="" disabled>Pilih Kategori</option>
+                        <option value="Sikap">Sikap</option>
+                        <option value="Pengetahuan">Pengetahuan</option>
+                        <option value="Keterampilan Umum">Keterampilan Umum</option>
+                        <option value="Keterampilan Khusus">Keterampilan Khusus</option>
                     </select>
                     <div class="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500">
                         <svg class="w-4 h-4 stroke-[2.5]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -491,9 +462,6 @@
                         </svg>
                     </div>
                 </div>
-                @error('kategori')
-                    <p class="mt-1.5 text-xs font-semibold text-rose-600">{{ $message }}</p>
-                @enderror
             </div>
 
             <!-- Field 4: Deskripsi CPL -->
@@ -507,11 +475,8 @@
                     rows="4"
                     placeholder="Tuliskan rumusan capaian pembelajaran lulusan..." 
                     required 
-                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border @error('deskripsi_cpl') border-rose-500 @else border-transparent @enderror text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none placeholder:text-gray-500 resize-none"
-                >{{ old('cpl_form') === 'edit' ? old('deskripsi_cpl') : '' }}</textarea>
-                @error('deskripsi_cpl')
-                    <p class="mt-1.5 text-xs font-semibold text-rose-600">{{ $message }}</p>
-                @enderror
+                    class="w-full px-4 py-2.5 rounded-[10px] bg-white-form border-none text-sm font-medium text-gray-900 focus:ring-2 focus:ring-additional/30 focus:outline-none placeholder:text-gray-500 resize-none"
+                ></textarea>
             </div>
 
             <!-- Modal Action Buttons (Batal & Perbarui) -->
@@ -572,7 +537,6 @@
 
         // Open Edit Modal
         const editForm = document.getElementById('editCplForm');
-        const editIdInput = document.getElementById('editCplIdInput');
         const editKurikulumSelect = document.getElementById('editKurikulumCplSelect');
         const editKodeInput = document.getElementById('editKodeCplInput');
         const editKategoriSelect = document.getElementById('editKategoriCplSelect');
@@ -588,9 +552,6 @@
 
                 if (editForm && action) {
                     editForm.action = action;
-                }
-                if (editIdInput) {
-                    editIdInput.value = this.dataset.id || '';
                 }
                 if (editKurikulumSelect && kurikulumId) {
                     editKurikulumSelect.value = kurikulumId;
@@ -635,15 +596,6 @@
                 hideModal(editModal);
             }
         });
-
-        if (createModal && @json(old('cpl_form') === 'create')) {
-            showModal(createModal);
-        }
-
-        if (editModal && editForm && editForm.dataset.restoreAction) {
-            editForm.action = editForm.dataset.restoreAction;
-            showModal(editModal);
-        }
     });
 </script>
 @endsection

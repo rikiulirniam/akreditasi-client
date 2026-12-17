@@ -11,14 +11,6 @@
             </svg>
             <span>Pendidikan</span>
         </span>
-    @elseif($selectedDosen)
-        <span class="inline-flex items-center gap-2.5 sm:gap-3.5 flex-wrap">
-            <a href="{{ route('dosen.show', $selectedDosen['id']) }}" class="hover:text-additional transition text-black">Dosen</a>
-            <svg class="w-5 h-5 sm:w-7 sm:h-7 stroke-[3] text-black shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
-            </svg>
-            <span>Pendidikan</span>
-        </span>
     @else
         Pendidikan
     @endif
@@ -27,8 +19,6 @@
 @section('subtitle')
     @if($selectedTendik)
         {{ $selectedTendik['nama'] }}
-    @elseif($selectedDosen && !($isDosen ?? false))
-        {{ $selectedDosen['nama'] }} &bull; {{ number_format((int) ($pagination['total'] ?? 0), 0, ',', '.') }} Data ditemukan
     @elseif(!$apiError)
         @if($isDosen ?? false)
             Riwayat Pendidikan Saya &bull; {{ number_format((int) ($pagination['total'] ?? 0), 0, ',', '.') }} Data ditemukan
@@ -112,7 +102,7 @@
     @endif
 
     {{-- Filter Bar (Search + Dropdown Jenjang + Button Tambah Pendidikan) --}}
-    <form method="GET" action="{{ route('pendidikan.index') }}" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" id="pendidikan-filter-form">
+    <form method="GET" action="{{ route('pendidikan.index') }}" class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between" id="pendidikan-filter-form">
         @if(!$isDosen && $idDosen)
             <input type="hidden" name="id_dosen" value="{{ $idDosen }}">
         @endif
@@ -122,7 +112,7 @@
 
         <div class="flex flex-1 flex-wrap items-center gap-2.5">
             {{-- Search Input (Matching Image 3) --}}
-            <div class="group flex h-[34px] w-[248px] max-w-full shrink-0 overflow-hidden rounded-md border border-primary bg-white-form p-[2px]">
+            <div class="group flex h-[34px] w-full min-w-0 overflow-hidden rounded-md border border-primary bg-white-form p-[2px] sm:w-[248px] sm:shrink-0">
                 <label class="sr-only" for="pendidikan-search">Cari nama</label>
                 <input
                     id="pendidikan-search"
@@ -141,9 +131,9 @@
 
             {{-- Jenjang Filter Dropdown with yellow chevron box (Clean Non-duplicate list) --}}
             <input type="hidden" name="jenjang" value="{{ $selectedJenjang }}" id="pendidikan-jenjang-value">
-            <div class="relative">
-                <button type="button" class="flex h-[34px] w-[140px] shrink-0 items-center justify-between overflow-hidden rounded-md border border-primary bg-white-form text-left text-[11px] text-gray-900 cursor-pointer" data-filter-trigger aria-expanded="false" aria-controls="pendidikan-jenjang-menu">
-                    <span class="min-w-0 flex-1 truncate px-2 font-medium">
+            <div class="relative w-full min-w-0 sm:w-44 sm:shrink-0">
+                <button type="button" class="flex h-[34px] w-full items-center justify-between gap-2 overflow-hidden rounded-md border border-primary bg-white-form text-left text-[11px] text-gray-900 cursor-pointer" data-filter-trigger aria-expanded="false" aria-controls="pendidikan-jenjang-menu">
+                    <span class="min-w-0 flex-1 px-2 font-medium leading-tight">
                         {{ $selectedJenjang !== '' ? $selectedJenjang : 'Jenjang' }}
                     </span>
                     <span class="mx-[2px] my-[2px] flex h-[26px] w-7 shrink-0 items-center justify-center rounded-[5px] border border-primary bg-[#ffc800]">
@@ -178,13 +168,13 @@
         <button 
             type="button" 
             id="openCreateModalBtn"
-            class="inline-flex h-[34px] shrink-0 items-center justify-center gap-1.5 rounded-md bg-additional px-3.5 text-xs font-bold text-white transition hover:bg-primary shadow-xs cursor-pointer select-none"
+            class="inline-flex h-10 w-full min-w-0 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-primary px-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-additional select-none sm:w-auto"
+            style="background-color: #0F294A; color: #FFFFFF;"
         >
-            <span class="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-white text-additional">
-                <svg class="h-2.5 w-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m7-7H5" />
-                </svg>
-            </span>
+            <svg class="w-4 h-4 stroke-[2.5] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8.5v7m3.5-3.5h-7" />
+            </svg>
             <span>Tambah Pendidikan</span>
         </button>
     </form>
@@ -193,10 +183,10 @@
     <x-table id="pendidikan-table" class="!border-collapse !border-spacing-0 text-left text-[13px]">
         <x-slot:header>
             <x-table.th class="!rounded-none !bg-white !px-3 !py-2.5 !text-center !text-[13px] !font-bold border-y border-gray-300 w-12">No</x-table.th>
-            <x-table.th class="!rounded-none !bg-white !px-4 !py-2.5 !text-left !text-[13px] !font-bold border-y border-gray-300">Universitas</x-table.th>
-            <x-table.th class="!rounded-none !bg-white !px-4 !py-2.5 !text-left !text-[13px] !font-bold border-y border-gray-300">Program Studi</x-table.th>
-            <x-table.th class="!rounded-none !bg-white !px-4 !py-2.5 !text-left !text-[13px] !font-bold border-y border-gray-300">Jenjang</x-table.th>
-            <x-table.th class="!rounded-none !bg-white !px-4 !py-2.5 !text-left !text-[13px] !font-bold border-y border-gray-300">Tahun Lulus</x-table.th>
+            <x-table.th class="!rounded-none !bg-white !px-4 !py-2.5 !text-left !text-[13px] !font-bold border-y border-gray-300 min-w-[200px]">Universitas</x-table.th>
+            <x-table.th class="!rounded-none !bg-white !px-4 !py-2.5 !text-left !text-[13px] !font-bold border-y border-gray-300 min-w-[180px]">Program Studi</x-table.th>
+            <x-table.th class="!rounded-none !bg-white !px-4 !py-2.5 !text-left !text-[13px] !font-bold border-y border-gray-300 w-28">Jenjang</x-table.th>
+            <x-table.th class="!rounded-none !bg-white !px-4 !py-2.5 !text-left !text-[13px] !font-bold border-y border-gray-300 w-32">Tahun Lulus</x-table.th>
             <x-table.th class="!rounded-none !bg-white !px-4 !py-2.5 !text-center !text-[13px] !font-bold border-y border-gray-300 w-28">Aksi</x-table.th>
         </x-slot:header>
 

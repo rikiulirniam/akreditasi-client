@@ -15,6 +15,30 @@
         </p>
     </div>
 
+    {{-- Project selector: semua data di halaman ini berasal dari project yang dipilih --}}
+    @if(!empty($projects))
+        <div class="bg-white rounded-xl border border-zinc-200 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+            <label for="validationProject" class="text-xs font-bold text-black/60 uppercase tracking-wider shrink-0">Project</label>
+            <select id="validationProject" onchange="window.location.href='{{ route('validasi-monitoring.index') }}?project_id=' + this.value + '{{ $activeFilter !== 'semua' ? '&filter='.$activeFilter : '' }}'"
+                class="h-10 px-3 rounded-lg border border-zinc-300 text-sm text-black focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white">
+                @foreach($projects as $project)
+                    <option value="{{ $project['id'] }}" {{ (string) $project['id'] === (string) $projectId ? 'selected' : '' }}>
+                        {{ $project['nama_project'] }}@if(!empty($project['status_project'])) · {{ $project['status_project'] }}@endif
+                    </option>
+                @endforeach
+            </select>
+            @if(!empty($projectName))
+                <span class="text-xs text-black/40 sm:ml-auto">Sumber: database akreditasi · {{ $projectName }}</span>
+            @endif
+        </div>
+    @endif
+
+    @if(!empty($dataError))
+        <div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-4 text-sm">
+            {{ $dataError }} Data tidak ditampilkan sampai server akreditasi dapat dihubungi.
+        </div>
+    @endif
+
     {{-- Summary Cards --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
 
@@ -125,6 +149,7 @@
                             type="button"
                             data-index="{{ $index }}"
                             data-kode="{{ $ind['kode'] }}"
+                            data-id="{{ $ind['id_indikator'] }}"
                             class="indikator-item w-full text-left p-3 rounded-lg transition-all duration-150 cursor-pointer flex items-center gap-3 hover:bg-primary/5 group border border-transparent"
                         >
                             {{-- Kode --}}
@@ -602,7 +627,8 @@ document.addEventListener('DOMContentLoaded', function () {
                         'Accept': 'application/json',
                     },
                     body: JSON.stringify({
-                        kode: ind.kode,
+                        project_id: '{{ $projectId }}',
+                        id_indikator: ind.id_indikator,
                         status: 'siap_ditinjau',
                     }),
                 });
@@ -698,7 +724,8 @@ document.addEventListener('DOMContentLoaded', function () {
                         'Accept': 'application/json',
                     },
                     body: JSON.stringify({
-                        kode: ind.kode,
+                        project_id: '{{ $projectId }}',
+                        id_indikator: ind.id_indikator,
                         status: 'perlu_revisi',
                         catatan_revisi: catatan,
                     }),
@@ -749,6 +776,38 @@ document.addEventListener('DOMContentLoaded', function () {
             window.location.href = url.toString();
         });
     });
+
+    // Kirim project ke Reviewer: status lifecycle ditulis ke database via API.
+    if (btnKirimReviewer) {
+        btnKirimReviewer.addEventListener('click', async function () {
+            if (btnKirimReviewer.disabled || !'{{ $projectId }}') return;
+            btnKirimReviewer.disabled = true;
+            try {
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+                const response = await fetch("{{ route('kaprodi.project.update-status', $projectId ?: 1) }}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json',
+                    },
+                    body: JSON.stringify({ status_project: 'Review' }),
+                });
+                const data = await response.json();
+                if (response.ok && (data.success !== false)) {
+                    showToast(data.message || 'Project berhasil dikirim ke Reviewer.', 'success');
+                    setTimeout(() => window.location.reload(), 800);
+                } else {
+                    showToast(data.message || 'Project gagal dikirim ke Reviewer.', 'error');
+                    btnKirimReviewer.disabled = false;
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('Koneksi ke server akreditasi gagal.', 'error');
+                btnKirimReviewer.disabled = false;
+            }
+        });
+    }
 });
 </script>
 @endsection

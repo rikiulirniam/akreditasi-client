@@ -56,11 +56,9 @@ class PrestasiMahasiswaController extends Controller
         $mahasiswaMap = collect($mahasiswaList)->keyBy(fn (array $item) => (string) ($item['id'] ?? ''));
         $evidenceByPrestasi = collect($this->responseList($evidenceResponse))
             ->groupBy(fn (array $item) => (string) ($item['id_prestasi_mahasiswa'] ?? ''));
-
         // Perbaikan: Mapping master jenis prestasi berdasarkan ID (arsitektur master baru)
         $jenisMasterMap = collect($this->responseList($jenisResponse))
             ->keyBy(fn (array $item) => (string) ($item['id'] ?? ''));
-
         $errorMessages = [];
         foreach ($responses as $name => $response) {
             if (! $response->successful()) {
@@ -77,7 +75,6 @@ class PrestasiMahasiswaController extends Controller
             $prestasi['nim'] = is_array($mahasiswa)
                 ? ($mahasiswa['nim_display'] ?? $mahasiswa['nim'] ?? '-')
                 : '-';
-
             // Perbaikan: Ambil nama jenis prestasi berdasarkan relasi id_jenis_prestasi ke master atau cache fallback
             $idJenis = $prestasi['id_jenis_prestasi'] ?? cache()->get("prestasi_jenis_{$prestasiId}");
             if (! empty($idJenis)) {
@@ -92,7 +89,6 @@ class PrestasiMahasiswaController extends Controller
             }
 
             $prestasi['jenis'] = $this->formatJenisPrestasiName($jenisMaster, $prestasi['jenis'] ?? null);
-
             $prestasi['evidence'] = $evidenceByPrestasi->get($prestasiId, collect())->first()['evidence'] ?? '';
         }
         unset($prestasi);
@@ -273,7 +269,6 @@ class PrestasiMahasiswaController extends Controller
             $this->responseList($evidenceResponse),
             fn (array $item) => (string) ($item['id_prestasi_mahasiswa'] ?? '') === (string) $id
         ));
-
         $jenisMasterList = $this->responseList($jenisResponse);
         $jenisMasterMap = collect($jenisMasterList)
             ->keyBy(fn (array $item) => (string) ($item['id'] ?? ''));

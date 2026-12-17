@@ -47,10 +47,10 @@ class PendidikanPageTest extends TestCase
                     'last_page' => 1,
                 ],
             ]),
-            'https://tridharma.fayra.my.id/api/dosen*' => Http::response([
+            '*/dosen*' => Http::response([
                 'success' => true,
                 'data' => [
-                    ['id_dosen' => 1, 'nama_dosen' => 'Dr. Budi Santoso'],
+                    ['id_dosen' => 1, 'nama_dosen' => 'Dr. Budi Santoso', 'status_keaktifan' => 'Aktif'],
                 ],
             ]),
             'https://tridharma.fayra.my.id/api/tendik*' => Http::response([
@@ -87,12 +87,13 @@ class PendidikanPageTest extends TestCase
     public function test_dosen_user_only_sees_their_own_education(): void
     {
         Http::fake([
-            'https://tridharma.fayra.my.id/api/dosen*' => Http::response([
+            '*/dosen*' => Http::response([
                 'success' => true,
                 'data' => [
                     [
                         'id_dosen' => 2,
                         'nama_dosen' => 'Dr. Ir. Ahmad Dahlan, M.T.',
+                        'status_keaktifan' => 'Aktif',
                         'email' => 'ahmad.dahlan@polines.ac.id',
                         'id_pendidikan' => 2,
                         'pendidikan' => [
@@ -150,7 +151,7 @@ class PendidikanPageTest extends TestCase
             ->assertSee('Akun Dosen')
             ->assertSee('Dr. Ir. Ahmad Dahlan, M.T.')
             ->assertSee('Riwayat Pendidikan Saya')
-            ->assertSee('2 Data ditemukan')
+            ->assertSee('1 Data ditemukan')
             ->assertSee('Universitas Gadjah Mada')
             // Should NOT see another dosen's education
             ->assertDontSee('Institut Teknologi Bandung');
@@ -159,12 +160,13 @@ class PendidikanPageTest extends TestCase
     public function test_dosen_cannot_edit_or_delete_other_peoples_education(): void
     {
         Http::fake([
-            'https://tridharma.fayra.my.id/api/dosen*' => Http::response([
+            '*/dosen*' => Http::response([
                 'success' => true,
                 'data' => [
                     [
                         'id_dosen' => 2,
                         'nama_dosen' => 'Dr. Ir. Ahmad Dahlan, M.T.',
+                        'status_keaktifan' => 'Aktif',
                         'email' => 'ahmad.dahlan@polines.ac.id',
                         'id_pendidikan' => 2,
                     ],
@@ -208,21 +210,22 @@ class PendidikanPageTest extends TestCase
         $this->assertStringContainsString('milik Anda sendiri', $delToast['message']);
     }
 
-    public function test_dosen_store_automatically_links_to_their_dosen_profile(): void
+    public function test_dosen_store_does_not_call_removed_biodata_update_endpoint(): void
     {
         Http::fake([
-            'https://tridharma.fayra.my.id/api/dosen*' => Http::response([
+            '*/dosen*' => Http::response([
                 'success' => true,
                 'data' => [
                     [
                         'id_dosen' => 2,
                         'nama_dosen' => 'Dr. Ir. Ahmad Dahlan, M.T.',
                         'email' => 'ahmad.dahlan@polines.ac.id',
+                        'status_keaktifan' => 'Aktif',
                         'id_pendidikan' => null,
                     ],
                 ],
             ]),
-            'https://tridharma.fayra.my.id/api/pendidikan' => Http::response([
+            '*/pendidikan' => Http::response([
                 'success' => true,
                 'data' => [
                     'id_pendidikan' => 10,
@@ -232,10 +235,6 @@ class PendidikanPageTest extends TestCase
                     'tahun_lulus' => 2024,
                 ],
             ], 201),
-            'https://tridharma.fayra.my.id/api/dosen/2' => Http::response([
-                'success' => true,
-                'message' => 'Data dosen berhasil diperbarui.',
-            ], 200),
         ]);
 
         $response = $this->withSession([
@@ -256,21 +255,17 @@ class PendidikanPageTest extends TestCase
         $response->assertRedirect(route('pendidikan.index'))
             ->assertSessionHas('toast');
 
-        Http::assertSent(fn (ClientRequest $request): bool => $request->method() === 'PUT'
-            && $request->url() === 'https://tridharma.fayra.my.id/api/dosen/2'
-            && (int) $request['id_pendidikan'] === 10);
+        Http::assertNotSent(fn (ClientRequest $request): bool => $request->method() === 'PUT'
+            && str_contains($request->url(), '/api/dosen/'));
     }
 
-    public function test_store_from_dosen_context_links_new_education_and_preserves_context(): void
+    public function test_store_from_dosen_context_preserves_context_without_biodata_put(): void
     {
         Http::fake([
-            'https://tridharma.fayra.my.id/api/pendidikan' => Http::response([
+            '*/pendidikan' => Http::response([
                 'success' => true,
                 'data' => ['id_pendidikan' => 15],
             ], 201),
-            'https://tridharma.fayra.my.id/api/dosen/7' => Http::response([
-                'success' => true,
-            ]),
         ]);
 
         $response = $this->withSession([
@@ -286,9 +281,8 @@ class PendidikanPageTest extends TestCase
 
         $response->assertRedirect(route('pendidikan.index', ['id_dosen' => 7]));
 
-        Http::assertSent(fn (ClientRequest $request): bool => $request->method() === 'PUT'
-            && $request->url() === 'https://tridharma.fayra.my.id/api/dosen/7'
-            && (int) $request['id_pendidikan'] === 15);
+        Http::assertNotSent(fn (ClientRequest $request): bool => $request->method() === 'PUT'
+            && str_contains($request->url(), '/api/dosen/'));
     }
 
     public function test_filter_matches_normalized_jenjang(): void
@@ -342,77 +336,5 @@ class PendidikanPageTest extends TestCase
         $responseS2->assertOk()
             ->assertSee('ITB')
             ->assertDontSee('Polines');
-    }
-
-    public function test_viewing_pendidikan_from_detail_dosen_only_shows_that_dosen_education(): void
-    {
-        Http::fake([
-            'https://tridharma.fayra.my.id/api/dosen/2*' => Http::response([
-                'success' => true,
-                'data' => [
-                    'id_dosen' => 2,
-                    'nama_dosen' => 'Dr. Ir. Ahmad Dahlan, M.T.',
-                    'email' => 'ahmad.dahlan@polines.ac.id',
-                    'id_pendidikan' => 2,
-                    'pendidikan' => [
-                        'id_pendidikan' => 2,
-                        'universitas' => 'Universitas Gadjah Mada',
-                        'program_studi' => 'Ilmu Komputer',
-                        'jenjang' => 'S2',
-                        'tahun_lulus' => 2021,
-                    ],
-                ],
-            ]),
-            'https://tridharma.fayra.my.id/api/pendidikan/2' => Http::response([
-                'success' => true,
-                'data' => [
-                    'id_pendidikan' => 2,
-                    'universitas' => 'Universitas Gadjah Mada',
-                    'program_studi' => 'Ilmu Komputer',
-                    'jenjang' => 'S2',
-                    'tahun_lulus' => 2021,
-                ],
-            ]),
-            'https://tridharma.fayra.my.id/api/dosen*' => Http::response([
-                'success' => true,
-                'data' => [
-                    ['id_dosen' => 1, 'nama_dosen' => 'Dr. Budi Santoso'],
-                    ['id_dosen' => 2, 'nama_dosen' => 'Dr. Ir. Ahmad Dahlan, M.T.'],
-                ],
-            ]),
-            'https://tridharma.fayra.my.id/api/tendik*' => Http::response([
-                'success' => true,
-                'data' => [],
-            ]),
-            // Global pendidikan contains other lecturers' education
-            'https://tridharma.fayra.my.id/api/pendidikan*' => Http::response([
-                'success' => true,
-                'data' => [
-                    [
-                        'id_pendidikan' => 1,
-                        'universitas' => 'Institut Teknologi Bandung (Milik Dosen Lain)',
-                        'program_studi' => 'Teknik Elektro',
-                        'jenjang' => 'S2',
-                        'tahun_lulus' => 2020,
-                    ],
-                ],
-            ]),
-        ]);
-
-        // Kaprodi navigates from Detail Dosen 2 to Pendidikan
-        $response = $this->withSession([
-            'access_token' => 'mock-jwt-token',
-            'user' => [
-                'id' => 99,
-                'role' => 'kaprodi',
-                'nama' => 'Kaprodi Admin',
-            ],
-        ])->get(route('pendidikan.index', ['id_dosen' => 2]));
-
-        $response->assertOk()
-            ->assertSee('Dr. Ir. Ahmad Dahlan, M.T.')
-            ->assertSee('Universitas Gadjah Mada')
-            // Crucial: Must NOT see education from other lecturers!
-            ->assertDontSee('Institut Teknologi Bandung (Milik Dosen Lain)');
     }
 }

@@ -259,13 +259,11 @@ class MahasiswaController extends Controller
         }
 
         $jenisPendaftaranOptions = [
-            'baru',
-            'transfer',
-            'asing',
             'SNBP',
             'SNBT',
             'Mandiri',
             'Reguler',
+            'Transfer',
             'Kerjasama',
         ];
         $prodiList = $this->fetchProdiList();

@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Services\TridharmaService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -17,8 +19,21 @@ class DosenController extends Controller
 
     public function index(Request $request): View|RedirectResponse
     {
+        if ($this->isAuthenticatedDosen()) {
+            $ownId = $this->authenticatedDosenId();
+            abort_unless($ownId !== null, 403, 'ID dosen pada sesi login tidak ditemukan.');
+
+            return redirect()->route('dosen.show', $ownId);
+        }
+
         $page = (int) $request->query('page', 1);
         $search = $request->query('search');
+        $jabatanFilter = trim((string) $request->query('jabatan', ''));
+        $serdosFilter = strtolower(trim((string) $request->query('serdos', '')));
+        $statusKeaktifan = $request->query('status_keaktifan');
+        $statusKeaktifan = is_string($statusKeaktifan) ? trim($statusKeaktifan) : '';
+        $statusKeaktifan = in_array($statusKeaktifan, ['Aktif', 'Cuti', 'Non-Aktif'], true) ? $statusKeaktifan : '';
+        $hasAcademicFilters = $jabatanFilter !== '' || in_array($serdosFilter, ['tersertifikasi', 'belum'], true);
 
         // API hanya mengenal DTPS/DTT/NONAKTIF, jadi label UI dipetakan ke kode tersebut.
         $statusLabels = [
@@ -33,8 +48,8 @@ class DosenController extends Controller
         }
 
         $params = [
-            'page' => $page,
-            'per_page' => 10,
+            'page' => $hasAcademicFilters ? 1 : $page,
+            'per_page' => $hasAcademicFilters ? 100 : 10,
         ];
 
         if (! empty($search)) {
@@ -43,6 +58,10 @@ class DosenController extends Controller
 
         if (! empty($status)) {
             $params['status'] = $status;
+        }
+
+        if ($statusKeaktifan !== '') {
+            $params['status_keaktifan'] = $statusKeaktifan;
         }
 
         $response = $this->tridharmaService->getDosenList($params);
@@ -107,6 +126,80 @@ class DosenController extends Controller
             ];
         }
 
+        if ($hasAcademicFilters) {
+            $allDosen = $dosenList;
+            $apiLastPage = (int) ($pagination['last_page'] ?? 1);
+
+            for ($apiPage = 2; $apiPage <= $apiLastPage; $apiPage++) {
+                $pageResponse = $this->tridharmaService->getDosenList(array_merge($params, ['page' => $apiPage]));
+
+                if ($pageResponse->status() === 401) {
+                    return redirect()->route('login')->with('toast', [
+                        'type' => 'warning',
+                        'title' => 'Sesi Berakhir',
+                        'message' => 'Sesi Anda telah kedaluwarsa. Silakan login kembali.',
+                    ]);
+                }
+
+                $pageData = $pageResponse->json('data', []);
+                $pageItems = is_array($pageData['data'] ?? null) ? $pageData['data'] : (is_array($pageData) ? $pageData : []);
+                $allDosen = array_merge($allDosen, $pageItems);
+            }
+
+            $dosenList = array_values(array_filter($allDosen, function (array $dosen) use ($jabatanFilter, $serdosFilter): bool {
+                $jabatan = $dosen['jabatan_akademik'] ?? ($dosen['jabatan'] ?? []);
+                $jabatanId = $dosen['id_jabatan'] ?? (is_array($jabatan) ? ($jabatan['id_jabatan'] ?? ($jabatan['id'] ?? '')) : '');
+                $hasSerdos = $this->hasActiveSerdos($dosen['sertifikasi_dosen'] ?? ($dosen['sertifikasi'] ?? null));
+
+                return ($jabatanFilter === '' || (string) $jabatanId === $jabatanFilter)
+                    && ($serdosFilter === ''
+                        || ($serdosFilter === 'tersertifikasi' && $hasSerdos)
+                        || ($serdosFilter === 'belum' && ! $hasSerdos));
+            }));
+
+            $filteredTotal = count($dosenList);
+            $perPage = 10;
+            $lastPage = max(1, (int) ceil($filteredTotal / $perPage));
+            $currentPage = max(1, min($page, $lastPage));
+            $dosenList = array_slice($dosenList, ($currentPage - 1) * $perPage, $perPage);
+            $pagination = [
+                'total' => $filteredTotal,
+                'per_page' => $perPage,
+                'current_page' => $currentPage,
+                'last_page' => $lastPage,
+            ];
+        }
+
+        $dosenList = array_map(function (array $dosen): array {
+            $dosenId = $dosen['id_dosen'] ?? null;
+            if (! is_scalar($dosenId) || ! is_numeric($dosenId) || (float) $dosenId <= 0) {
+                $dosenId = $dosen['id'] ?? null;
+            }
+            if (! is_scalar($dosenId) || ! is_numeric($dosenId) || (float) $dosenId <= 0) {
+                $dosenId = null;
+            }
+            $dosen['id_dosen'] = $dosenId;
+            $dosen['id'] = $dosenId;
+            $dosen['nama_dosen'] = $this->extractNullableString($dosen['nama_dosen'] ?? null);
+            $dosen['nidn'] = $this->extractNullableString($dosen['nidn'] ?? null);
+            $dosen['nuptk'] = $this->extractNullableString($dosen['nuptk'] ?? null);
+
+            $rawJabatan = $dosen['jabatan_akademik'] ?? ($dosen['jabatan'] ?? null);
+            $jabatanNama = $this->extractNullableString($rawJabatan);
+            $dosen['jabatan_akademik'] = $jabatanNama === null
+                ? null
+                : ['nama_jabatan' => $jabatanNama];
+            $dosen['jurusan'] = $this->extractNullableString($dosen['jurusan'] ?? null);
+            $dosen['prodi'] = $this->extractNullableString($dosen['prodi'] ?? null);
+            $dosen['status_dosen'] = $this->extractNullableString($dosen['status_dosen'] ?? null);
+            $dosen['status_keaktifan'] = $this->extractNullableString($dosen['status_keaktifan'] ?? null);
+            $dosen['_serdos_status'] = $this->hasActiveSerdos(
+                $dosen['sertifikasi_dosen'] ?? ($dosen['sertifikasi'] ?? null)
+            ) ? 'Tersertifikasi' : 'Belum Tersertifikasi';
+
+            return $dosen;
+        }, $dosenList);
+
         // Fetch master data for dropdowns/selects (extract .data if paginated)
         $jabatanResponse = $this->tridharmaService->getJabatanAkademikList(['per_page' => 100]);
         $rawJabatan = $jabatanResponse->json('data') ?? [];
@@ -120,15 +213,27 @@ class DosenController extends Controller
         $rawBidang = $bidangKeahlianResponse->json('data') ?? [];
         $bidangKeahlianList = isset($rawBidang['data']) && is_array($rawBidang['data']) ? $rawBidang['data'] : (is_array($rawBidang) ? $rawBidang : []);
 
+        $user = session('user', []);
+        $roles = is_array($user) && is_array($user['roles'] ?? null) ? $user['roles'] : [];
+        $primaryRole = is_array($roles[0] ?? null)
+            ? ($roles[0]['name'] ?? '')
+            : ($roles[0] ?? '');
+        $role = is_array($user) ? ($user['role'] ?? $user['role_name'] ?? $primaryRole) : '';
+        $canManageJabatan = strtolower((string) $role) !== 'dosen';
+
         return view('dosen.index', [
             'dosenList' => $dosenList,
             'pagination' => $pagination,
             'jabatanList' => $jabatanList,
             'pendidikanList' => $pendidikanList,
             'bidangKeahlianList' => $bidangKeahlianList,
+            'canManageJabatan' => $canManageJabatan,
             'search' => $search ?? '',
             'selectedStatus' => $status,
             'selectedStatusLabel' => $statusLabels[$status] ?? 'Status',
+            'selectedStatusKeaktifan' => $statusKeaktifan,
+            'jabatanFilter' => $jabatanFilter,
+            'serdosFilter' => $serdosFilter,
         ]);
     }
 
@@ -137,14 +242,44 @@ class DosenController extends Controller
         return redirect()->route('dosen.index');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function export(): Response|RedirectResponse|JsonResponse
+    {
+        $response = $this->tridharmaService->get('dosen/export');
+
+        if ($response->status() === 401) {
+            return redirect()->route('login')->with('toast', [
+                'type' => 'warning',
+                'title' => 'Sesi Berakhir',
+                'message' => 'Sesi Anda telah kedaluwarsa. Silakan login kembali.',
+            ]);
+        }
+
+        if (! $response->successful()) {
+            $body = $response->json();
+
+            return response()->json([
+                'success' => false,
+                'message' => $body['message'] ?? 'Gagal mengunduh data dosen.',
+            ], $response->status() >= 400 ? $response->status() : 502);
+        }
+
+        return response($response->body(), 200, [
+            'Content-Type' => $response->header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+            'Content-Disposition' => $response->header('Content-Disposition', 'attachment; filename="dosen.xlsx"'),
+        ]);
+    }
+
+    public function store(Request $request): JsonResponse|RedirectResponse
     {
         $validated = $request->validate([
             'nama_dosen' => ['required', 'string', 'max:255'],
             'nidn' => ['required', 'string', 'max:50'],
+            'nuptk' => ['nullable', 'string', 'max:50'],
             'status_dosen' => ['required', 'string', 'max:50'],
             'email' => ['required', 'email', 'max:255'],
-            'sertifikasi' => ['nullable', 'string', 'max:500'],
+            'sertifikasi_dosen' => ['nullable', 'string', 'max:255'],
+            'jurusan' => ['nullable', 'string', 'max:255'],
+            'prodi' => ['nullable', 'string', 'max:255'],
             'id_jabatan' => ['nullable', 'integer'],
             'id_pendidikan' => ['nullable', 'integer'],
         ], [
@@ -158,9 +293,12 @@ class DosenController extends Controller
         $payload = [
             'nama_dosen' => trim($validated['nama_dosen']),
             'nidn' => trim($validated['nidn']),
+            'nuptk' => isset($validated['nuptk']) ? trim($validated['nuptk']) : null,
             'status_dosen' => trim($validated['status_dosen']),
             'email' => strtolower(trim($validated['email'])),
-            'sertifikasi' => ! empty($validated['sertifikasi']) ? trim($validated['sertifikasi']) : null,
+            'sertifikasi_dosen' => $validated['sertifikasi_dosen'] ?? null,
+            'jurusan' => isset($validated['jurusan']) ? trim($validated['jurusan']) : null,
+            'prodi' => isset($validated['prodi']) ? trim($validated['prodi']) : null,
             'id_jabatan' => isset($validated['id_jabatan']) && $validated['id_jabatan'] !== null ? (int) $validated['id_jabatan'] : null,
             'id_pendidikan' => isset($validated['id_pendidikan']) && $validated['id_pendidikan'] !== null ? (int) $validated['id_pendidikan'] : null,
         ];
@@ -169,6 +307,14 @@ class DosenController extends Controller
         $body = $response->json();
 
         if ($response->successful() && ($body['success'] ?? true)) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => $body['message'] ?? 'Data dosen berhasil ditambahkan.',
+                    'data' => $body['data'] ?? [],
+                ], $response->status() === 201 ? 201 : 200);
+            }
+
             return redirect()->route('dosen.index')->with('toast', [
                 'type' => 'success',
                 'title' => 'Berhasil',
@@ -184,6 +330,14 @@ class DosenController extends Controller
             }
         }
 
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => false,
+                'message' => $errorMessage,
+                'errors' => $body['errors'] ?? [],
+            ], $response->status() >= 400 ? $response->status() : 422);
+        }
+
         return back()->withInput()->with('toast', [
             'type' => 'error',
             'title' => 'Gagal',
@@ -191,9 +345,17 @@ class DosenController extends Controller
         ]);
     }
 
-    public function show(int|string $id): View|RedirectResponse
+    public function updateStatus(Request $request, int|string $id): RedirectResponse
     {
-        $response = $this->tridharmaService->getDosenById($id);
+        $validated = $request->validate([
+            'status_keaktifan' => ['required', 'string', 'in:Aktif,Cuti,Non-Aktif'],
+        ], [
+            'status_keaktifan.required' => 'Status keaktifan dosen wajib dipilih.',
+            'status_keaktifan.string' => 'Status keaktifan dosen harus berupa teks.',
+            'status_keaktifan.in' => 'Status keaktifan dosen harus Aktif, Cuti, atau Non-Aktif.',
+        ]);
+
+        $response = $this->tridharmaService->updateDosenStatus($id, $validated['status_keaktifan']);
 
         if ($response->status() === 401) {
             return redirect()->route('login')->with('toast', [
@@ -203,48 +365,168 @@ class DosenController extends Controller
             ]);
         }
 
+        $body = $response->json();
+        if ($response->successful() && ($body['success'] ?? true)) {
+            return back()->with('toast', [
+                'type' => 'success',
+                'title' => 'Berhasil',
+                'message' => 'Status keaktifan dosen berhasil diperbarui.',
+            ]);
+        }
+
+        return back()->with('toast', [
+            'type' => 'error',
+            'title' => 'Gagal',
+            'message' => $body['message'] ?? 'Gagal memperbarui status keaktifan dosen.',
+        ]);
+    }
+
+    public function show(int|string $id): View|RedirectResponse
+    {
+        if ($this->isAuthenticatedDosen()) {
+            $ownId = $this->authenticatedDosenId();
+            abort_unless($ownId !== null && (string) $ownId === (string) $id, 403);
+        }
+
+        $response = $this->tridharmaService->getDosenById($id);
         $rawResponse = $response->json();
-        $dosenData = $rawResponse['data'] ?? [];
+        $rawResponse = is_array($rawResponse) ? $rawResponse : [];
 
-        // Normalize lecturer profile
-        $rawJabatan = $dosenData['jabatan_akademik'] ?? ($dosenData['jabatan'] ?? ($dosenData['nama_jabatan'] ?? null));
-        $rawJurusan = $dosenData['jurusan'] ?? ($dosenData['bidang_keahlian'] ?? ($dosenData['bidang'] ?? null));
-        $rawProdi = $dosenData['prodi'] ?? ($dosenData['program_studi'] ?? ($dosenData['nama_prodi'] ?? null));
-        $rawSertifikasi = $dosenData['sertifikasi'] ?? null;
-        $rawNama = $dosenData['nama_dosen'] ?? ($dosenData['nama'] ?? ($dosenData['name'] ?? null));
-
-        $valJurusan = ! empty($rawJurusan) ? $this->extractString($rawJurusan, 'Teknik Elektro') : 'Teknik Elektro';
-        if ($valJurusan === '-' || trim($valJurusan) === '') {
-            $valJurusan = 'Teknik Elektro';
+        if (! $response->successful()) {
+            Log::error('Gagal mengambil detail dosen dari API Tri Dharma', [
+                'base_url' => $this->tridharmaService->getBaseUrl(),
+                'id' => $id,
+                'status' => $response->status(),
+                'body' => $response->body(),
+            ]);
         }
 
-        $valProdi = ! empty($rawProdi) ? $this->extractString($rawProdi, 'Teknologi Rekayasa Komputer') : 'Teknologi Rekayasa Komputer';
-        if ($valProdi === '-' || trim($valProdi) === '') {
-            $valProdi = 'Teknologi Rekayasa Komputer';
+        if ($response->status() === 401) {
+            return redirect()->route('login')->with('toast', [
+                'type' => 'warning',
+                'title' => 'Sesi Berakhir',
+                'message' => 'Sesi Anda telah kedaluwarsa. Silakan login kembali.',
+            ]);
         }
 
-        $dosenId = is_scalar($dosenData['id_dosen'] ?? ($dosenData['id'] ?? null)) ? ($dosenData['id_dosen'] ?? $dosenData['id']) : $id;
+        $dosenData = null;
+        if (! $response->successful()) {
+            if (in_array($response->status(), [404, 500], true)) {
+                $listResponse = $this->tridharmaService->getDosenList(['per_page' => 100]);
+
+                if ($listResponse->status() === 401) {
+                    return redirect()->route('login')->with('toast', [
+                        'type' => 'warning',
+                        'title' => 'Sesi Berakhir',
+                        'message' => 'Sesi Anda telah kedaluwarsa. Silakan login kembali.',
+                    ]);
+                }
+
+                if ($listResponse->successful()) {
+                    $listResponseData = $listResponse->json('data', []);
+                    $dosenRecords = is_array($listResponseData['data'] ?? null)
+                        ? $listResponseData['data']
+                        : (is_array($listResponseData) ? $listResponseData : []);
+
+                    foreach ($dosenRecords as $dosenRecord) {
+                        if (! is_array($dosenRecord)) {
+                            continue;
+                        }
+
+                        $recordId = $dosenRecord['id_dosen'] ?? ($dosenRecord['id'] ?? null);
+                        if (is_scalar($recordId) && (string) $recordId === (string) $id) {
+                            $dosenData = $dosenRecord;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if ($dosenData === null) {
+                $message = $response->status() === 404
+                    ? "Data dosen dengan ID {$id} tidak ditemukan di server API."
+                    : "Gagal memuat detail dosen (HTTP {$response->status()}): ".$this->extractString(
+                        $rawResponse['message'] ?? null,
+                        'Terjadi kesalahan pada server API.'
+                    );
+
+                return redirect()->route('dosen.index')->with('toast', [
+                    'type' => 'error',
+                    'title' => $response->status() === 404 ? 'Data Dosen Tidak Ditemukan' : 'Gagal Memuat Dosen',
+                    'message' => $message,
+                ]);
+            }
+        } else {
+            if (($rawResponse['success'] ?? true) === false) {
+                Log::error('Gagal mengambil detail dosen dari API Tri Dharma', [
+                    'base_url' => $this->tridharmaService->getBaseUrl(),
+                    'id' => $id,
+                    'status' => $response->status(),
+                    'body' => $response->body(),
+                ]);
+
+                return redirect()->route('dosen.index')->with('toast', [
+                    'type' => 'error',
+                    'title' => 'Gagal Memuat Dosen',
+                    'message' => "Gagal memuat detail dosen (HTTP {$response->status()}): ".$this->extractString(
+                        $rawResponse['message'] ?? null,
+                        'Terjadi kesalahan pada server API.'
+                    ),
+                ]);
+            }
+
+            $dosenData = $rawResponse['data'] ?? null;
+            if (empty($dosenData)) {
+                return redirect()->route('dosen.index')->with('toast', [
+                    'type' => 'error',
+                    'title' => 'Data Dosen Tidak Ditemukan',
+                    'message' => "Data dosen dengan ID {$id} tidak ditemukan di server API.",
+                ]);
+            }
+        }
+
+        if (! is_array($dosenData) || array_is_list($dosenData)) {
+            return redirect()->route('dosen.index')->with('toast', [
+                'type' => 'error',
+                'title' => 'Gagal Memuat Dosen',
+                'message' => "Gagal memuat detail dosen (HTTP {$response->status()}): Format data dari server API tidak valid.",
+            ]);
+        }
+
+        $rawJabatan = $dosenData['jabatan_akademik'] ?? null;
+        $rawJabatanNama = is_array($rawJabatan)
+            ? ($rawJabatan['nama_jabatan'] ?? ($dosenData['jabatan'] ?? null))
+            : ($dosenData['jabatan'] ?? null);
+        $rawSertifikasi = $dosenData['sertifikasi_dosen'] ?? ($dosenData['sertifikasi'] ?? null);
+        $rawPendidikan = $dosenData['pendidikan_terakhir'] ?? ($dosenData['pendidikan'] ?? null);
+
+        $dosenId = $dosenData['id_dosen'] ?? ($dosenData['id'] ?? $id);
+        if (! is_scalar($dosenId)) {
+            $dosenId = $id;
+        }
 
         $dosen = [
             'id' => $dosenId,
-            'nama_dosen' => $this->extractString($rawNama, '-'),
+            'nama_dosen' => $this->extractString($dosenData['nama_dosen'] ?? null, '-'),
             'nidn' => $this->extractString($dosenData['nidn'] ?? null, '-'),
-            'jabatan' => $this->extractString($rawJabatan, '-'),
-            'jurusan' => $valJurusan,
-            'prodi' => $valProdi,
+            'nuptk' => $this->extractString($dosenData['nuptk'] ?? null, '-'),
+            'jabatan' => $this->extractString($rawJabatanNama, '-'),
+            'pendidikan_terakhir' => $this->extractString($rawPendidikan, '-'),
+            'jurusan' => $this->extractString($dosenData['jurusan'] ?? null, '-'),
+            'prodi' => $this->extractString($dosenData['prodi'] ?? null, '-'),
             'email' => $this->extractString($dosenData['email'] ?? null, '-'),
-            'status_dosen' => $this->extractString($dosenData['status_dosen'] ?? ($dosenData['status'] ?? null), '-'),
-            'sertifikasi' => is_string($rawSertifikasi) && trim($rawSertifikasi) !== '' ? trim($rawSertifikasi) : (is_array($rawSertifikasi) ? $this->extractString($rawSertifikasi, '') : null),
+            'status_dosen' => $this->extractString($dosenData['status_dosen'] ?? null, '-'),
+            'status_keaktifan' => $this->extractString($dosenData['status_keaktifan'] ?? null, 'Aktif'),
+            'sertifikasi_dosen' => $this->extractString($rawSertifikasi, '-'),
+            'sertifikasi' => $this->hasActiveSerdos($rawSertifikasi) ? 'Tersertifikasi' : 'Belum Tersertifikasi',
         ];
 
         // Penelitian list — API key: penelitian
-        $rawPenelitian = isset($dosenData['penelitian']) && is_array($dosenData['penelitian'])
-            ? $dosenData['penelitian']
-            : [];
+        $rawPenelitian = $this->normalizeRelationItems($dosenData['penelitian'] ?? null);
 
         $penelitianList = array_map(function ($item) {
             if (! is_array($item)) {
-                return ['judul' => (string) $item, 'tahun_usulan' => '-', 'tahun_kegiatan' => '-', 'tahun_pelaksanaan' => '-', 'bidang' => '-', 'instansi' => '-'];
+                return ['judul' => $this->extractString($item, '-'), 'tahun_usulan' => '-', 'tahun_kegiatan' => '-', 'tahun_pelaksanaan' => '-', 'bidang' => '-', 'instansi' => '-'];
             }
 
             return [
@@ -258,13 +540,11 @@ class DosenController extends Controller
         }, $rawPenelitian);
 
         // Pengabdian list — API key: pkm
-        $rawPkm = isset($dosenData['pkm']) && is_array($dosenData['pkm'])
-            ? $dosenData['pkm']
-            : [];
+        $rawPkm = $this->normalizeRelationItems($dosenData['pkm'] ?? null);
 
         $pengabdianMasyarakat = array_map(function ($item) {
             if (! is_array($item)) {
-                return ['judul' => (string) $item, 'tahun' => '-', 'lokasi' => '-'];
+                return ['judul' => $this->extractString($item, '-'), 'tahun' => '-', 'lokasi' => '-'];
             }
 
             return [
@@ -284,7 +564,7 @@ class DosenController extends Controller
 
             return [
                 'id' => $item['id'] ?? ($item['id_pendidikan'] ?? null),
-                'gelar' => $gelar,
+                'gelar' => $gelar !== '' ? $gelar : $jenjang,
                 'jenjang' => $jenjang,
                 'instansi' => $this->extractString($item['instansi'] ?? ($item['universitas'] ?? ($item['kampus'] ?? null)), '-'),
                 'jurusan' => $this->extractString($item['jurusan'] ?? ($item['program_studi'] ?? ($item['prodi'] ?? null)), '-'),
@@ -293,42 +573,42 @@ class DosenController extends Controller
         }, $dosenEducationRecords);
 
         // Luaran — combines hki, luaran, buku from API
-        $hkiItems = is_array($dosenData['hki'] ?? null) ? $dosenData['hki'] : [];
-        $luaranItems = is_array($dosenData['luaran'] ?? null) ? $dosenData['luaran'] : [];
-        $bukuItems = is_array($dosenData['buku'] ?? null) ? $dosenData['buku'] : [];
+        $hkiItems = $this->normalizeRelationItems($dosenData['hki'] ?? null);
+        $luaranItems = $this->normalizeRelationItems($dosenData['luaran'] ?? null);
+        $bukuItems = $this->normalizeRelationItems($dosenData['buku'] ?? null);
 
         $hasLuaranKeys = array_key_exists('hki', $dosenData) || array_key_exists('luaran', $dosenData) || array_key_exists('buku', $dosenData);
 
         $combinedLuaran = array_merge(
             array_map(function ($item) {
-                $rawJenis = is_array($item) ? $this->extractString($item['jenis_luaran']['nama_jenis_luaran'] ?? ($item['jenis'] ?? null), 'HKI') : 'HKI';
+                $rawJenis = is_array($item) ? $this->extractString($item['jenis_luaran'] ?? ($item['jenis'] ?? null), 'HKI') : 'HKI';
                 $jenis = (str_contains(strtolower($rawJenis), 'hak cipta') || str_contains(strtolower($rawJenis), 'hki')) ? 'HKI' : $rawJenis;
 
                 return [
-                    'judul' => is_array($item) ? $this->extractString($item['judul_hak_cipta'] ?? ($item['judul'] ?? ($item['title'] ?? null)), '-') : (string) $item,
+                    'judul' => is_array($item) ? $this->extractString($item['judul_hak_cipta'] ?? ($item['judul'] ?? ($item['title'] ?? null)), '-') : $this->extractString($item, '-'),
                     'nomor' => is_array($item) ? $this->extractString($item['nomor_sertifikat_hki'] ?? ($item['nomor_pendaftaran_hki'] ?? ($item['nomor'] ?? ($item['no'] ?? null))), '-') : '-',
-                    'tahun' => is_array($item) ? $this->extractString($item['tahun'] ?? (! empty($item['created_at']) ? substr((string) $item['created_at'], 0, 4) : null), '-') : '-',
+                    'tahun' => is_array($item) ? $this->extractString($item['tahun'] ?? (! empty($item['created_at']) && is_scalar($item['created_at']) ? substr((string) $item['created_at'], 0, 4) : null), '-') : '-',
                     'jenis' => $jenis,
                     'status' => is_array($item) ? $this->extractString($item['status_hki'] ?? ($item['status'] ?? null), '-') : '-',
                 ];
             }, $hkiItems),
             array_map(function ($item) {
-                $rawJenis = is_array($item) ? $this->extractString($item['jenis_luaran']['nama_jenis_luaran'] ?? ($item['jenis'] ?? null), 'Luaran') : 'Luaran';
+                $rawJenis = is_array($item) ? $this->extractString($item['jenis_luaran'] ?? ($item['jenis'] ?? null), 'Luaran') : 'Luaran';
                 $jenis = (str_contains(strtolower($rawJenis), 'hak cipta') || str_contains(strtolower($rawJenis), 'hki')) ? 'HKI' : $rawJenis;
 
                 return [
-                    'judul' => is_array($item) ? $this->extractString($item['judul_hak_cipta'] ?? ($item['judul_buku'] ?? ($item['nama_jurnal'] ?? ($item['nama_prosiding'] ?? ($item['nama_produk'] ?? ($item['judul'] ?? ($item['title'] ?? null)))))), '-') : (string) $item,
+                    'judul' => is_array($item) ? $this->extractString($item['judul_hak_cipta'] ?? ($item['judul_buku'] ?? ($item['nama_jurnal'] ?? ($item['nama_prosiding'] ?? ($item['nama_produk'] ?? ($item['judul'] ?? ($item['title'] ?? null)))))), '-') : $this->extractString($item, '-'),
                     'nomor' => is_array($item) ? $this->extractString($item['nomor_sertifikat_hki'] ?? ($item['isbn'] ?? ($item['nomor_pendaftaran_hki'] ?? ($item['issn'] ?? ($item['isbn_prosiding'] ?? ($item['nomor'] ?? null))))), '-') : '-',
-                    'tahun' => is_array($item) ? $this->extractString($item['tahun_terbit'] ?? ($item['tahun'] ?? (! empty($item['created_at']) ? substr((string) $item['created_at'], 0, 4) : null)), '-') : '-',
+                    'tahun' => is_array($item) ? $this->extractString($item['tahun_terbit'] ?? ($item['tahun'] ?? (! empty($item['created_at']) && is_scalar($item['created_at']) ? substr((string) $item['created_at'], 0, 4) : null)), '-') : '-',
                     'jenis' => $jenis,
                     'status' => is_array($item) ? $this->extractString($item['status_hki'] ?? ($item['status_pengembangan'] ?? ($item['status'] ?? null)), '-') : '-',
                 ];
             }, $luaranItems),
             array_map(function ($item) {
-                $rawJenis = is_array($item) ? $this->extractString($item['jenis_luaran']['nama_jenis_luaran'] ?? ($item['jenis'] ?? null), 'Buku') : 'Buku';
+                $rawJenis = is_array($item) ? $this->extractString($item['jenis_luaran'] ?? ($item['jenis'] ?? null), 'Buku') : 'Buku';
 
                 return [
-                    'judul' => is_array($item) ? $this->extractString($item['judul_buku'] ?? ($item['judul'] ?? ($item['title'] ?? ($item['nama'] ?? null))), '-') : (string) $item,
+                    'judul' => is_array($item) ? $this->extractString($item['judul_buku'] ?? ($item['judul'] ?? ($item['title'] ?? ($item['nama'] ?? null))), '-') : $this->extractString($item, '-'),
                     'nomor' => is_array($item) ? $this->extractString($item['isbn'] ?? ($item['nomor'] ?? null), '-') : '-',
                     'tahun' => is_array($item) ? $this->extractString($item['tahun_terbit'] ?? ($item['tahun'] ?? null), '-') : '-',
                     'jenis' => $rawJenis,
@@ -346,6 +626,29 @@ class DosenController extends Controller
             'riwayatPendidikan' => $riwayatPendidikan,
             'luaranList' => $luaranList,
         ]);
+    }
+
+    private function extractNullableString(mixed $value): ?string
+    {
+        $normalized = $this->extractString($value, '');
+
+        return $normalized !== '' ? $normalized : null;
+    }
+
+    /**
+     * @return array<int, mixed>
+     */
+    private function normalizeRelationItems(mixed $value): array
+    {
+        if (is_array($value)) {
+            if ($value === []) {
+                return [];
+            }
+
+            return array_is_list($value) ? $value : [$value];
+        }
+
+        return is_scalar($value) ? [$value] : [];
     }
 
     protected function extractString(mixed $value, string $default = '-'): string
@@ -366,7 +669,7 @@ class DosenController extends Controller
 
         if (is_array($value)) {
             $keys = [
-                'nama_jabatan', 'nama_bidang', 'nama_jurusan', 'nama_prodi', 'program_studi',
+                'nama_jabatan', 'nama_jenis_luaran', 'jenjang', 'nama_bidang', 'nama_jurusan', 'nama_prodi', 'program_studi',
                 'nama', 'name', 'label', 'title', 'judul', 'status', 'email', 'link', 'url',
             ];
             foreach ($keys as $key) {
@@ -391,93 +694,61 @@ class DosenController extends Controller
         return $default;
     }
 
-    public function edit(int|string $id): RedirectResponse
+    private function hasActiveSerdos(mixed $certificationData): bool
     {
-        return redirect()->route('dosen.index');
-    }
+        if (is_string($certificationData)) {
+            $value = strtolower(trim($certificationData));
 
-    public function update(Request $request, int|string $id): RedirectResponse
-    {
-        $validated = $request->validate([
-            'nama_dosen' => ['required', 'string', 'max:255'],
-            'nidn' => ['required', 'string', 'max:50'],
-            'status_dosen' => ['required', 'string', 'max:50'],
-            'email' => ['required', 'email', 'max:255'],
-            'sertifikasi' => ['nullable', 'string', 'max:500'],
-            'id_jabatan' => ['nullable', 'integer'],
-            'id_pendidikan' => ['nullable', 'integer'],
-        ], [
-            'nama_dosen.required' => 'Nama dosen wajib diisi.',
-            'nidn.required' => 'NIDN wajib diisi.',
-            'status_dosen.required' => 'Status dosen wajib dipilih.',
-            'email.required' => 'Email wajib diisi.',
-            'email.email' => 'Format email tidak valid.',
-        ]);
-
-        $payload = [
-            'nama_dosen' => trim($validated['nama_dosen']),
-            'nidn' => trim($validated['nidn']),
-            'status_dosen' => trim($validated['status_dosen']),
-            'email' => strtolower(trim($validated['email'])),
-            'sertifikasi' => ! empty($validated['sertifikasi']) ? trim($validated['sertifikasi']) : null,
-            'id_jabatan' => isset($validated['id_jabatan']) && $validated['id_jabatan'] !== null ? (int) $validated['id_jabatan'] : null,
-            'id_pendidikan' => isset($validated['id_pendidikan']) && $validated['id_pendidikan'] !== null ? (int) $validated['id_pendidikan'] : null,
-        ];
-
-        $response = $this->tridharmaService->updateDosen($id, $payload);
-        $body = $response->json();
-
-        Log::debug('Tridharma dosen update', [
-            'url' => rtrim((string) config('services.tridharma.base_url'), '/').'/dosen/'.$id,
-            'requested_status' => $payload['status_dosen'],
-            'http_status' => $response->status(),
-            'api_success' => $body['success'] ?? null,
-            'api_message' => $body['message'] ?? null,
-            'api_error_fields' => array_keys($body['errors'] ?? []),
-            'response_status' => data_get($body, 'data.status_dosen'),
-        ]);
-
-        if ($response->successful() && ($body['success'] ?? true)) {
-            return redirect()->route('dosen.index')->with('toast', [
-                'type' => 'success',
-                'title' => 'Berhasil',
-                'message' => $body['message'] ?? 'Data dosen berhasil diperbarui.',
-            ]);
+            return $value !== ''
+                && ! str_contains($value, 'belum')
+                && (
+                    str_contains($value, 'tersertifikasi')
+                    || str_contains($value, 'serdos')
+                    || str_contains($value, 'sertifikat pendidik')
+                );
         }
 
-        $errorMessage = $body['message'] ?? 'Gagal memperbarui data dosen.';
-        if (! empty($body['errors'])) {
-            $firstError = collect($body['errors'])->flatten()->first();
-            if ($firstError) {
-                $errorMessage = $firstError;
+        if (! is_array($certificationData)) {
+            return false;
+        }
+
+        $certifications = array_is_list($certificationData) ? $certificationData : [$certificationData];
+
+        foreach ($certifications as $certification) {
+            if (is_string($certification) && $this->hasActiveSerdos($certification)) {
+                return true;
+            }
+
+            if (! is_array($certification)) {
+                continue;
+            }
+
+            $type = strtolower((string) (
+                $certification['jenis_sertifikasi']
+                ?? ($certification['nama_sertifikasi'] ?? '')
+            ));
+            $status = strtolower(trim((string) (
+                $certification['status_sertifikasi']
+                ?? ($certification['status'] ?? '')
+            )));
+
+            if (
+                $type !== ''
+                && (
+                    str_contains($type, 'serdos')
+                    || str_contains($type, 'sertifikat pendidik')
+                )
+                && ! in_array($status, ['nonaktif', 'tidak aktif', 'expired', 'kedaluwarsa', 'ditolak'], true)
+            ) {
+                return true;
+            }
+
+            if ($this->hasActiveSerdos($status)) {
+                return true;
             }
         }
 
-        return back()->withInput()->with('toast', [
-            'type' => 'error',
-            'title' => 'Gagal',
-            'message' => $errorMessage,
-        ]);
-    }
-
-    public function destroy(int|string $id): RedirectResponse
-    {
-        $response = $this->tridharmaService->deleteDosen($id);
-        $body = $response->json();
-
-        if ($response->successful() && ($body['success'] ?? true)) {
-            return redirect()->route('dosen.index')->with('toast', [
-                'type' => 'success',
-                'title' => 'Berhasil',
-                'message' => $body['message'] ?? 'Data dosen berhasil dihapus.',
-            ]);
-        }
-
-        return back()->with('toast', [
-            'type' => 'error',
-            'title' => 'Gagal',
-            'message' => $body['message'] ?? 'Gagal menghapus data dosen.',
-        ]);
+        return false;
     }
 
     public function import(Request $request): RedirectResponse
@@ -517,6 +788,9 @@ class DosenController extends Controller
         );
     }
 
+    /**
+     * Store riwayat pendidikan for a dosen.
+     */
     public function storePendidikan(Request $request, int|string $dosenId): RedirectResponse
     {
         $validated = $request->validate([
@@ -545,5 +819,39 @@ class DosenController extends Controller
             'title' => 'Berhasil',
             'message' => 'Riwayat pendidikan berhasil ditambahkan.',
         ]);
+    }
+
+    private function isAuthenticatedDosen(): bool
+    {
+        $user = session('user', []);
+        $roles = is_array($user) && is_array($user['roles'] ?? null) ? $user['roles'] : [];
+        $primaryRole = is_array($roles[0] ?? null) ? ($roles[0]['name'] ?? '') : ($roles[0] ?? '');
+        $role = is_array($user) ? ($user['role'] ?? $user['role_name'] ?? $primaryRole) : '';
+
+        return strtolower(trim((string) $role)) === 'dosen';
+    }
+
+    private function authenticatedDosenId(): ?int
+    {
+        $user = session('user', []);
+        $id = is_array($user) ? ($user['id_dosen'] ?? $user['id'] ?? null) : null;
+
+        if (is_numeric($id) && (int) $id > 0) {
+            return (int) $id;
+        }
+
+        $email = is_array($user) ? ($user['email'] ?? null) : null;
+        if (is_string($email) && $email !== '') {
+            $response = $this->tridharmaService->getDosenList(['search' => $email, 'per_page' => 1]);
+            $records = $response->json('data.data', $response->json('data', []));
+            $id = is_array($records) ? ($records[0]['id_dosen'] ?? null) : null;
+            if (is_numeric($id) && (int) $id > 0) {
+                session(['user.id_dosen' => (int) $id]);
+
+                return (int) $id;
+            }
+        }
+
+        return null;
     }
 }

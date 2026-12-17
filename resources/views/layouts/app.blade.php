@@ -16,10 +16,34 @@
         $pageTitle = $rawMeta !== '' ? $rawMeta : 'Portal Akreditasi';
     @endphp
     <title>{{ $pageTitle }} - Portal Akreditasi</title>
-
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=handshake" />
     <!-- Scripts and Styles -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
+        /* Ensure Sidebar is in normal document flow on desktop and never covers content */
+        @media (min-width: 1024px) {
+            #sidebar {
+                position: static !important;
+                transform: none !important;
+                height: 100% !important;
+                flex-shrink: 0 !important;
+            }
+        }
+
+        /* Ensure Sidebar acts as drawer overlay on mobile & tablet (< 1024px) */
+        @media (max-width: 1023px) {
+            #sidebar {
+                position: fixed !important;
+                top: 0 !important;
+                bottom: 0 !important;
+                left: 0 !important;
+                z-index: 50 !important;
+            }
+            #sidebarBackdrop {
+                z-index: 49 !important;
+            }
+        }
+
         /* Collapsed Sidebar Item Styles */
         #sidebar.is-collapsed .sidebar-link {
             width: 3.25rem !important;
@@ -42,6 +66,19 @@
             padding-right: 0.25rem !important;
             margin-top: 0.5rem !important;
             margin-bottom: 0.5rem !important;
+        }
+
+        /* Sidebar Scrollbar: sembunyikan scrollbar agar bersih dan menyatu dengan tema */
+        .sidebar-scroll-container,
+        #sidebar .overflow-y-auto {
+            scrollbar-width: none !important;
+            -ms-overflow-style: none !important;
+        }
+        .sidebar-scroll-container::-webkit-scrollbar,
+        #sidebar .overflow-y-auto::-webkit-scrollbar {
+            display: none !important;
+            width: 0 !important;
+            height: 0 !important;
         }
     </style>
 </head>
@@ -73,10 +110,10 @@
         <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
             
             <!-- Topbar -->
-            <header class="shrink-0 min-h-20 bg-white px-4 sm:px-6 lg:px-[54px] pt-5 sm:pt-7 pb-4 sm:pb-5 flex items-center justify-between z-30">
+            <header class="shrink-0 min-h-20 bg-white px-4 sm:px-6 lg:px-8 xl:px-[54px] pt-5 sm:pt-7 pb-4 sm:pb-5 flex items-center justify-between z-30">
                 
                 <!-- Left: Sidebar Toggle & Page Title -->
-                <div class="flex items-center gap-3 sm:gap-5">
+                <div class="flex min-w-0 flex-1 items-center gap-3 sm:gap-5">
                     <!-- Mobile Hamburger Button -->
                     <button 
                         type="button" 
@@ -103,7 +140,7 @@
 
                     <!-- Page Title & Subtitle -->
                     <div>
-                        <h1 class="text-3xl sm:text-4xl lg:text-[44px] font-black text-black tracking-tight leading-tight flex items-center gap-1.5 flex-wrap">
+                        <h1 class="text-2xl sm:text-3xl lg:text-[40px] font-black text-black tracking-tight leading-tight flex items-center gap-1.5 flex-wrap break-words">
                             @yield('title', $title ?? 'Dashboard')
                         </h1>
                         @hasSection('subtitle')
@@ -115,17 +152,13 @@
                 </div>
 
                 <!-- Right: Profile Pill (Matches User Reference Image) -->
-                <div class="relative w-[215px]" id="profileDropdownContainer">
-                    <button 
-                        type="button" 
-                        id="profileDropdownBtn"
-                        class="w-full bg-[#E5E5E5] border-2 border-[#3A5675] rounded-[16px] px-3.5 py-2 flex items-center justify-between cursor-pointer select-none transition-all duration-200"
+                <div class="relative w-12 shrink-0 sm:w-[215px]" id="profileDropdownContainer"><button type="button" id="profileDropdownBtn" class="flex h-11 w-full cursor-pointer select-none items-center justify-center rounded-[16px] border-2 border-[#3A5675] bg-[#E5E5E5] px-2 py-2 transition-all duration-200 sm:h-auto sm:justify-between sm:px-3.5"
                         aria-expanded="false"
                         aria-haspopup="true"
                     >
                         <svg 
                             id="profileChevron" 
-                            class="w-4 h-4 text-[#012650] stroke-[3] transition-transform duration-300 shrink-0" 
+                            class="hidden w-4 h-4 shrink-0 text-[#012650] stroke-[3] transition-transform duration-300 sm:block"
                             fill="none" 
                             viewBox="0 0 24 24" 
                             stroke="currentColor"
@@ -134,11 +167,11 @@
                         </svg>
 
                         <!-- Middle: Greeting & Role -->
-                        <div class="text-left leading-tight min-w-0 flex-1 px-2.5">
+                        <div class="hidden min-w-0 flex-1 px-2.5 text-left leading-tight sm:block">
                             <span class="block font-bold text-[13.5px] text-black tracking-tight truncate">
                                 Halo, {{ $currentUser['nama'] ?? 'Kuwat' }}
                             </span>
-                            <span class="block text-[11px] text-[#656565] font-semibold truncate">
+                            <span class="block text-[10px] text-[#656565] font-semibold truncate">
                                 {{ ucfirst(strtolower($currentUser['role'] ?? 'Kaprodi')) }}
                             </span>
                         </div>
@@ -162,17 +195,17 @@
                         <div class="px-4 pt-3.5 pb-4 space-y-3.5 select-none">
                             <!-- User Full Name & Role -->
                             <div class="text-left leading-tight">
-                                <p class="text-[15px] font-bold text-black tracking-tight">{{ $currentUser['nama'] ?? 'Kuwat Santoso' }}</p>
-                                <p class="text-[12px] font-normal text-gray-700 mt-0.5">{{ ucfirst(strtolower($currentUser['role'] ?? 'Kaprodi')) }}</p>
+                                <p class="text-sm font-bold text-black tracking-tight">{{ $currentUser['nama'] ?? 'Kuwat Santoso' }}</p>
+                                <p class="text-[11px] font-normal text-gray-700 mt-0.5">{{ ucfirst(strtolower($currentUser['role'] ?? 'Kaprodi')) }}</p>
                             </div>
 
                             <!-- Menu Items -->
                             <div class="space-y-3 pt-1">
                                 <!-- Pengaturan -->
                                 <a href="#" class="flex items-center gap-3 text-[14px] font-medium text-black hover:text-[#01568D] transition group" role="menuitem">
-                                    <svg class="w-4 h-4 text-gray-800 group-hover:text-[#01568D] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <circle cx="12" cy="12" r="3"></circle>
-                                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                                    <svg class="w-4 h-4 text-gray-800 group-hover:text-[#01568D] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M10.343 3.94c.09-.542.56-.94 1.11-.94h1.093c.55 0 1.02.398 1.11.94l.149.894c.07.424.384.764.78.93.398.164.855.142 1.205-.108l.737-.527a1.125 1.125 0 0 1 1.45.12l.773.774c.39.389.44 1.002.12 1.45l-.527.737c-.25.35-.272.806-.107 1.204.165.397.505.71.93.78l.893.15c.543.09.94.559.94 1.109v1.094c0 .55-.397 1.02-.94 1.11l-.894.149c-.424.07-.764.383-.929.78-.165.398-.143.854.107 1.204l.527.738c.32.447.269 1.06-.12 1.45l-.774.773a1.125 1.125 0 0 1-1.449.12l-.738-.527c-.35-.25-.806-.272-1.203-.107-.398.165-.71.505-.781.929l-.149.894c-.09.542-.56.94-1.11.94h-1.094c-.55 0-1.019-.398-1.11-.94l-.148-.894c-.071-.424-.384-.764-.781-.93-.398-.164-.854-.142-1.204.108l-.738.527c-.447.32-1.06.269-1.45-.12l-.773-.774a1.125 1.125 0 0 1-.12-1.45l.527-.737c.25-.35.272-.806.108-1.204-.165-.397-.506-.71-.93-.78l-.894-.15c-.542-.09-.94-.56-.94-1.109v-1.094c0-.55.398-1.02.94-1.11l.894-.149c.424-.07.765-.383.93-.78.165-.398.143-.854-.108-1.204l-.526-.738a1.125 1.125 0 0 1 .12-1.45l.773-.773a1.125 1.125 0 0 1 1.45-.12l.737.527c.35.25.807.272 1.204.107.397-.165.71-.505.78-.929l.15-.894Z" />
+                                        <path d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
                                     </svg>
                                     <span>Pengaturan</span>
                                 </a>
@@ -204,7 +237,7 @@
             </header>
 
             <!-- Main Page Content -->
-            <main class="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-[54px] py-4 pb-12">
+            <main class="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 xl:px-[54px] py-4 pb-12">
                 {{ $slot ?? '' }}
                 @yield('content')
             </main>
@@ -298,6 +331,7 @@
 
             window.addEventListener('resize', function () {
                 if (window.innerWidth >= 1024) {
+                    closeMobileSidebar();
                     applySidebarState();
                 } else {
                     if (sidebar) {
