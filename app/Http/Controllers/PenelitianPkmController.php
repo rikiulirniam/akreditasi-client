@@ -214,8 +214,8 @@ class PenelitianPkmController extends Controller
             $response = $this->isAuthenticatedDosen()
                 ? null
                 : $this->tridharmaService->exportKegiatan(
-                array_filter($filters) + ['jenis' => $this->rute(), 'id_jenis_kegiatan' => $jenis['id']]
-            );
+                    array_filter($filters) + ['jenis' => $this->rute(), 'id_jenis_kegiatan' => $jenis['id']]
+                );
             if ($response?->successful()) {
                 $filename = strtolower($jenis['nama']).'_'.now()->format('Ymd').'.xlsx';
 
@@ -652,11 +652,33 @@ class PenelitianPkmController extends Controller
         return false;
     }
 
-    private function namaKetua($anggota)
+    private function namaKetua(array $anggota): string
     {
+        $extractNama = static fn (array $item): ?string => $item['dosen']['nama_dosen']
+            ?? $item['nama_dosen']
+            ?? $item['mahasiswa']['nama_mahasiswa']
+            ?? $item['nama_mahasiswa']
+            ?? $item['nama']
+            ?? null;
+
         foreach ($anggota as $item) {
-            if (str_contains(strtolower($item['peran'] ?? ''), 'ketua')) {
-                return $item['dosen']['nama_dosen'] ?? $item['mahasiswa']['nama_mahasiswa'] ?? $item['nama_dosen'] ?? $item['nama'] ?? '-';
+            if (! is_array($item)) {
+                continue;
+            }
+
+            if (str_contains(strtolower((string) ($item['peran'] ?? '')), 'ketua')) {
+                return $extractNama($item) ?: '-';
+            }
+        }
+
+        foreach ($anggota as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+
+            $nama = $extractNama($item);
+            if ($nama !== null && trim($nama) !== '') {
+                return $nama;
             }
         }
 

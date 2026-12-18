@@ -347,6 +347,38 @@ class TridharmaPagesTest extends TestCase
             ->assertSee('href="'.route('luaran.export', ['kategori' => 'buku', 'tahun' => 2024]).'"', false);
     }
 
+    public function test_penelitian_index_falls_back_to_first_anggota_when_no_ketua_exists(): void
+    {
+        Http::fake([
+            self::API.'/kegiatan*' => Http::response($this->paginated([[
+                'id_kegiatan' => 25,
+                'judul_kegiatan' => 'Platform Karir Alumni Polines',
+                'status_kegiatan' => 'Selesai',
+                'tahun_kegiatan' => 2025,
+                'jenis_kegiatan' => ['nama_jenis_kegiatan' => 'Penelitian'],
+                'anggota' => [
+                    [
+                        'id_dosen' => 11,
+                        'peran' => 'Anggota Dosen',
+                        'dosen' => ['nama_dosen' => 'Suko Tyas Pernanda M.Cs.'],
+                    ],
+                    [
+                        'id_dosen' => 12,
+                        'peran' => 'Anggota Dosen',
+                        'dosen' => ['nama_dosen' => 'Anggota Kedua'],
+                    ],
+                ],
+            ]])),
+        ]);
+
+        $this->withSession(['access_token' => 'test-token'])
+            ->get(route('penelitian.index'))
+            ->assertOk()
+            ->assertSee('Platform Karir Alumni Polines')
+            ->assertSee('Suko Tyas Pernanda M.Cs.')
+            ->assertDontSee('Anggota Kedua');
+    }
+
     public function test_luaran_rejects_unknown_kategori(): void
     {
         Http::fake();
